@@ -6,5 +6,5 @@
 | M2 | Risk score with reasons, ranked queue, field/digital routing | done |
 | M3 | Compliance Gate + audit entries | done |
 | M4 | Agent app: worklist, case, GPS check-in, voice note | done |
-| M5 | Razorpay test payment link + webhook, paid only on confirmation | planned |
+| M5 | Razorpay test payment link + webhook, paid only on confirmation | in progress |
 | M6 | Manager dashboard | planned |
