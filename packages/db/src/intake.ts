@@ -10,6 +10,7 @@ import {
 } from "@rinmukti/core";
 import type { Db } from "./client";
 import { scoreCases } from "./scoring";
+import { appendAudit } from "./audit";
 
 export interface SkippedRow {
   rowNumber: number;
@@ -91,6 +92,23 @@ export async function ingestCsv(db: Db, fileName: string, csvText: string): Prom
        skipped.length, parsed.rejected.length, duplicateOfBatchId],
     );
     const batchId = Number(batch.rows[0]!.id);
+
+    await appendAudit(tx, {
+      actor: "system:intake",
+      action: "intake.batch",
+      entityType: "intake_batch",
+      entityId: batchId,
+      payload: {
+        fileName,
+        sha256: sha,
+        rows: parsed.totalRows,
+        casesCreated: created,
+        casesUpdated: updated,
+        skipped: skipped.length,
+        rejected: parsed.rejected.length,
+        duplicateOfBatchId,
+      },
+    });
 
     for (const r of parsed.rejected) {
       await tx.query(

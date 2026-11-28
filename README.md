@@ -16,6 +16,7 @@ npm run intake -- data/generated/portfolio_2026-11-28.csv
 npm run queue                              # ranked work queue with reasons
 npm run queue -- --channel field --branch AHM01 --limit 20
 npm run queue -- --rescore                 # rescore all open cases (e.g. after a config change)
+npm run gate:demo                          # Compliance Gate story on a throwaway database
 ```
 
 To use Supabase instead of the local database, set `DATABASE_URL` to the project's Postgres connection string
@@ -49,3 +50,28 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 - Weights, bands and thresholds live in `app_settings.risk_config`, so they change without a code change.
 - Every scoring run is stored in `case_scores` with inputs and reasons (audit trail and data for the learning loop).
 - Intake scores every new or updated case in the same transaction; paid and closed cases are never rescored.
+
+## M3 Compliance Gate and audit log
+Every call, visit, SMS, WhatsApp and email goes through `requestContact()` first. All rules are checked, every
+failure is reported with its source, and the attempt is stored with an audit entry, allowed or not.
+
+| Rule | Source |
+|---|---|
+| Contact only 08:00-19:00 IST, unless the borrower expressly asked for another time | RBI recovery conduct directions, eff. 1 Jan 2027 |
+| Honour the borrower's preferred time | RBI |
+| Meet at the borrower's chosen place; home/work visit only after 2 successive no-shows | RBI |
+| Agency details sent to the borrower before contact, at least 24h before the first visit | RBI |
+| Only the assigned, active agent; agency agents need an IIBF certificate (existing agents until 31 Dec 2027) | RBI |
+| No contact during bereavement, medical emergency, marriage etc. | RBI |
+| Dues discussed only with borrower or guarantor | RBI |
+| Frequency caps per channel (default calls 2/day 7/week; messages and visits 1/day 3/week) | Lender policy (RBI sets no number) |
+| Hold on disputed cases; no contact on paid/closed cases | Lender policy |
+| State packs: visits in Karnataka and Tamil Nadu need manager approval | Lender policy responding to state laws |
+
+When a block is only about timing, the gate returns the next permitted time (e.g. 19:05 -> 08:00 next day).
+
+The audit log is append-only (the database rejects UPDATE and DELETE) and hash-chained: each entry's SHA-256
+covers its content and the previous hash. `verifyAuditLog()` finds the first changed, inserted or missing entry.
+Intake batches, assignments, preferences, pauses, meetings, agency notices and every gate decision are logged.
+
+Before quoting rules in the deck, check the NBFC directions' own paragraph numbers (see docs/03-reference-sheet.md).
