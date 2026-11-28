@@ -2,12 +2,24 @@
   "name": "rinmukti",
   "private": true,
   "description": "Rinmukti - collections platform for banks and NBFCs (Team Nirman, QUASAR 5.0 PS01)",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
     "seed:generate": "tsx packages/seed/src/cli.ts",
     "intake": "tsx packages/db/src/cli/intake.ts"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/papaparse": "^5.5.2",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
