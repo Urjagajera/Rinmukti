@@ -29,6 +29,9 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 | `packages/core` | Domain rules: SMA buckets, default rule, CSV validation |
 | `packages/db` | Database access, migrations, case intake |
 | `packages/seed` | Synthetic Gujarat loan portfolio generator (all people and numbers fictional) |
+| `packages/api` | Agent HTTP API (Hono): sign-in, worklist, gated contacts, check-ins, notes |
+| `apps/agent` | Field agent mobile app (Expo / React Native) |
+| `demo/agents.json` | Test sign-ins for the local demo |
 
 ## M1 guarantees (case intake)
 - Exactly one case per loan account — enforced in code and by a unique constraint.
@@ -75,3 +78,34 @@ covers its content and the previous hash. `verifyAuditLog()` finds the first cha
 Intake batches, assignments, preferences, pauses, meetings, agency notices and every gate decision are logged.
 
 Before quoting rules in the deck, check the NBFC directions' own paragraph numbers (see docs/03-reference-sheet.md).
+
+## M4 Agent app
+### Run it on your phone (free, no accounts)
+1. Install **Expo Go** from the Play Store. The phone and laptop must be on the same Wi-Fi.
+2. On the laptop, in two terminals:
+   ```bash
+   npm run demo:setup                     # once: demo portfolio, 3 test agents, assignments
+   npm run api                            # agent API on port 8787
+   ```
+   ```bash
+   npm run agent                          # Expo dev server; scan the QR code with Expo Go
+   ```
+3. Sign in with a code and PIN from `demo/agents.json`.
+
+The app finds the API on the laptop that runs Expo. If Windows asks, allow Node.js on private networks,
+otherwise the phone can't reach port 8787. To point at another server set `EXPO_PUBLIC_API_URL`.
+To test check-ins from where you are: `npm run demo:setup -- --near <your lat>,<your lng>` moves each agent's
+top 3 borrowers next to you.
+
+### What it does
+- Worklist ranked by priority with reasons; borrower phone masked (last 4 digits only).
+- Visit check-in goes through the Compliance Gate and records GPS with a **visit confidence** score:
+  fake-GPS flag (Android), distance from the address, impossible travel between check-ins, GPS accuracy,
+  phone clock running ahead. Low confidence goes to manager review.
+- Calls go through the gate first; the number is revealed only when the call is allowed.
+- Borrower notes typed or recorded (Gujarati, Hindi, Marathi, English), time-stamped. Speech-to-text
+  is added with the Borrower Voice module; recorded audio is kept with status "pending" until then.
+- **Offline:** the worklist and a copy of each case's compliance data are saved on the phone. Without
+  signal the phone applies the same rules (shared `@rinmukti/core` code) and queues the action. Every
+  action has a client-generated id, so a queued action that is sent twice is recorded once. If the
+  server's re-check disagrees with the phone, the visit is kept and flagged for manager review.

@@ -1,0 +1,16 @@
+{
+  "_note": "Test sign-ins for the local demo only. Fictional people. Never reuse these PINs anywhere real.",
+  "agency": {
+    "name": "Sahyog Recovery Services",
+    "phone": "+910000000001",
+    "grievanceOfficerName": "Grievance Officer",
+    "grievanceOfficerPhone": "+910000000002",
+    "grievanceOfficerEmail": "grievance@example.com"
+  },
+  "agents": [
+    { "employeeCode": "AG-AHM-01", "fullName": "Field Agent Ahmedabad", "pin": "2468", "branch": "AHM01", "agency": true,  "iibfValidUntil": "2028-06-30", "engagedOn": "2026-06-01" },
+    { "employeeCode": "AG-RAJ-01", "fullName": "Field Agent Rajkot",    "pin": "1357", "branch": "RAJ01", "agency": true,  "iibfValidUntil": null,         "engagedOn": "2026-03-15" },
+    { "employeeCode": "ST-SUR-01", "fullName": "Branch Officer Surat",  "pin": "8642", "branch": "SUR01", "agency": false, "iibfValidUntil": null,         "engagedOn": "2025-08-01" }
+  ],
+  "casesPerAgent": 12
+}

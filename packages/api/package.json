@@ -1,0 +1,19 @@
+{
+  "name": "@rinmukti/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "devDependencies": {
+    "@rinmukti/seed": "^0.1.0"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@rinmukti/core": "^0.1.0",
+    "@rinmukti/db": "^0.1.0",
+    "hono": "^4.13.23",
+    "jose": "^6.2.18",
+    "zod": "^4.6.7"
+  }
+}

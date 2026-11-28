@@ -13,7 +13,10 @@
     "seed:generate": "tsx packages/seed/src/cli.ts",
     "intake": "tsx packages/db/src/cli/intake.ts",
     "queue": "tsx packages/db/src/cli/queue.ts",
-    "gate:demo": "tsx packages/db/src/cli/gate-demo.ts"
+    "gate:demo": "tsx packages/db/src/cli/gate-demo.ts",
+    "api": "tsx packages/api/src/server.ts",
+    "demo:setup": "tsx packages/db/src/cli/demo-setup.ts",
+    "agent": "npm --workspace @rinmukti/agent run start"
   },
   "type": "module",
   "devDependencies": {

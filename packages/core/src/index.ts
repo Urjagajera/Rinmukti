@@ -2,3 +2,4 @@ export * from "./classification";
 export * from "./intake";
 export * from "./risk";
 export * from "./compliance";
+export * from "./fieldIntegrity";

@@ -117,7 +117,12 @@ export interface GateResult extends GateDecision {
  * `allowed` is true.
  */
 export async function requestContact(db: Db, caseId: number, req: ContactRequest, actor: string): Promise<GateResult> {
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => requestContactTx(tx, caseId, req, actor));
+}
+
+/** Same as requestContact, for callers that already hold a transaction (e.g. visit check-in). */
+export async function requestContactTx(tx: Db, caseId: number, req: ContactRequest, actor: string): Promise<GateResult> {
+  {
     // Lock the case so two simultaneous requests can't both slip under a frequency cap.
     await tx.query("select id from cases where id = $1 for update", [caseId]);
     const settings = await tx.query<{ value: unknown }>("select value from app_settings where key = 'compliance_policy'");
@@ -149,7 +154,7 @@ export async function requestContact(db: Db, caseId: number, req: ContactRequest
        decision.blockedBy, JSON.stringify(decision.checks), decision.nextAllowedAt?.toISOString() ?? null, audit.seq],
     );
     return { ...decision, attemptId: Number(attempt.rows[0]!.id), auditSeq: audit.seq };
-  });
+  }
 }
 
 // ---------- recording what borrowers asked for and what happened (each one audited) ----------
