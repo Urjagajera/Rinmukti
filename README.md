@@ -109,3 +109,21 @@ top 3 borrowers next to you.
   signal the phone applies the same rules (shared `@rinmukti/core` code) and queues the action. Every
   action has a client-generated id, so a queued action that is sent twice is recorded once. If the
   server's re-check disagrees with the phone, the visit is kept and flagged for manager review.
+
+## M5 Payments: paid only when the gateway confirms
+- The agent enters an amount and shows a **payment QR** on the case screen; the borrower pays on their own phone.
+- A case becomes `paid` **only** from a signature-verified gateway event. No screen or API in the app can mark it paid.
+- Gateways deliver webhooks at least once, so:
+  - each event id is processed once (a repeat gets `duplicate_event`);
+  - each gateway payment id is posted once, even inside a different event (`duplicate_payment`);
+  - forged events (bad signature) are rejected and cannot block the real event later.
+- Part payments are recorded; the case turns `paid` when confirmed payments cover the overdue amount.
+- Every confirmed payment gets an instant receipt (`RNM-<year>-<number>`) at an unguessable public link `/r/<token>`.
+- Once paid, the Compliance Gate stops all contact and intake leaves the case alone.
+
+### Gateways
+- **Mock (default, free):** checkout page at `/pay/mock/<link>` sends Razorpay-shaped signed events through the
+  same code path. Its "Resend the same event" and "Same payment, new event id" buttons show duplicate protection live.
+- **Razorpay test mode:** set the three `RAZORPAY_*` values in `.env` (see `.env.example`). Razorpay cannot send
+  webhooks to localhost and blocks ngrok, so the server needs a public https URL (e.g. a free zrok tunnel or a
+  deployment) registered as `<URL>/webhooks/razorpay` in the Razorpay test dashboard. Test mode allows 30 links.

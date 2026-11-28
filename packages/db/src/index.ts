@@ -6,3 +6,4 @@ export * from "./audit";
 export * from "./auditChain";
 export * from "./compliance";
 export * from "./field";
+export * from "./payments";

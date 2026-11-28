@@ -13,6 +13,7 @@ import {
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { loadComplianceContext, requestContactTx } from "./compliance";
+import { createPaymentLink, getCaseReceipts, getPaymentLinks, type PaymentGateway, type PaymentLinkView } from "./payments";
 
 // ---------- agent PINs (prototype sign-in) ----------
 
@@ -158,7 +159,7 @@ export async function getAgentWorklist(db: Db, agent: AgentProfile, now = new Da
 
 export interface CaseHistoryEntry {
   at: string;
-  kind: "contact" | "visit" | "note";
+  kind: "contact" | "visit" | "note" | "payment";
   title: string;
   detail: string;
 }
@@ -177,6 +178,11 @@ export async function getCaseHistory(db: Db, agentId: number, caseId: number): P
   );
   const notes = await db.query<Record<string, unknown>>(
     `select recorded_at, language, text, transcript_status, audio_seconds from borrower_notes where case_id = $1`,
+    [caseId],
+  );
+  const payments = await db.query<Record<string, unknown>>(
+    `select p.paid_at, p.amount_paise::text as amount, p.method, r.receipt_no
+       from payments p left join receipts r on r.payment_id = p.id where p.case_id = $1`,
     [caseId],
   );
   const out: CaseHistoryEntry[] = [
@@ -206,6 +212,14 @@ export async function getCaseHistory(db: Db, agentId: number, caseId: number): P
       detail: r.text ? String(r.text) : r.transcript_status === "pending" ? "Voice note, transcript pending" : "",
     })),
   ];
+  for (const r of payments.rows) {
+    out.push({
+      at: iso(r.paid_at),
+      kind: "payment",
+      title: `Payment confirmed by gateway: ₹${(Number(r.amount) / 100).toLocaleString("en-IN")}`,
+      detail: [r.method ? `via ${String(r.method)}` : null, r.receipt_no ? `receipt ${String(r.receipt_no)}` : null].filter(Boolean).join(", "),
+    });
+  }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -415,3 +429,44 @@ export async function agentAddNote(db: Db, agentId: number, input: NoteInput) {
 }
 
 const sha256 = (d: string | Buffer) => createHash("sha256").update(d).digest("hex");
+
+// ---------- payments from the field ----------
+
+/**
+ * Creates a payment link the agent can show as a QR code or send. Idempotent per clientActionId.
+ * The gateway call is made outside a transaction, so the id is checked before and recorded after.
+ */
+export async function agentCreatePaymentLink(
+  db: Db,
+  gateway: PaymentGateway,
+  agentId: number,
+  input: { clientActionId: string; caseId: number; amountPaise: number },
+): Promise<{ replayed: boolean; result: PaymentLinkView }> {
+  if (!UUID.test(input.clientActionId)) throw new Error("clientActionId must be a UUID");
+  await assertAssigned(db, agentId, input.caseId);
+  const prev = await db.query<{ agent_id: number; response: unknown }>(
+    "select agent_id, response from client_actions where client_action_id = $1",
+    [input.clientActionId],
+  );
+  if (prev.rows[0]) {
+    if (Number(prev.rows[0].agent_id) !== agentId) throw new ForbiddenError("action id already used");
+    return { replayed: true, result: parseJson<PaymentLinkView>(prev.rows[0].response) };
+  }
+  const link = await createPaymentLink(db, gateway, { caseId: input.caseId, amountPaise: input.amountPaise, actor: `agent:${agentId}` });
+  const saved = await db.query(
+    `insert into client_actions (client_action_id, agent_id, kind, response) values ($1, $2, 'payment_link', $3)
+     on conflict (client_action_id) do nothing returning client_action_id`,
+    [input.clientActionId, agentId, JSON.stringify(link)],
+  );
+  if (!saved.rows[0]) {
+    const other = await db.query<{ response: unknown }>("select response from client_actions where client_action_id = $1", [input.clientActionId]);
+    return { replayed: true, result: parseJson<PaymentLinkView>(other.rows[0]!.response) };
+  }
+  return { replayed: false, result: link };
+}
+
+export async function agentCasePayments(db: Db, agentId: number, caseId: number) {
+  await assertAssigned(db, agentId, caseId);
+  const status = await db.query<{ status: string }>("select status::text as status from cases where id = $1", [caseId]);
+  return { caseStatus: status.rows[0]!.status, links: await getPaymentLinks(db, caseId), receipts: await getCaseReceipts(db, caseId) };
+}

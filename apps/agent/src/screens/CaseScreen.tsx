@@ -8,6 +8,7 @@ import { enqueue } from "../outbox";
 import { reviveCompliance, type CheckInResult, type Decision, type HistoryEntry, type WorkItem } from "../types";
 import { bandColor, Button, Card, colors, formatTime, inr, Pill, styles } from "../ui";
 import { VoiceRecorder, type Recording } from "../VoiceRecorder";
+import { CollectPayment } from "../CollectPayment";
 
 const LANGUAGES = [
   { code: "gu", label: "ગુજરાતી" },
@@ -222,6 +223,8 @@ export function CaseScreen(props: {
       </Card>
 
       {outcome && <OutcomeCard outcome={outcome} />}
+
+      <CollectPayment caseId={item.caseId} overdueAmount={item.overdueAmount} onPaid={() => void loadHistory()} />
 
       <Card>
         <Text style={styles.label}>Borrower's own words</Text>

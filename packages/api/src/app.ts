@@ -4,6 +4,14 @@ import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
   agentAddNote,
+  agentCasePayments,
+  agentCreatePaymentLink,
+  getReceipt,
+  handleGatewayWebhook,
+  PaymentError,
+  simulateMockPayment,
+  signWebhook,
+  type PaymentGateway,
   agentCheckIn,
   agentLogin,
   agentRequestContact,
@@ -14,12 +22,15 @@ import {
   type AgentProfile,
   type Db,
 } from "@rinmukti/db";
+import { mockCheckoutPage, notFoundPage, receiptPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
   /** HMAC secret for agent tokens. Must be at least 32 bytes. */
   authSecret: Uint8Array;
   tokenTtl?: string;
+  /** Payment gateway: Razorpay (test/live keys) or the built-in mock. */
+  gateway: PaymentGateway;
   now?: () => Date;
 }
 
@@ -48,6 +59,11 @@ const checkInBody = z.object({
   place: z.enum(["CHOSEN_PLACE", "RESIDENCE", "WORKPLACE"]),
   capturedOffline: z.boolean(),
 });
+const paymentLinkBody = z.object({
+  clientActionId: uuid,
+  caseId,
+  amountPaise: z.number().int().min(100).max(10_000_000_000),
+});
 const noteBody = z.object({
   clientActionId: uuid,
   caseId,
@@ -71,6 +87,7 @@ export function createApp(opts: ApiOptions) {
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", issues: err.issues }, 400);
     if (err instanceof ForbiddenError) return c.json({ error: "forbidden", message: err.message }, 403);
     if (err instanceof NotFoundError) return c.json({ error: "not_found", message: err.message }, 404);
+    if (err instanceof PaymentError) return c.json({ error: "payment_error", message: err.message }, 422);
     console.error(err);
     return c.json({ error: "server_error" }, 500);
   });
@@ -142,6 +159,85 @@ export function createApp(opts: ApiOptions) {
     const body = noteBody.parse(await c.req.json());
     return replyOnce(c, await agentAddNote(db, c.get("agent").id, body));
   });
+
+  app.post("/api/agent/payment-links", async (c) => {
+    const body = paymentLinkBody.parse(await c.req.json());
+    return replyOnce(c, await agentCreatePaymentLink(db, opts.gateway, c.get("agent").id, body));
+  });
+
+  app.get("/api/agent/cases/:id/payments", async (c) =>
+    c.json(await agentCasePayments(db, c.get("agent").id, caseId.parse(c.req.param("id")))),
+  );
+
+  // ---------- gateway webhook: the only way a payment gets confirmed ----------
+  app.post("/webhooks/razorpay", async (c) => {
+    if (opts.gateway.name !== "razorpay") return c.json({ error: "razorpay is not configured" }, 404);
+    const raw = await c.req.text(); // the signature covers the exact raw body
+    const r = await handleGatewayWebhook(db, opts.gateway, raw, {
+      signature: c.req.header("x-razorpay-signature"),
+      eventId: c.req.header("x-razorpay-event-id"),
+    });
+    return c.json({ outcome: r.outcome }, r.httpStatus);
+  });
+
+  // ---------- receipts (public, unguessable link) ----------
+  app.get("/r/:token", async (c) => {
+    const r = await getReceipt(db, c.req.param("token"));
+    return r ? c.html(receiptPage(r)) : c.html(notFoundPage("Receipt"), 404);
+  });
+
+  // ---------- mock checkout (only when no real gateway is configured) ----------
+  if (opts.gateway.name === "mock") {
+    const lastEvent = new Map<string, { rawBody: string; eventId: string }>();
+    const linkState = async (linkId: string) =>
+      (await db.query<{ amount: string; status: string }>(
+        "select amount_paise::text as amount, status::text as status from payment_links where provider = 'mock' and provider_link_id = $1",
+        [linkId],
+      )).rows[0];
+
+    app.get("/pay/mock/:linkId", async (c) => {
+      const linkId = c.req.param("linkId");
+      const l = await linkState(linkId);
+      if (!l) return c.html(notFoundPage("Payment link"), 404);
+      return c.html(mockCheckoutPage({ linkId, amountPaise: Number(l.amount), status: l.status }));
+    });
+
+    app.post("/pay/mock/:linkId/pay", async (c) => {
+      const linkId = c.req.param("linkId");
+      const l = await linkState(linkId);
+      if (!l) return c.html(notFoundPage("Payment link"), 404);
+      if (l.status === "paid") return c.redirect(`/pay/mock/${linkId}`, 303);
+      const sim = await simulateMockPayment(db, opts.gateway, linkId);
+      lastEvent.set(linkId, { rawBody: sim.rawBody, eventId: sim.headers.eventId });
+      return c.redirect(sim.result.receiptToken ? `/r/${sim.result.receiptToken}` : `/pay/mock/${linkId}`, 303);
+    });
+
+    app.post("/pay/mock/:linkId/replay", async (c) => {
+      const linkId = c.req.param("linkId");
+      const l = await linkState(linkId);
+      const last = lastEvent.get(linkId);
+      if (!l || !last) return c.html(notFoundPage("Earlier payment event"), 404);
+      const eventId = c.req.query("mode") === "new-event-id" ? `${last.eventId}_redelivered` : last.eventId;
+      const r = await handleGatewayWebhook(db, opts.gateway, last.rawBody, {
+        signature: signWebhook(last.rawBody, opts.gateway.webhookSecret),
+        eventId,
+      });
+      const posted = await db.query<{ n: number }>(
+        "select count(*)::int as n from payments p join payment_links pl on pl.id = p.payment_link_id where pl.provider_link_id = $1",
+        [linkId],
+      );
+      return c.html(mockCheckoutPage({
+        linkId,
+        amountPaise: Number(l.amount),
+        status: l.status,
+        message: [
+          `Gateway event ${eventId} delivered again.`,
+          `Result: ${r.outcome} (${r.detail})`,
+          `Payments posted for this link: ${posted.rows[0]!.n}`,
+        ].join("\n"),
+      }));
+    });
+  }
 
   return app;
 }

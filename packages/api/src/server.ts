@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, migrate } from "@rinmukti/db";
+import { connect, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
 import { createApp } from "./app";
 
 const port = Number(process.env.PORT ?? 8787);
@@ -17,13 +17,27 @@ if (!secret) {
   console.log("AUTH_SECRET not set: using a random secret for this run (agents sign in again after a restart).");
 }
 
+const lanIps = Object.values(networkInterfaces())
+  .flat()
+  .filter((n) => n && n.family === "IPv4" && !n.internal)
+  .map((n) => n!.address);
+const publicBaseUrl = process.env.PUBLIC_BASE_URL ?? `http://${lanIps[0] ?? "localhost"}:${port}`;
+const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } = process.env;
+const gateway =
+  RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET
+    ? razorpayGateway({ keyId: RAZORPAY_KEY_ID, keySecret: RAZORPAY_KEY_SECRET, webhookSecret: RAZORPAY_WEBHOOK_SECRET })
+    : mockGateway({ publicBaseUrl });
+console.log(
+  gateway.name === "razorpay"
+    ? `Payments: Razorpay (${RAZORPAY_KEY_ID!.startsWith("rzp_test_") ? "test mode" : "LIVE KEYS"}). Webhook URL: <public https URL>/webhooks/razorpay`
+    : `Payments: built-in mock gateway (no account needed). Checkout pages at ${publicBaseUrl}/pay/mock/...`,
+);
+
 const db = await connect();
 await migrate(db);
-const app = createApp({ db, authSecret: new TextEncoder().encode(secret) });
+const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway });
 
 serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
-  const lan = Object.values(networkInterfaces()).flat()
-    .filter((n) => n && n.family === "IPv4" && !n.internal).map((n) => n!.address);
   console.log(`Agent API on http://localhost:${port}`);
-  for (const ip of lan) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
+  for (const ip of lanIps) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
 });

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fromPglite, hashPin, ingestCsv, migrate, recordAgencyIntimation, setContactPreference, type Db } from "@rinmukti/db";
+import { fromPglite, hashPin, ingestCsv, migrate, mockGateway, razorpayGateway, recordAgencyIntimation, setContactPreference, signWebhook, type Db } from "@rinmukti/db";
 import { generatePortfolio, toCsv } from "@rinmukti/seed";
 import { createApp } from "../src";
 
@@ -44,7 +44,7 @@ beforeEach(async () => {
   await db.query("update cases set assigned_agent_id = $2 where id = $1", [caseA, agentA]);
   await db.query("update cases set assigned_agent_id = $2 where id = $1", [caseOther, agentB]);
   await recordAgencyIntimation(db, caseA, { agencyId, channel: "SMS", sentAt: ist("2027-01-03 10:00") }, "system");
-  app = createApp({ db, authSecret: SECRET, now: () => NOW });
+  app = createApp({ db, authSecret: SECRET, now: () => NOW, gateway: mockGateway({ publicBaseUrl: "http://test.local" }) });
 });
 
 async function login(code = "AG-A", pin = "2468") {
@@ -185,5 +185,67 @@ describe("calls and notes", () => {
     const { body: { token } } = await login();
     expect((await call("/api/agent/check-ins", token, checkIn({ lat: 999 }))).status).toBe(400);
     expect((await call("/api/agent/notes", token, { clientActionId: "not-a-uuid", caseId: caseA, at: NOW.toISOString(), language: "gu", text: "x" })).status).toBe(400);
+  });
+});
+
+describe("payments through the API", () => {
+  it("agent creates a QR link once per action id, borrower pays, receipt page opens", async () => {
+    const { body: { token } } = await login();
+    const req = { clientActionId: randomUUID(), caseId: caseA, amountPaise: 150000 };
+    const first = await call("/api/agent/payment-links", token, req);
+    expect(first.status).toBe(201);
+    const again = await call("/api/agent/payment-links", token, req);
+    expect(again.body).toMatchObject({ replayed: true, id: first.body.id });
+
+    const path = new URL(first.body.shortUrl).pathname;
+    const checkout = await app.request(path);
+    expect(await checkout.text()).toContain("TEST MODE");
+    const paid = await app.request(`${path}/pay`, { method: "POST" });
+    expect(paid.status).toBe(303);
+    const receipt = await app.request(paid.headers.get("location")!);
+    expect(await receipt.text()).toMatch(/PAYMENT CONFIRMED[\s\S]*RNM-\d{4}-\d{6}/);
+
+    const replay = await app.request(`${path}/replay?mode=same`, { method: "POST" });
+    expect(await replay.text()).toMatch(/duplicate_event[\s\S]*Payments posted for this link: 1/);
+    const replay2 = await app.request(`${path}/replay?mode=new-event-id`, { method: "POST" });
+    expect(await replay2.text()).toMatch(/duplicate_payment[\s\S]*Payments posted for this link: 1/);
+
+    const p = await call(`/api/agent/cases/${caseA}/payments`, token);
+    expect(p.body.receipts).toHaveLength(1);
+  });
+
+  it("an unknown receipt token is a 404, and the Razorpay webhook is off without keys", async () => {
+    expect((await app.request(`/r/${"0".repeat(32)}`)).status).toBe(404);
+    expect((await app.request("/webhooks/razorpay", { method: "POST", body: "{}" })).status).toBe(404);
+  });
+});
+
+describe("Razorpay webhook route", () => {
+  it("accepts a correctly signed event once and rejects a bad signature", async () => {
+    const rzp = razorpayGateway({ keyId: "rzp_test_x", keySecret: "unused", webhookSecret: "whsec_test_123" });
+    const rApp = createApp({ db, authSecret: SECRET, now: () => NOW, gateway: rzp });
+    await db.query(
+      `insert into payment_links (case_id, provider, provider_link_id, reference_id, amount_paise, created_by, expires_at)
+       values ($1, 'razorpay', 'plink_TEST1', 'RNM-T1', 50000, 'test', now() + interval '1 day')`,
+      [caseA],
+    );
+    const body = JSON.stringify({
+      entity: "event", event: "payment_link.paid", created_at: 1798000000,
+      payload: {
+        payment_link: { entity: { id: "plink_TEST1", amount: 50000, status: "paid" } },
+        payment: { entity: { id: "pay_TEST1", amount: 50000, currency: "INR", status: "captured", method: "card", created_at: 1798000000 } },
+      },
+    });
+    const send = (sig: string, eventId = "evt_T1") =>
+      rApp.request("/webhooks/razorpay", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-razorpay-signature": sig, "x-razorpay-event-id": eventId },
+        body,
+      });
+    expect((await send("0".repeat(64))).status).toBe(400);
+    const ok = await send(signWebhook(body, "whsec_test_123"));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ outcome: "processed" });
+    expect(await (await send(signWebhook(body, "whsec_test_123"))).json()).toEqual({ outcome: "duplicate_event" });
   });
 });

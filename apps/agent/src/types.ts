@@ -68,7 +68,7 @@ export interface CheckInResult {
 
 export interface HistoryEntry {
   at: string;
-  kind: "contact" | "visit" | "note";
+  kind: "contact" | "visit" | "note" | "payment";
   title: string;
   detail: string;
 }
