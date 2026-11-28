@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
     "seed:generate": "tsx packages/seed/src/cli.ts",
-    "intake": "tsx packages/db/src/cli/intake.ts"
+    "intake": "tsx packages/db/src/cli/intake.ts",
+    "queue": "tsx packages/db/src/cli/queue.ts"
   },
   "type": "module",
   "devDependencies": {

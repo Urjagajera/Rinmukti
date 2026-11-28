@@ -9,6 +9,7 @@ import {
   type RejectedRow,
 } from "@rinmukti/core";
 import type { Db } from "./client";
+import { scoreCases } from "./scoring";
 
 export interface SkippedRow {
   rowNumber: number;
@@ -27,7 +28,10 @@ export interface IntakeResult {
   duplicateOfBatchId: number | null;
 }
 
-type RowOutcome = { kind: "created" } | { kind: "updated" } | { kind: "skipped"; reason: string };
+type RowOutcome =
+  | { kind: "created"; caseId: number }
+  | { kind: "updated"; caseId: number }
+  | { kind: "skipped"; reason: string };
 
 const PORTFOLIO_NAMES: Record<string, string> = {
   TWO_WHEELER: "Two-wheeler loans",
@@ -43,6 +47,8 @@ const PORTFOLIO_NAMES: Record<string, string> = {
  * - intake never marks a case paid or closed, and never touches a case that is already
  *   paid or closed: only a confirmed payment may close a case;
  * - an account missing from a newer snapshot is left as it was, for the same reason;
+ * - every created or updated case is scored (risk, priority, channel) in the same transaction,
+ *   so no case is ever visible without a score;
  * - the whole file is applied in one transaction: every valid row lands, or none do.
  */
 export async function ingestCsv(db: Db, fileName: string, csvText: string): Promise<IntakeResult> {
@@ -64,12 +70,18 @@ export async function ingestCsv(db: Db, fileName: string, csvText: string): Prom
     let created = 0;
     let updated = 0;
     const skipped: SkippedRow[] = [];
+    const touched: number[] = [];
     for (const row of parsed.rows) {
       const outcome = await upsertRow(tx, row, rule);
+      if (outcome.kind === "skipped") {
+        skipped.push({ rowNumber: row.rowNumber, accountNumber: row.account_number, reason: outcome.reason });
+        continue;
+      }
       if (outcome.kind === "created") created++;
-      else if (outcome.kind === "updated") updated++;
-      else skipped.push({ rowNumber: row.rowNumber, accountNumber: row.account_number, reason: outcome.reason });
+      else updated++;
+      touched.push(outcome.caseId);
     }
+    await scoreCases(tx, touched);
 
     const batch = await tx.query<{ id: number }>(
       `insert into intake_batches (file_name, file_sha256, as_of_date, rows_total, cases_created,
@@ -161,14 +173,15 @@ async function upsertRow(tx: Db, r: IntakeRow, rule: DefaultRule): Promise<RowOu
   const sma = classifySma(r.dpd, rule.npaDpdThreshold);
   const def = classifyDefault({ missedEmis: r.missed_emis, dpd: r.dpd }, rule);
 
-  const kase = await tx.query<{ inserted: boolean }>(
+  const kase = await tx.query<{ id: number; inserted: boolean }>(
     `insert into cases (loan_account_id, sma_bucket, is_default, default_reason)
      values ($1, $2, $3, $4)
      on conflict (loan_account_id) do update set
        sma_bucket = excluded.sma_bucket, is_default = excluded.is_default,
        default_reason = excluded.default_reason, updated_at = now(), version = cases.version + 1
-     returning (xmax = 0) as inserted`,
+     returning id, (xmax = 0) as inserted`,
     [account.rows[0]!.id, sma, def.isDefault, def.reason],
   );
-  return kase.rows[0]!.inserted ? { kind: "created" } : { kind: "updated" };
+  const k = kase.rows[0]!;
+  return { kind: k.inserted ? "created" : "updated", caseId: Number(k.id) };
 }
