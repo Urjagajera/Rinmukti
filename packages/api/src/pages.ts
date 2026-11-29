@@ -10,8 +10,8 @@ function page(title: string, body: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>
-  :root{--bg:#f5f6f8;--card:#fff;--text:#17202a;--muted:#5d6d7e;--line:#d5dbe1;--brand:#0b5d57;--ok:#1e8449;--warn:#b9770e}
-  @media (prefers-color-scheme:dark){:root{--bg:#111417;--card:#1b2024;--text:#e8ecef;--muted:#9aa7b2;--line:#2c343b;--brand:#3fb5a9;--ok:#58d68d;--warn:#f5b041}}
+  /* Light theme for borrower-facing pages (receipts, checkout), whatever the phone's dark-mode setting. */
+  :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--text:#17202a;--muted:#5d6d7e;--line:#d5dbe1;--brand:#0b5d57;--ok:#1e8449;--warn:#b9770e}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
   main{max-width:440px;margin:0 auto;padding:24px 16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
