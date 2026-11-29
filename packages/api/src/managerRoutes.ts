@@ -3,6 +3,8 @@ import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
   getAgentBoard,
+  getEscalations,
+  resolveEscalation,
   getAuditTrail,
   getFieldVisits,
   getManager,
@@ -22,6 +24,7 @@ const branchQ = z.string().regex(/^[A-Z0-9]{2,10}$/).optional();
 const reviewBody = z.object({ decision: z.enum(["ACCEPTED", "REJECTED"]), note: z.string().min(3).max(1000) });
 const assignBody = z.object({ agentId: z.number().int().positive(), reason: z.string().min(3).max(500) });
 const idParam = z.coerce.number().int().positive();
+const resolveBody = z.object({ note: z.string().min(3).max(1000), disputeOutcome: z.enum(["UPHELD", "REJECTED"]).optional() });
 
 /** Manager and executive endpoints. Mounted on the same app (and process) as the agent API. */
 export function registerManagerRoutes(
@@ -111,6 +114,16 @@ export function registerManagerRoutes(
   m.post("/api/manager/cases/:caseId/assign", async (c) => {
     const body = assignBody.parse(await c.req.json());
     await reassignCase(db, c.get("manager"), idParam.parse(c.req.param("caseId")), body.agentId, body.reason);
+    return c.json({ ok: true });
+  });
+
+  m.get("/api/manager/escalations", async (c) =>
+    c.json({ escalations: await getEscalations(db, c.get("manager"), branch(c.req.query("branch"))) }),
+  );
+
+  m.post("/api/manager/escalations/:id/resolve", async (c) => {
+    const body = resolveBody.parse(await c.req.json());
+    await resolveEscalation(db, c.get("manager"), idParam.parse(c.req.param("id")), body);
     return c.json({ ok: true });
   });
 

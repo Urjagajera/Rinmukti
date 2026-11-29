@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, loadDotEnv, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
+import { checkPromises, connect, loadDotEnv, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -40,6 +40,18 @@ const db = await connect();
 await migrate(db);
 const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway });
 
+// Settle promises to pay: kept ones close, missed ones (date + grace passed) raise escalations.
+async function promiseCheck() {
+  try {
+    const r = await checkPromises(db);
+    if (r.kept || r.broken) console.log(`Promise check: ${r.kept} kept, ${r.broken} missed, ${r.escalations} escalations raised`);
+  } catch (e) {
+    console.error("Promise check failed:", e);
+  }
+}
+await promiseCheck();
+const promiseTimer = setInterval(promiseCheck, 10 * 60_000);
+
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Agent API on http://localhost:${port}`);
   for (const ip of lanIps) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
@@ -53,6 +65,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     if (stopping) return;
     stopping = true;
     console.log("Stopping: closing the database…");
+    clearInterval(promiseTimer);
     server.close();
     db.close()
       .then(() => process.exit(0))

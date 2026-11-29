@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           { href: "/", label: "Overview" },
           { href: "/queue", label: "Work queue" },
           { href: "/reviews", label: "Visit reviews" },
+          { href: "/escalations", label: "Escalations" },
           { href: "/audit", label: "Audit trail" },
         ];
   return (

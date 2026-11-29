@@ -14,7 +14,7 @@ import { appendAudit } from "../audit";
 import { connect } from "../client";
 import { recordAgencyIntimation, setContactPreference } from "../compliance";
 import { hashPin } from "../field";
-import { simulateActivity } from "./simulate-activity";
+import { simulateActivity, simulatePromises } from "./simulate-activity";
 import { ingestCsv } from "../intake";
 import { migrate } from "../migrate";
 
@@ -118,7 +118,10 @@ try {
   }
   console.log(`Managers ready: ${(cfg.managers ?? []).map((m) => m.employeeCode).join(", ")}`);
 
-  if (values["simulate-activity"]) await simulateActivity(db);
+  if (values["simulate-activity"]) {
+    await simulateActivity(db);
+    await simulatePromises(db);
+  }
 
   console.log("\nSign-ins are in demo/agents.json. Start the API with: npm run api");
 } finally {

@@ -9,6 +9,7 @@ import {
   ingestCsv,
   migrate,
   mockGateway,
+  raiseDispute,
   simulateMockPayment,
   type Db,
 } from "@rinmukti/db";
@@ -166,5 +167,24 @@ describe("reviews and reassignment", () => {
 
   it("an L2 manager cannot open another branch's case trail", async () => {
     expect((await get(`/api/manager/audit?caseId=${caseOf.R1![0]}`, await token("L2"))).status).toBe(403);
+  });
+});
+
+describe("escalations", () => {
+  it("a conduct complaint is visible to the branch but only the Level-1 manager can close it", async () => {
+    const caseId = caseOf.A2![2]!;
+    await raiseDispute(db, { caseId, reason: "HARASSMENT", note: "Agent called my employer" }, "agent:test");
+    const l2 = await token("L2");
+    const mine = (await get("/api/manager/escalations", l2)).body.escalations as any[];
+    const e = mine.find((x) => x.caseId === caseId);
+    expect(e).toMatchObject({ owner: "L1_MANAGER", canResolve: false });
+    expect((await post(`/api/manager/escalations/${e.id}/resolve`, l2, { note: "trying", disputeOutcome: "REJECTED" })).status).toBe(403);
+    const l1 = await token("L1");
+    expect((await post(`/api/manager/escalations/${e.id}/resolve`, l1, { note: "Call log checked; agent warned", disputeOutcome: "UPHELD" })).status).toBe(200);
+    expect((await get("/api/manager/overview", l1)).body.promises).toMatchObject({ openEscalations: expect.any(Number) });
+  });
+
+  it("executives cannot open escalations", async () => {
+    expect((await get("/api/manager/escalations", await token("EX"))).status).toBe(403);
   });
 });

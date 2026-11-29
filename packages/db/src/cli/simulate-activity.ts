@@ -9,6 +9,7 @@ import type { Db } from "../client";
 import { requestContact } from "../compliance";
 import { agentCheckIn } from "../field";
 import { createPaymentLink, mockGateway, simulateMockPayment } from "../payments";
+import { checkPromises, raiseDispute, recordPromise } from "../promises";
 
 /** A moment `daysAgo` days back at hh:mm India time. */
 function istAt(now: Date, daysAgo: number, hh: number, mm: number) {
@@ -86,4 +87,52 @@ export async function simulateActivity(db: Db, now = new Date()) {
     nudges++;
   }
   console.log(`Simulated: ${visits} visits (${blockedVisits} stopped by the gate), ${payments} gateway-confirmed payments, ${nudges} reminders`);
+}
+
+/**
+ * Demo promises and disputes, made through the real promise, payment and dispute code. Promises are
+ * recorded "in the past" (with an earlier clock) so the normal check can find some kept and some missed.
+ */
+export async function simulatePromises(db: Db, now = new Date()) {
+  const already = await db.query<{ n: number }>("select count(*)::int as n from promises");
+  if (already.rows[0]!.n > 0) {
+    console.log("Promises already present; not simulating again.");
+    return;
+  }
+  const gateway = mockGateway({ publicBaseUrl: "http://localhost:8787" });
+  const cases = await db.query<{ id: number; agent_id: number; emi: string }>(
+    `select c.id, c.assigned_agent_id as agent_id, (la.emi_amount * 100)::bigint::text as emi
+       from cases c join loan_accounts la on la.id = c.loan_account_id
+      where c.assigned_agent_id is not null and c.status not in ('paid', 'closed', 'disputed')
+      order by c.priority_score desc limit 14`,
+  );
+  let made = 0;
+  for (const [i, c] of cases.rows.entries()) {
+    const madeAt = istAt(now, 8, 12, 0);
+    const due = new Date(madeAt.getTime() + (2 + (i % 3)) * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+    const amount = Math.max(100, Number(c.emi));
+    if (i === 12) {
+      await raiseDispute(db, { caseId: Number(c.id), reason: "ALREADY_PAID", note: "Says the EMI was paid in cash at the branch" }, `agent:${c.agent_id}`, madeAt);
+      continue;
+    }
+    if (i === 13) {
+      await raiseDispute(db, { caseId: Number(c.id), reason: "HARASSMENT", note: "Complains of calls to a relative" }, `agent:${c.agent_id}`, madeAt);
+      continue;
+    }
+    await recordPromise(db, { caseId: Number(c.id), amountPaise: amount, promisedDate: due, source: "field_visit" }, `agent:${c.agent_id}`, madeAt);
+    made++;
+    // About a third keep their promise through a gateway-confirmed payment.
+    if (i % 3 === 0) {
+      const link = await createPaymentLink(db, gateway, { caseId: Number(c.id), amountPaise: amount, actor: `agent:${c.agent_id}` });
+      await simulateMockPayment(db, gateway, link.shortUrl!.split("/").pop()!);
+    }
+  }
+  await checkPromises(db, now);
+  // Count from the table: some promises were already kept the moment their payment was confirmed.
+  const s = (await db.query<{ kept: number; missed: number; open: number }>(
+    `select count(*) filter (where status = 'KEPT')::int as kept,
+            count(*) filter (where status in ('BROKEN', 'PARTLY_KEPT'))::int as missed,
+            count(*) filter (where status = 'OPEN')::int as open from promises`,
+  )).rows[0]!;
+  console.log(`Simulated: ${made} promises (${s.kept} kept, ${s.missed} missed, ${s.open} open) and 2 disputes`);
 }

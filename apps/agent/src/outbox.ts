@@ -8,7 +8,7 @@ import { api, ApiError, OfflineError } from "./api";
  */
 export interface QueuedAction {
   clientActionId: string;
-  path: "/api/agent/check-ins" | "/api/agent/notes";
+  path: "/api/agent/check-ins" | "/api/agent/notes" | "/api/agent/promises" | "/api/agent/disputes";
   body: Record<string, unknown>;
   label: string;
   queuedAt: string;

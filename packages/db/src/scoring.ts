@@ -21,6 +21,9 @@ interface CaseRow {
   emi_amount: string;
   days_since_last_payment: number | null;
   emis_paid: number;
+  channel_override: Channel | null;
+  channel_override_reason: string | null;
+  broken_promises: number;
   sma_bucket: SmaBucket;
 }
 
@@ -44,9 +47,12 @@ export async function scoreCases(db: Db, caseIds?: number[]): Promise<number> {
     filter = "and c.id = any($1::bigint[])";
   }
   const rows = await db.query<CaseRow>(
-    `select c.id as case_id, c.sma_bucket::text as sma_bucket, la.dpd, la.missed_emis, la.overdue_amount::text, la.emi_amount::text,
+    `select c.id as case_id, c.sma_bucket::text as sma_bucket, c.channel_override::text as channel_override,
+            c.channel_override_reason, la.dpd, la.missed_emis, la.overdue_amount::text, la.emi_amount::text,
             case when la.last_payment_date is null then null
                  else (la.as_of_date - la.last_payment_date) end as days_since_last_payment,
+            (select count(*)::int from promises pr where pr.case_id = c.id and pr.status in ('BROKEN', 'PARTLY_KEPT')
+               and pr.resolved_at >= now() - interval '90 days') as broken_promises,
             greatest(0, ((extract(year from age(la.as_of_date, la.disbursed_on)) * 12
                         + extract(month from age(la.as_of_date, la.disbursed_on)))::int) - la.missed_emis) as emis_paid
        from cases c join loan_accounts la on la.id = c.loan_account_id
@@ -62,12 +68,15 @@ export async function scoreCases(db: Db, caseIds?: number[]): Promise<number> {
       emiAmount: Number(r.emi_amount),
       daysSinceLastPayment: r.days_since_last_payment,
       emisPaid: r.emis_paid,
-      brokenPromises: 0, // promise-to-pay tracking arrives in a later module
+      brokenPromises: Number(r.broken_promises), // promises broken or only partly kept in the last 90 days
       sentiment: null, // borrower voice notes arrive in a later module
       npaDpdThreshold: npa,
     };
     const risk = scoreRisk(input, cfg);
-    const channel = decideChannel(risk, input.overdueAmount, cfg, r.sma_bucket);
+    // An event-driven decision (e.g. a missed promise moved the case to the field) wins over the score.
+    const channel = r.channel_override
+      ? { channel: r.channel_override, reason: r.channel_override_reason ?? "Set by a case event" }
+      : decideChannel(risk, input.overdueAmount, cfg, r.sma_bucket);
     const priority = computePriority(risk, input, npa);
 
     await db.query(

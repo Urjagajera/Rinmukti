@@ -249,3 +249,36 @@ describe("Razorpay webhook route", () => {
     expect(await (await send(signWebhook(body, "whsec_test_123"))).json()).toEqual({ outcome: "duplicate_event" });
   });
 });
+
+describe("promises and disputes from the app", () => {
+  const inDays = (n: number) => new Date(NOW.getTime() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+
+  it("records a promise once per action id and shows it on the worklist", async () => {
+    const { body: { token } } = await login();
+    const req = { clientActionId: randomUUID(), caseId: caseA, amountPaise: 250_000, promisedDate: inDays(5), source: "field_visit" };
+    const first = await call("/api/agent/promises", token, req);
+    expect(first.status).toBe(201);
+    expect((await call("/api/agent/promises", token, req)).body.replayed).toBe(true);
+    const w = await call("/api/agent/worklist", token);
+    expect(w.body.items[0].openPromise).toEqual({ amountPaise: 250_000, promisedDate: inDays(5) });
+  });
+
+  it("explains why a promise is refused", async () => {
+    const { body: { token } } = await login();
+    const r = await call("/api/agent/promises", token,
+      { clientActionId: randomUUID(), caseId: caseA, amountPaise: 250_000, promisedDate: inDays(60), source: "call" });
+    expect(r.status).toBe(409);
+    expect(r.body.message).toMatch(/more than 30 days/);
+  });
+
+  it("a dispute puts the case on hold and blocks further calls", async () => {
+    const { body: { token } } = await login();
+    const d = await call("/api/agent/disputes", token,
+      { clientActionId: randomUUID(), caseId: caseA, reason: "ALREADY_PAID", note: "Paid cash at branch on 2 Jan" });
+    expect(d.status).toBe(201);
+    expect(d.body.owner).toBe("L2_MANAGER");
+    const c = await call("/api/agent/contact-requests", token,
+      { clientActionId: randomUUID(), caseId: caseA, channel: "CALL", target: "BORROWER", at: NOW.toISOString() });
+    expect(c.body.decision.blockedBy).toContain("DISPUTE_HOLD");
+  });
+});

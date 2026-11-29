@@ -39,6 +39,8 @@ export interface WorkItem {
   reasons: Array<{ text: string; points: number }>;
   status: string;
   lastVisitAt: string | null;
+  openPromise: { amountPaise: number; promisedDate: string } | null;
+  brokenPromises90d: number;
   compliance: ComplianceContextJson;
 }
 
@@ -68,7 +70,7 @@ export interface CheckInResult {
 
 export interface HistoryEntry {
   at: string;
-  kind: "contact" | "visit" | "note" | "payment";
+  kind: "contact" | "visit" | "note" | "payment" | "promise" | "dispute";
   title: string;
   detail: string;
 }

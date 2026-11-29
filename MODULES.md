@@ -8,4 +8,4 @@
 | M4 | Agent app: worklist, case, GPS check-in, voice note | done |
 | M5 | Razorpay test payment link + webhook, paid only on confirmation | done |
 | M6 | Manager dashboard | done |
-| M7 | Promise-to-pay tracking, broken-promise escalation, dispute routing | in progress |
+| M7 | Promise-to-pay tracking, broken-promise escalation, dispute routing | built; phone test pending |

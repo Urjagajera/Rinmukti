@@ -13,7 +13,10 @@ import {
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { loadComplianceContext, requestContactTx } from "./compliance";
+import { ForbiddenError, NotFoundError, RuleError } from "./errors";
+export { ForbiddenError, NotFoundError, RuleError };
 import { createPaymentLink, getCaseReceipts, getPaymentLinks, type PaymentGateway, type PaymentLinkView } from "./payments";
+import { raiseDisputeTx, recordPromiseTx, type PromiseView } from "./promises";
 
 // ---------- agent PINs (prototype sign-in) ----------
 
@@ -62,10 +65,6 @@ export async function agentLogin(db: Db, employeeCode: string, pin: string): Pro
 
 // ---------- access control ----------
 
-export class ForbiddenError extends Error {}
-export class NotFoundError extends Error {}
-/** The request is understood but breaks a business rule (already reviewed, case already paid, ...). */
-export class RuleError extends Error {}
 
 async function assertAssigned(db: Db, agentId: number, caseId: number) {
   const r = await db.query<{ assigned_agent_id: number | null }>("select assigned_agent_id from cases where id = $1", [caseId]);
@@ -96,6 +95,8 @@ export interface WorklistItem {
   reasons: Array<{ text: string; points: number }>;
   status: string;
   lastVisitAt: string | null;
+  openPromise: { amountPaise: number; promisedDate: string } | null;
+  brokenPromises90d: number;
   /** Lets the phone evaluate the Compliance Gate offline; the server re-checks on sync. */
   compliance: ComplianceContext;
 }
@@ -117,7 +118,11 @@ export async function getAgentWorklist(db: Db, agent: AgentProfile, now = new Da
             la.overdue_amount::text as overdue_amount, la.emi_amount::text as emi_amount,
             c.risk_score::text as risk_score, c.risk_band::text as risk_band, c.priority_score::text as priority_score,
             c.risk_reasons, c.status::text as status,
-            (select max(v.checked_in_at) from visits v where v.case_id = c.id) as last_visit_at
+            (select max(v.checked_in_at) from visits v where v.case_id = c.id) as last_visit_at,
+            (select p.amount_paise::text from promises p where p.case_id = c.id and p.status = 'OPEN') as promise_amount,
+            (select p.promised_date from promises p where p.case_id = c.id and p.status = 'OPEN') as promise_date,
+            (select count(*)::int from promises p where p.case_id = c.id and p.status in ('BROKEN','PARTLY_KEPT')
+               and p.resolved_at >= now() - interval '90 days') as broken_90d
        from cases c
        join loan_accounts la on la.id = c.loan_account_id
        join borrowers b on b.id = la.borrower_id
@@ -153,6 +158,13 @@ export async function getAgentWorklist(db: Db, agent: AgentProfile, now = new Da
       reasons: parseJson<Array<{ text: string; points: number }>>(r.risk_reasons ?? "[]").map(({ text, points }) => ({ text, points })),
       status: String(r.status),
       lastVisitAt: r.last_visit_at ? new Date(String(r.last_visit_at instanceof Date ? r.last_visit_at.toISOString() : r.last_visit_at)).toISOString() : null,
+      openPromise: r.promise_amount === null || r.promise_amount === undefined
+        ? null
+        : {
+            amountPaise: Number(r.promise_amount),
+            promisedDate: r.promise_date instanceof Date ? r.promise_date.toISOString().slice(0, 10) : String(r.promise_date).slice(0, 10),
+          },
+      brokenPromises90d: Number(r.broken_90d ?? 0),
       compliance,
     });
   }
@@ -161,7 +173,7 @@ export async function getAgentWorklist(db: Db, agent: AgentProfile, now = new Da
 
 export interface CaseHistoryEntry {
   at: string;
-  kind: "contact" | "visit" | "note" | "payment";
+  kind: "contact" | "visit" | "note" | "payment" | "promise" | "dispute";
   title: string;
   detail: string;
 }
@@ -214,6 +226,31 @@ export async function getCaseHistory(db: Db, agentId: number, caseId: number): P
       detail: r.text ? String(r.text) : r.transcript_status === "pending" ? "Voice note, transcript pending" : "",
     })),
   ];
+  const promises = await db.query<Record<string, unknown>>(
+    `select made_at, amount_paise::text as amount, promised_date, status::text as status, taken_by from promises where case_id = $1`,
+    [caseId],
+  );
+  for (const r of promises.rows) {
+    const d = r.promised_date instanceof Date ? r.promised_date.toISOString().slice(0, 10) : String(r.promised_date).slice(0, 10);
+    out.push({
+      at: iso(r.made_at),
+      kind: "promise",
+      title: `Promise to pay ₹${(Number(r.amount) / 100).toLocaleString("en-IN")} by ${d}`,
+      detail: `${String(r.status).toLowerCase().replace("_", " ")} · taken by ${String(r.taken_by)}`,
+    });
+  }
+  const disputes = await db.query<Record<string, unknown>>(
+    `select raised_at, reason::text as reason, note, status, outcome from disputes where case_id = $1`,
+    [caseId],
+  );
+  for (const r of disputes.rows) {
+    out.push({
+      at: iso(r.raised_at),
+      kind: "dispute",
+      title: `Dispute: ${String(r.reason).toLowerCase().replace(/_/g, " ")}`,
+      detail: `${String(r.note)} · ${String(r.status).toLowerCase()}${r.outcome ? ` (${String(r.outcome).toLowerCase()})` : ""}`,
+    });
+  }
   for (const r of payments.rows) {
     out.push({
       at: iso(r.paid_at),
@@ -471,4 +508,35 @@ export async function agentCasePayments(db: Db, agentId: number, caseId: number)
   await assertAssigned(db, agentId, caseId);
   const status = await db.query<{ status: string }>("select status::text as status from cases where id = $1", [caseId]);
   return { caseStatus: status.rows[0]!.status, links: await getPaymentLinks(db, caseId), receipts: await getCaseReceipts(db, caseId) };
+}
+
+// ---------- promises and disputes from the field ----------
+
+export async function agentRecordPromise(
+  db: Db,
+  agentId: number,
+  input: { clientActionId: string; caseId: number; amountPaise: number; promisedDate: string; note?: string; source: "field_visit" | "call" },
+  now = new Date(),
+) {
+  await assertAssigned(db, agentId, input.caseId);
+  return once<PromiseView>(db, agentId, input.clientActionId, "promise", (tx) =>
+    recordPromiseTx(
+      tx,
+      { caseId: input.caseId, amountPaise: input.amountPaise, promisedDate: input.promisedDate, source: input.source, note: input.note },
+      `agent:${agentId}`,
+      now,
+    ),
+  );
+}
+
+export async function agentRaiseDispute(
+  db: Db,
+  agentId: number,
+  input: { clientActionId: string; caseId: number; reason: Parameters<typeof raiseDisputeTx>[1]["reason"]; note: string },
+  now = new Date(),
+) {
+  await assertAssigned(db, agentId, input.caseId);
+  return once(db, agentId, input.clientActionId, "dispute", (tx) =>
+    raiseDisputeTx(tx, { caseId: input.caseId, reason: input.reason, note: input.note }, `agent:${agentId}`, now),
+  );
 }

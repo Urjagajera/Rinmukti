@@ -70,6 +70,14 @@ export function WorklistScreen(props: {
               <Text style={styles.muted} numberOfLines={1}>
                 Why: {item.reasons.slice(0, 2).map((r) => r.text).join("; ")}
               </Text>
+              {item.openPromise && (
+                <Text style={styles.text}>
+                  Promised {inr(item.openPromise.amountPaise / 100)} by {item.openPromise.promisedDate}
+                </Text>
+              )}
+              {item.brokenPromises90d > 0 && (
+                <Text style={{ color: colors.high, fontSize: 13 }}>{item.brokenPromises90d} promise(s) broken in 90 days</Text>
+              )}
               {item.lastVisitAt && <Text style={styles.muted}>Last visit {formatTime(item.lastVisitAt)}</Text>}
             </Card>
           </Pressable>

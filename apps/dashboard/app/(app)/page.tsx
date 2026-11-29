@@ -50,6 +50,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           note="Estimate from assumed unit costs (30 days)"
         />
         <Tile
+          label="Promises kept, last 30 days"
+          value={pct(o.promises.keptRate)}
+          note={
+            o.promises.openEscalations > 0 ? (
+              <Status level="warning">{`${o.promises.openEscalations} open escalations · ${o.promises.open} promises open`}</Status>
+            ) : (
+              `${o.promises.kept30d} kept · ${o.promises.broken30d} missed · ${o.promises.open} open`
+            )
+          }
+        />
+        <Tile
           label="Visits awaiting review"
           value={String(o.field.awaitingReview)}
           note={

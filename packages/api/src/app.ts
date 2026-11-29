@@ -4,6 +4,8 @@ import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
   agentAddNote,
+  agentRaiseDispute,
+  agentRecordPromise,
   agentCasePayments,
   agentCreatePaymentLink,
   getReceipt,
@@ -65,6 +67,20 @@ const paymentLinkBody = z.object({
   clientActionId: uuid,
   caseId,
   amountPaise: z.number().int().min(100).max(10_000_000_000),
+});
+const promiseBody = z.object({
+  clientActionId: uuid,
+  caseId,
+  amountPaise: z.number().int().min(100),
+  promisedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  source: z.enum(["field_visit", "call"]),
+  note: z.string().max(1000).optional(),
+});
+const disputeBody = z.object({
+  clientActionId: uuid,
+  caseId,
+  reason: z.enum(["ALREADY_PAID", "AMOUNT_WRONG", "NOT_MY_LOAN", "HARASSMENT", "OTHER"]),
+  note: z.string().min(3).max(2000),
 });
 const noteBody = z.object({
   clientActionId: uuid,
@@ -163,6 +179,16 @@ export function createApp(opts: ApiOptions) {
   app.post("/api/agent/notes", async (c) => {
     const body = noteBody.parse(await c.req.json());
     return replyOnce(c, await agentAddNote(db, c.get("agent").id, body));
+  });
+
+  app.post("/api/agent/promises", async (c) => {
+    const body = promiseBody.parse(await c.req.json());
+    return replyOnce(c, await agentRecordPromise(db, c.get("agent").id, body, now()));
+  });
+
+  app.post("/api/agent/disputes", async (c) => {
+    const body = disputeBody.parse(await c.req.json());
+    return replyOnce(c, await agentRaiseDispute(db, c.get("agent").id, body, now()));
   });
 
   app.post("/api/agent/payment-links", async (c) => {

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
+import { checkPromisesTx } from "./promises";
 
 /**
  * Payments follow one rule from the PS: a case is never paid or closed until the payment gateway
@@ -308,6 +309,9 @@ export async function handleGatewayWebhook(
     if (casePaid) {
       await tx.query("update cases set status = 'paid', updated_at = now(), version = version + 1 where id = $1", [caseId]);
     }
+
+    // A confirmed payment may settle an open promise to pay straight away.
+    await checkPromisesTx(tx, new Date(), caseId);
 
     await appendAudit(tx, {
       actor: `gateway:${gateway.name}`,

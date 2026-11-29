@@ -9,6 +9,7 @@ import { reviveCompliance, type CheckInResult, type Decision, type HistoryEntry,
 import { bandColor, Button, Card, colors, formatTime, inr, Pill, styles } from "../ui";
 import { VoiceRecorder, type Recording } from "../VoiceRecorder";
 import { CollectPayment } from "../CollectPayment";
+import { DisputeCard, PromiseCard } from "../PromiseAndDispute";
 
 const LANGUAGES = [
   { code: "gu", label: "ગુજરાતી" },
@@ -225,6 +226,15 @@ export function CaseScreen(props: {
       {outcome && <OutcomeCard outcome={outcome} />}
 
       <CollectPayment caseId={item.caseId} overdueAmount={item.overdueAmount} onPaid={() => void loadHistory()} />
+
+      <PromiseCard
+        caseId={item.caseId}
+        borrowerName={item.borrowerName}
+        emiAmount={item.emiAmount}
+        openPromise={item.openPromise}
+        onChanged={() => void loadHistory()}
+      />
+      <DisputeCard caseId={item.caseId} borrowerName={item.borrowerName} onChanged={() => void loadHistory()} />
 
       <Card>
         <Text style={styles.label}>Borrower's own words</Text>

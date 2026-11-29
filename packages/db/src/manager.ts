@@ -2,6 +2,7 @@ import { maskPhone } from "@rinmukti/core";
 import { appendAudit, readAuditLog, verifyAuditLog } from "./audit";
 import type { Db } from "./client";
 import { ForbiddenError, hashPin, NotFoundError, RuleError, verifyPin } from "./field";
+import { listOpenEscalations, resolveEscalationTx, type EscalationView } from "./promises";
 
 /**
  * Role-restricted views (PS "Simple Permissions"):
@@ -74,6 +75,7 @@ export interface Overview {
   compliance: { attempts7d: number; blocked7d: number; topBlocks: Array<{ rule: string; count: number }> };
   cost: { spend30d: number; recoveries30d: number; perRecovery: number | null; assumptions: Record<string, unknown> };
   audit: { entries: number; chainOk: boolean };
+  promises: { open: number; kept30d: number; broken30d: number; keptRate: number | null; openEscalations: number };
 }
 
 const BRANCH_JOIN = `join loan_accounts la on la.id = c.loan_account_id join branches br on br.id = la.branch_id`;
@@ -151,6 +153,19 @@ export async function getOverview(db: Db, m: ManagerProfile, requestedBranch: st
   const spend30d = spendRows.rows.reduce((s, r) => s + r.n * unit(r.channel.toLowerCase()), 0);
   const recoveries = n(pay.recoveries);
 
+  const prom = (await db.query<Record<string, unknown>>(
+    `select count(*) filter (where p.status = 'OPEN')::int as open,
+            count(*) filter (where p.status = 'KEPT' and p.resolved_at >= $2)::int as kept,
+            count(*) filter (where p.status in ('BROKEN','PARTLY_KEPT') and p.resolved_at >= $2)::int as broken
+       from promises p join cases c on c.id = p.case_id ${BRANCH_JOIN} where ${BRANCH_WHERE}`,
+    [branch, since30],
+  )).rows[0]!;
+  const esc = (await db.query<{ n: number }>(
+    `select count(*)::int as n from escalations e join cases c on c.id = e.case_id ${BRANCH_JOIN}
+      where ${BRANCH_WHERE} and e.status = 'OPEN'`,
+    [branch],
+  )).rows[0]!;
+
   const chain = await verifyAuditLog(db);
   const order = ["SMA_0", "SMA_1", "SMA_2", "NPA"];
   return {
@@ -171,6 +186,13 @@ export async function getOverview(db: Db, m: ManagerProfile, requestedBranch: st
     compliance: { attempts7d: n(attempts.total), blocked7d: n(attempts.blocked), topBlocks: topBlocks.rows },
     cost: { spend30d, recoveries30d: recoveries, perRecovery: recoveries > 0 ? spend30d / recoveries : null, assumptions: costModel },
     audit: { entries: chain.entries, chainOk: chain.ok },
+    promises: {
+      open: n(prom.open),
+      kept30d: n(prom.kept),
+      broken30d: n(prom.broken),
+      keptRate: n(prom.kept) + n(prom.broken) > 0 ? n(prom.kept) / (n(prom.kept) + n(prom.broken)) : null,
+      openEscalations: n(esc.n),
+    },
   };
 }
 
@@ -429,4 +451,39 @@ export async function getAuditTrail(db: Db, m: ManagerProfile, caseId?: number) 
   const entries = await readAuditLog(db, caseId === undefined ? {} : { entityType: "case", entityId: String(caseId) });
   const visible = caseId === undefined && m.role === "L2_MANAGER" ? [] : entries; // L2 sees per-case trails only
   return { chain: await verifyAuditLog(db), entries: visible.slice(-200).reverse() };
+}
+
+// ---------- escalations ----------
+
+export async function getEscalations(
+  db: Db,
+  m: ManagerProfile,
+  requested: string | null,
+): Promise<Array<EscalationView & { canResolve: boolean }>> {
+  requireCaseLevelAccess(m);
+  const branch = branchScope(m, requested);
+  const list = await listOpenEscalations(db, branch);
+  // Complaints routed to the Level-1 manager (conduct, denied loans) are visible to the branch but not closable by it.
+  return list.map((e) => ({ ...e, canResolve: m.role === "L1_MANAGER" || e.owner !== "L1_MANAGER" }));
+}
+
+export async function resolveEscalation(
+  db: Db,
+  m: ManagerProfile,
+  escalationId: number,
+  input: { note: string; disputeOutcome?: "UPHELD" | "REJECTED" },
+) {
+  requireCaseLevelAccess(m);
+  return db.transaction(async (tx) => {
+    const e = await tx.query<{ owner: string; branch: string }>(
+      `select e.owner::text as owner, br.code as branch from escalations e join cases c on c.id = e.case_id ${BRANCH_JOIN}
+        where e.id = $1`,
+      [escalationId],
+    );
+    const row = e.rows[0];
+    if (!row) throw new NotFoundError("escalation not found");
+    branchScope(m, row.branch);
+    if (row.owner === "L1_MANAGER" && m.role !== "L1_MANAGER") throw new ForbiddenError("this escalation is for the Level-1 manager");
+    return resolveEscalationTx(tx, escalationId, input, `manager:${m.id}`);
+  });
 }

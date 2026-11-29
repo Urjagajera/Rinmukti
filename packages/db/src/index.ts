@@ -1,4 +1,5 @@
 export * from "./client";
+export * from "./errors";
 export * from "./env";
 export * from "./migrate";
 export * from "./intake";
@@ -9,3 +10,4 @@ export * from "./compliance";
 export * from "./field";
 export * from "./payments";
 export * from "./manager";
+export * from "./promises";

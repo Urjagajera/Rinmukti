@@ -159,3 +159,15 @@ owns the database.
 - **Visit reviews**: accept or reject flagged visits with a note (logged; one decision per visit).
 - **Work queue** with reasons and **reassignment** to an agent in the same branch (logged).
 - **Audit trail** per case, with live hash-chain verification.
+
+## M7 Promise to pay, escalation and disputes
+- Agents record a **promise to pay** (amount + date within 30 days) from the case screen; a new promise replaces the open one.
+- Promises count only **gateway-confirmed** money. A promise is **kept** the moment a confirmed payment covers it; after
+  the promised date + 1 grace day it becomes **broken** (or partly kept) and raises an **escalation** with a next action:
+  - first miss: back to the agent (a digital-track case moves to a field visit and stays there);
+  - two misses in 90 days: to the branch manager.
+- Broken promises raise the case's **risk score** (the factor was already in the formula).
+- **Disputes** (already paid, amount wrong, not my loan, conduct complaint, other) are routed by reason: conduct complaints
+  and denied loans go to the Level-1 manager, the rest to the branch manager. Recovery contact is on hold while a dispute is open.
+- Dashboard: **Escalations** page (close with a note; disputes need an outcome) and a **promises kept** figure on the overview.
+- The API checks promises at start-up and every 10 minutes; every step is in the audit log.

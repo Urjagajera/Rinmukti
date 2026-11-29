@@ -18,6 +18,7 @@ export interface Overview {
   compliance: { attempts7d: number; blocked7d: number; topBlocks: Array<{ rule: string; count: number }> };
   cost: { spend30d: number; recoveries30d: number; perRecovery: number | null; assumptions: Record<string, unknown> };
   audit: { entries: number; chainOk: boolean };
+  promises: { open: number; kept30d: number; broken30d: number; keptRate: number | null; openEscalations: number };
 }
 
 export interface AgentRow {
