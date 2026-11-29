@@ -1,4 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
+import { loadDotEnv } from "./env";
 
 /** Minimal database surface shared by Supabase/Postgres (pg) and local PGlite. */
 export interface Db {
@@ -26,6 +27,7 @@ export function fromPglite(pg: PGlite): Db {
  * otherwise to a local PGlite database stored in .local-db/ so development needs no account.
  */
 export async function connect(): Promise<Db> {
+  loadDotEnv();
   const url = process.env.DATABASE_URL;
   if (!url) {
     const { PGlite } = await import("@electric-sql/pglite");

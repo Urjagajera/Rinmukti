@@ -6,8 +6,11 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
+import { connect, loadDotEnv, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
 import { createApp } from "./app";
+
+const envFile = loadDotEnv();
+if (envFile) console.log(`Settings loaded from ${envFile}`);
 
 const port = Number(process.env.PORT ?? 8787);
 let secret = process.env.AUTH_SECRET;
