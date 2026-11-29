@@ -16,7 +16,8 @@
     "gate:demo": "tsx packages/db/src/cli/gate-demo.ts",
     "api": "tsx packages/api/src/server.ts",
     "demo:setup": "tsx packages/db/src/cli/demo-setup.ts",
-    "agent": "npm --workspace @rinmukti/agent run start"
+    "agent": "npm --workspace @rinmukti/agent run start",
+    "dashboard": "npm --workspace @rinmukti/dashboard run dev"
   },
   "type": "module",
   "devDependencies": {

@@ -9,6 +9,7 @@ import {
   getReceipt,
   handleGatewayWebhook,
   PaymentError,
+  RuleError,
   simulateMockPayment,
   signWebhook,
   type PaymentGateway,
@@ -22,6 +23,7 @@ import {
   type AgentProfile,
   type Db,
 } from "@rinmukti/db";
+import { registerManagerRoutes } from "./managerRoutes";
 import { mockCheckoutPage, notFoundPage, receiptPage } from "./pages";
 
 export interface ApiOptions {
@@ -88,9 +90,12 @@ export function createApp(opts: ApiOptions) {
     if (err instanceof ForbiddenError) return c.json({ error: "forbidden", message: err.message }, 403);
     if (err instanceof NotFoundError) return c.json({ error: "not_found", message: err.message }, 404);
     if (err instanceof PaymentError) return c.json({ error: "payment_error", message: err.message }, 422);
+    if (err instanceof RuleError) return c.json({ error: "rule", message: err.message }, 409);
     console.error(err);
     return c.json({ error: "server_error" }, 500);
   });
+
+  registerManagerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

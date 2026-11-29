@@ -3,7 +3,9 @@
  *   npm run demo:setup                       (keeps existing data, adds what's missing)
  *   npm run demo:setup -- --near 22.56,72.93 (moves each agent's top 3 borrowers near this point,
  *                                             so a check-in from where you are shows "near the address")
- * Agents and PINs come from demo/agents.json.
+ *   npm run demo:setup -- --simulate-activity (adds a week of visits, contacts and payments, made through
+ *                                             the real gate, check-in and gateway code, for dashboard demos)
+ * Agents, managers and PINs come from demo/agents.json.
  */
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -12,6 +14,7 @@ import { appendAudit } from "../audit";
 import { connect } from "../client";
 import { recordAgencyIntimation, setContactPreference } from "../compliance";
 import { hashPin } from "../field";
+import { simulateActivity } from "./simulate-activity";
 import { ingestCsv } from "../intake";
 import { migrate } from "../migrate";
 
@@ -19,9 +22,12 @@ interface DemoConfig {
   agency: { name: string; phone: string; grievanceOfficerName: string; grievanceOfficerPhone: string; grievanceOfficerEmail: string };
   agents: Array<{ employeeCode: string; fullName: string; pin: string; branch: string; agency: boolean; iibfValidUntil: string | null; engagedOn: string }>;
   casesPerAgent: number;
+  managers?: Array<{ employeeCode: string; fullName: string; pin: string; role: string; branch: string | null }>;
 }
 
-const { values } = parseArgs({ options: { near: { type: "string" } } });
+const { values } = parseArgs({
+  options: { near: { type: "string" }, "simulate-activity": { type: "boolean", default: false } },
+});
 const cfg = JSON.parse(await readFile("demo/agents.json", "utf8")) as DemoConfig;
 const db = await connect();
 
@@ -76,9 +82,9 @@ try {
       // Agency agents: borrower already told about the agency for all but the last two cases,
       // so the app can show both an allowed visit and a blocked one.
       if (a.agency) {
-        const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
+        const noticeSent = new Date(Date.now() - 10 * 86_400_000);
         for (const p of picked.rows.slice(0, -2)) {
-          await recordAgencyIntimation(db, Number(p.id), { agencyId, channel: "SMS", sentAt: twoDaysAgo }, "system:demo-setup");
+          await recordAgencyIntimation(db, Number(p.id), { agencyId, channel: "SMS", sentAt: noticeSent }, "system:demo-setup");
         }
       }
       // One borrower has chosen a meeting place, to show the home-visit rule.
@@ -102,6 +108,18 @@ try {
       console.log(`  moved ${a.employeeCode}'s top ${top.rows.length} borrowers near ${near.join(",")}`);
     }
   }
+  for (const mg of cfg.managers ?? []) {
+    await db.query(
+      `insert into managers (employee_code, full_name, role, branch_id, pin_hash)
+       values ($1, $2, $3, (select id from branches where code = $4), $5)
+       on conflict (employee_code) do update set pin_hash = excluded.pin_hash, active = true`,
+      [mg.employeeCode, mg.fullName, mg.role, mg.branch, hashPin(mg.pin)],
+    );
+  }
+  console.log(`Managers ready: ${(cfg.managers ?? []).map((m) => m.employeeCode).join(", ")}`);
+
+  if (values["simulate-activity"]) await simulateActivity(db);
+
   console.log("\nSign-ins are in demo/agents.json. Start the API with: npm run api");
 } finally {
   await db.close();

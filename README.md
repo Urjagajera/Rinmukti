@@ -31,6 +31,7 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 | `packages/seed` | Synthetic Gujarat loan portfolio generator (all people and numbers fictional) |
 | `packages/api` | Agent HTTP API (Hono): sign-in, worklist, gated contacts, check-ins, notes |
 | `apps/agent` | Field agent mobile app (Expo / React Native) |
+| `apps/dashboard` | Manager and executive dashboard (Next.js) |
 | `demo/agents.json` | Test sign-ins for the local demo |
 
 ## M1 guarantees (case intake)
@@ -127,3 +128,34 @@ top 3 borrowers next to you.
 - **Razorpay test mode:** set the three `RAZORPAY_*` values in `.env` (see `.env.example`). Razorpay cannot send
   webhooks to localhost and blocks ngrok, so the server needs a public https URL (e.g. a free zrok tunnel or a
   deployment) registered as `<URL>/webhooks/razorpay` in the Razorpay test dashboard. Test mode allows 30 links.
+
+## M6 Manager dashboard
+### Run it
+```bash
+npm run demo:setup -- --simulate-activity   # once: demo data, agents, managers, a week of activity
+npm run api                                  # terminal 1
+npm run dashboard                            # terminal 2, then open http://localhost:3000
+```
+Manager sign-ins are in `demo/agents.json` (Level-2 Ahmedabad, Level-1 Gujarat, Executive).
+The dashboard reads everything through the API (`RINMUKTI_API_URL`, default `http://localhost:8787`), so one process
+owns the database.
+
+### Roles (PS "Simple Permissions")
+| Role | Sees |
+|---|---|
+| Level-2 manager | Own branch only: overview, queue, field map, reviews, case audit trails. Phones masked. |
+| Level-1 manager | All branches, with a branch filter; full audit log. |
+| Executive | Aggregates only (overview, agent board). Borrower-level pages explain that they are not available. |
+
+### What it shows
+- **Collection rate** = confirmed collections / (confirmed collections + amount still overdue on open cases).
+  Only gateway-confirmed payments count as collected.
+- **Ageing** by RBI bucket (SMA-0, SMA-1, SMA-2, NPA), with a table view.
+- **Cost per recovery** = estimated contact spend in 30 days / cases fully recovered in 30 days. Unit costs are
+  **assumptions** in `app_settings.cost_model` (visit Rs 250, call Rs 5, ...); replace them with real costs.
+- **Field activity map** (OpenStreetMap) coloured by visit confidence, with a labelled legend.
+- **Agent leaderboard** ranked only by gateway-confirmed collections; equal amounts share a rank; no confirmed money, no rank.
+- **Compliance Gate** blocks in the last 7 days, by rule.
+- **Visit reviews**: accept or reject flagged visits with a note (logged; one decision per visit).
+- **Work queue** with reasons and **reassignment** to an agent in the same branch (logged).
+- **Audit trail** per case, with live hash-chain verification.

@@ -7,3 +7,4 @@ export * from "./auditChain";
 export * from "./compliance";
 export * from "./field";
 export * from "./payments";
+export * from "./manager";

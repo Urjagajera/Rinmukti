@@ -8,9 +8,56 @@
     "grievanceOfficerEmail": "grievance@example.com"
   },
   "agents": [
-    { "employeeCode": "AG-AHM-01", "fullName": "Field Agent Ahmedabad", "pin": "2468", "branch": "AHM01", "agency": true,  "iibfValidUntil": "2028-06-30", "engagedOn": "2026-06-01" },
-    { "employeeCode": "AG-RAJ-01", "fullName": "Field Agent Rajkot",    "pin": "1357", "branch": "RAJ01", "agency": true,  "iibfValidUntil": null,         "engagedOn": "2026-03-15" },
-    { "employeeCode": "ST-SUR-01", "fullName": "Branch Officer Surat",  "pin": "8642", "branch": "SUR01", "agency": false, "iibfValidUntil": null,         "engagedOn": "2025-08-01" }
+    {
+      "employeeCode": "AG-AHM-01",
+      "fullName": "Field Agent Ahmedabad",
+      "pin": "2468",
+      "branch": "AHM01",
+      "agency": true,
+      "iibfValidUntil": "2028-06-30",
+      "engagedOn": "2026-06-01"
+    },
+    {
+      "employeeCode": "AG-RAJ-01",
+      "fullName": "Field Agent Rajkot",
+      "pin": "1357",
+      "branch": "RAJ01",
+      "agency": true,
+      "iibfValidUntil": null,
+      "engagedOn": "2026-03-15"
+    },
+    {
+      "employeeCode": "ST-SUR-01",
+      "fullName": "Branch Officer Surat",
+      "pin": "8642",
+      "branch": "SUR01",
+      "agency": false,
+      "iibfValidUntil": null,
+      "engagedOn": "2025-08-01"
+    }
   ],
-  "casesPerAgent": 12
+  "casesPerAgent": 12,
+  "managers": [
+    {
+      "employeeCode": "MG-AHM-01",
+      "fullName": "Branch Manager Ahmedabad",
+      "pin": "3579",
+      "role": "L2_MANAGER",
+      "branch": "AHM01"
+    },
+    {
+      "employeeCode": "MG-GUJ-01",
+      "fullName": "Regional Manager Gujarat",
+      "pin": "9753",
+      "role": "L1_MANAGER",
+      "branch": null
+    },
+    {
+      "employeeCode": "EX-01",
+      "fullName": "Head of Collections",
+      "pin": "4826",
+      "role": "EXECUTIVE",
+      "branch": null
+    }
+  ]
 }

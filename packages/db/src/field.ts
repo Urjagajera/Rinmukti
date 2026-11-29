@@ -64,6 +64,8 @@ export async function agentLogin(db: Db, employeeCode: string, pin: string): Pro
 
 export class ForbiddenError extends Error {}
 export class NotFoundError extends Error {}
+/** The request is understood but breaks a business rule (already reviewed, case already paid, ...). */
+export class RuleError extends Error {}
 
 async function assertAssigned(db: Db, agentId: number, caseId: number) {
   const r = await db.query<{ assigned_agent_id: number | null }>("select assigned_agent_id from cases where id = $1", [caseId]);
@@ -400,9 +402,9 @@ export async function agentAddNote(db: Db, agentId: number, input: NoteInput) {
   await assertAssigned(db, agentId, input.caseId);
   const text = input.text?.trim() || null;
   const audio = input.audioBase64 ? Buffer.from(input.audioBase64, "base64") : null;
-  if (!text && !audio) throw new Error("a note needs text or audio");
-  if (audio && audio.length > MAX_AUDIO_BYTES) throw new Error("audio is larger than 2 MB");
-  if (text && text.length > 5000) throw new Error("note text is too long");
+  if (!text && !audio) throw new RuleError("a note needs text or audio");
+  if (audio && audio.length > MAX_AUDIO_BYTES) throw new RuleError("audio is larger than 2 MB");
+  if (text && text.length > 5000) throw new RuleError("note text is too long");
   return once<{ noteId: number; transcriptStatus: string }>(db, agentId, input.clientActionId, "note", async (tx) => {
     // Speech-to-text is plugged in with the Borrower Voice module; until then audio waits as "pending".
     const transcriptStatus = text ? "typed" : "pending";
