@@ -49,6 +49,7 @@ export interface FieldVisit {
   needsReview: boolean;
   review: { decision: string; note: string; by: string; at: string } | null;
   capturedOffline: boolean;
+  gateBlockedBy: string[];
 }
 
 export interface QueueItem {

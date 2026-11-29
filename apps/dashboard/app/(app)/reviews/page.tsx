@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { confidenceLevel, Status } from "@/components/charts";
 import { managerGet, managerPost } from "@/lib/api";
 import { ist } from "@/lib/format";
-import type { FieldVisit, Manager } from "@/lib/types";
+import { RULE_LABEL, type FieldVisit, type Manager } from "@/lib/types";
 
 async function decide(formData: FormData) {
   "use server";
@@ -53,13 +53,20 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                 </div>
                 <Status level={confidenceLevel(v.confidence)}>{v.confidence.toLowerCase()} confidence</Status>
               </div>
-              {v.flags.length > 0 && (
-                <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <div>
+                <div className="label" style={{ fontSize: 13, color: "var(--text-2)", fontWeight: 600 }}>Why it needs review</div>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                  {v.gateBlockedBy.map((r) => (
+                    <li key={r}>
+                      Recorded offline; the server's Compliance Gate check failed: {RULE_LABEL[r] ?? r}
+                    </li>
+                  ))}
                   {v.flags.map((f) => (
                     <li key={f}>{f}</li>
                   ))}
+                  {v.gateBlockedBy.length === 0 && v.flags.length === 0 && <li>Flagged for review</li>}
                 </ul>
-              )}
+              </div>
               <label>
                 Note for the record
                 <textarea name="note" required minLength={3} rows={2} style={{ width: "100%", marginTop: 4 }} placeholder="What you checked and why you decided" />

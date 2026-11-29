@@ -88,7 +88,7 @@ export default async function QueuePage({
                   <td>
                     {c.borrowerName}
                     <div className="hint">
-                      {c.accountNumber} · {c.city} · {c.phoneMasked}
+                      {c.accountNumber} · {c.city} · <span style={{ whiteSpace: "nowrap" }}>{c.phoneMasked}</span>
                     </div>
                   </td>
                   <td className="num">

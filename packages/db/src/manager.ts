@@ -251,6 +251,8 @@ export interface FieldVisit {
   needsReview: boolean;
   review: { decision: string; note: string; by: string; at: string } | null;
   capturedOffline: boolean;
+  /** Rules the server-side gate check failed for this visit (offline visits it disagreed with). */
+  gateBlockedBy: string[];
 }
 
 const iso = (v: unknown) => (v instanceof Date ? v : new Date(String(v))).toISOString();
@@ -266,10 +268,11 @@ export async function getFieldVisits(
   const rows = await db.query<Record<string, unknown>>(
     `select v.id, v.case_id, v.checked_in_at, v.latitude, v.longitude, v.confidence::text as confidence, v.distance_m,
             v.integrity_flags, v.needs_review, v.captured_offline, ag.full_name as agent, b.full_name as borrower, b.city,
-            r.decision, r.note, r.reviewed_at, mg.full_name as reviewer
+            r.decision, r.note, r.reviewed_at, mg.full_name as reviewer, ca.blocked_by
        from visits v join agents ag on ag.id = v.agent_id join cases c on c.id = v.case_id ${BRANCH_JOIN}
        join borrowers b on b.id = la.borrower_id
        left join visit_reviews r on r.visit_id = v.id left join managers mg on mg.id = r.reviewed_by
+       left join contact_attempts ca on ca.id = v.contact_attempt_id
       where ${BRANCH_WHERE} and ($2::timestamptz is null or v.checked_in_at >= $2)
         and (not $3 or (v.needs_review and r.visit_id is null))
       order by v.checked_in_at desc limit 300`,
@@ -290,6 +293,7 @@ export async function getFieldVisits(
     needsReview: Boolean(r.needs_review),
     review: r.decision ? { decision: String(r.decision), note: String(r.note), by: String(r.reviewer), at: iso(r.reviewed_at) } : null,
     capturedOffline: Boolean(r.captured_offline),
+    gateBlockedBy: Array.isArray(r.blocked_by) ? (r.blocked_by as string[]) : [],
   }));
 }
 
