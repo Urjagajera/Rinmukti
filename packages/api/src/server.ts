@@ -37,7 +37,25 @@ const db = await connect();
 await migrate(db);
 const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway });
 
-serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
+const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Agent API on http://localhost:${port}`);
   for (const ip of lanIps) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
 });
+
+// Close the database cleanly on Ctrl+C or a normal stop. The local database (PGlite) can be left
+// unreadable if the process dies in the middle of a write, so never force-kill a running API.
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
+  process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    console.log("Stopping: closing the database…");
+    server.close();
+    db.close()
+      .then(() => process.exit(0))
+      .catch((e) => {
+        console.error(e);
+        process.exit(1);
+      });
+  });
+}
