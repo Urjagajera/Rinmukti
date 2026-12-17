@@ -14,3 +14,4 @@
 | M10 | MSME invoice payments: buyer payment page from the reminder link, gateway links per invoice set, paid only on gateway confirmation, allocation oldest-first, receipts | done |
 | M11 | MSME owner dashboard: owner sign-in, cash position, receivables and ageing, buyers and contact rules, owner tasks, payments, invoice upload; lender pages moved under /lender | done |
 | M12 | Build to Lead finish (no deployment): late invoices never shown as on track, cash-cycle measures (DSO by month, before vs after Rinmukti, days saved), send reminders now from the dashboard, wording and checklist cleanup | done |
+| M13 | MSME-only repo: lender app moved out (kept at git tag lender-version); shared base schema, payments and helpers split from the lender code | in progress |
