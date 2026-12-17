@@ -22,7 +22,8 @@ Planning docs: [docs/](docs)
 | MSME late-payment score, statutory terms, reminder plan, DSO (`packages/core/src/invoices.ts`) | done, tested |
 | M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | done, tested |
 | M9 automated follow-ups: reminder plan, contact rules, one message per buyer, owner tasks | done, tested (mock outbox) |
-| Invoice payments (M10), owner dashboard (M11), deployment | not started |
+| M10 invoice payments: buyer page from the reminder link, gateway-confirmed, receipts | done, tested (mock gateway; Razorpay test mode supported) |
+| Owner dashboard (M11), deployment | not started |
 
 ## Requirements
 - Node.js 22+
@@ -233,7 +234,7 @@ deliberately invalid `UDYAM-DEMO-...`.
   often), plus a statutory notice the day after the MSMED due date. Rescoring replans: steps that no longer apply are
   cancelled, none is ever duplicated; a paid invoice's plan is cancelled.
 - **One message per buyer:** everything due for a buyer on a day goes out as one message listing each invoice, its
-  state (due in N days / N days overdue) and the total, with **one payment link** (`/b/<token>`, page arrives in M10).
+  state (due in N days / N days overdue) and the total, with **one payment link** (`/b/<token>`, see M10).
   Older due steps of the same invoice are superseded, so a late-loaded overdue invoice gets one message, not five.
 - **Languages:** English, Hindi and Gujarati (others fall back to English). Native speakers on the team should review
   the wording in `packages/core/src/invoiceReminders.ts` before any real use.
@@ -254,3 +255,23 @@ deliberately invalid `UDYAM-DEMO-...`.
 - **Outbox:** a mock by default (messages shown by the CLI). Real WhatsApp needs a Meta WhatsApp Business account with
   approved templates; real SMS in India needs DLT-registered templates (TRAI). Every send, deferral and block is in the
   audit log.
+
+## M10 Invoice payments
+The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
+the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
+and **Pay all** or **Pay selected**. Opening the page counts as a response to the latest reminder (M9).
+
+- **Paid only on gateway confirmation** (the M5 rule): the buttons create a payment link at the gateway (Razorpay test
+  mode with the `RAZORPAY_*` keys, otherwise the free mock checkout) and send the buyer there. Nothing else can mark an
+  invoice paid. The same webhook endpoint and checks as M5 apply: signature verified, each event processed once, each
+  gateway payment posted once.
+- **Same choice, same link:** asking again for the same invoices and amount reuses the link while it is valid.
+- **Allocation:** the payment goes to the chosen invoices, oldest due date first, never more than each still owes.
+  Anything above that (e.g. an invoice was paid another way meanwhile) is kept as **unallocated credit** on the receipt
+  and in the audit log, for the seller to adjust or refund.
+- Disputed invoices are shown but cannot be paid here; another buyer's invoices are refused.
+- A settled invoice leaves the reminder plan at once. The buyer gets an instant receipt (`/ir/<token>`) listing the
+  invoices it covered; numbering per seller (`TAPI-2026-000001`).
+
+Try it: run `npm run invoices:remind -- --now <time>` (prints messages with links), then `npm run api` with
+`PUBLIC_BASE_URL` set to the API's address and open a link from a message.

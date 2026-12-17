@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { checkPromisesTx } from "./promises";
+import { postInvoiceGatewayPayment } from "./invoicePayments";
 
 /**
  * Payments follow one rule from the PS: a case is never paid or closed until the payment gateway
@@ -207,6 +208,8 @@ export interface WebhookResult {
   detail: string;
   caseId?: number;
   receiptToken?: string;
+  /** Public path of the receipt page: /r/<token> for a loan payment, /ir/<token> for invoices. */
+  receiptPath?: string;
   casePaid?: boolean;
 }
 
@@ -268,7 +271,14 @@ export async function handleGatewayWebhook(
       [gateway.name, linkEntity.id],
     );
     const l = link.rows[0];
-    if (!l) return finish({ httpStatus: 200, outcome: "ignored", detail: `unknown payment link ${linkEntity.id}` });
+    if (!l) {
+      // Not a loan link: it may be an MSME invoice link (M10), which follows the same rules.
+      const invoice = await postInvoiceGatewayPayment(
+        tx, gateway.name, linkEntity.id, { id: pay.id, amount: pay.amount, method: pay.method, createdAt: pay.created_at },
+        gatewayEventId, eventId,
+      );
+      return finish(invoice ?? { httpStatus: 200, outcome: "ignored", detail: `unknown payment link ${linkEntity.id}` });
+    }
     const caseId = Number(l.case_id);
 
     const paidAt = pay.created_at ? new Date(pay.created_at * 1000) : new Date();
@@ -323,7 +333,7 @@ export async function handleGatewayWebhook(
         paymentLinkId: Number(l.id), eventId, receiptNo, casePaid,
       },
     });
-    return finish({ httpStatus: 200, outcome: "processed", detail: `payment ${pay.id} posted, receipt ${receiptNo}`, caseId, receiptToken: token, casePaid });
+    return finish({ httpStatus: 200, outcome: "processed", detail: `payment ${pay.id} posted, receipt ${receiptNo}`, caseId, receiptToken: token, receiptPath: `/r/${token}`, casePaid });
   });
 }
 
@@ -336,11 +346,7 @@ const istYear = (d: Date) => new Date(d.getTime() + 330 * 60_000).getUTCFullYear
  */
 export async function simulateMockPayment(db: Db, gateway: PaymentGateway, providerLinkId: string) {
   if (gateway.name !== "mock") throw new PaymentError("simulated payments are only for the mock gateway");
-  const link = await db.query<{ amount: string; status: string }>(
-    "select amount_paise::text as amount, status::text as status from payment_links where provider = 'mock' and provider_link_id = $1",
-    [providerLinkId],
-  );
-  const l = link.rows[0];
+  const l = await mockLinkState(db, providerLinkId);
   if (!l) throw new PaymentError("unknown payment link");
   const amount = Number(l.amount);
   const rawBody = JSON.stringify({
@@ -362,6 +368,19 @@ export async function simulateMockPayment(db: Db, gateway: PaymentGateway, provi
   const headers = { signature: signWebhook(rawBody, gateway.webhookSecret), eventId: `evt_mock_${randomBytes(7).toString("hex")}` };
   const result = await handleGatewayWebhook(db, gateway, rawBody, headers);
   return { result, rawBody, headers };
+}
+
+/** Amount and status of a mock link, whether it is a loan link (M5) or an invoice link (M10). */
+export async function mockLinkState(db: Db, providerLinkId: string) {
+  const r = await db.query<{ amount: string; status: string; kind: "loan" | "invoice" }>(
+    `select amount_paise::text as amount, status::text as status, 'loan' as kind from payment_links
+      where provider = 'mock' and provider_link_id = $1
+     union all
+     select amount_paise::text, status::text, 'invoice' from invoice_payment_links
+      where provider = 'mock' and provider_link_id = $1`,
+    [providerLinkId],
+  );
+  return r.rows[0] ?? null;
 }
 
 // ---------- receipts ----------

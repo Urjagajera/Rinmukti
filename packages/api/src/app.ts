@@ -9,6 +9,11 @@ import {
   agentCasePayments,
   agentCreatePaymentLink,
   getReceipt,
+  getBuyerPage,
+  getInvoiceReceipt,
+  createInvoicePaymentLink,
+  mockLinkState,
+  recordLinkOpened,
   handleGatewayWebhook,
   PaymentError,
   RuleError,
@@ -26,7 +31,8 @@ import {
   type Db,
 } from "@rinmukti/db";
 import { registerManagerRoutes } from "./managerRoutes";
-import { mockCheckoutPage, notFoundPage, receiptPage } from "./pages";
+import { istDate } from "@rinmukti/core";
+import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, receiptPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
@@ -217,20 +223,46 @@ export function createApp(opts: ApiOptions) {
     return r ? c.html(receiptPage(r)) : c.html(notFoundPage("Receipt"), 404);
   });
 
+  // ---------- MSME invoice payments (M10): the page behind every reminder link ----------
+  app.get("/b/:token", async (c) => {
+    const token = c.req.param("token");
+    const v = await getBuyerPage(db, token);
+    if (!v) return c.html(notFoundPage("Payment page"), 404);
+    await recordLinkOpened(db, token, now()); // the buyer responded to the reminder
+    return c.html(buyerPage(token, v, istDate(now())));
+  });
+
+  app.post("/b/:token/pay", async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody({ all: true });
+    const picked = ([] as unknown[]).concat(form.invoice ?? []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+    try {
+      const link = await createInvoicePaymentLink(db, opts.gateway, token, form.all ? "all" : picked, now());
+      return c.redirect(link.shortUrl, 303);
+    } catch (e) {
+      if (!(e instanceof PaymentError)) throw e;
+      const v = await getBuyerPage(db, token);
+      if (!v) return c.html(notFoundPage("Payment page"), 404);
+      const msg = e.message === "nothing to pay" ? "Choose at least one invoice to pay." : e.message;
+      return c.html(buyerPage(token, v, istDate(now()), msg), 400);
+    }
+  });
+
+  app.get("/ir/:token", async (c) => {
+    const r = await getInvoiceReceipt(db, c.req.param("token"));
+    return r ? c.html(invoiceReceiptPage(r)) : c.html(notFoundPage("Receipt"), 404);
+  });
+
   // ---------- mock checkout (only when no real gateway is configured) ----------
   if (opts.gateway.name === "mock") {
     const lastEvent = new Map<string, { rawBody: string; eventId: string }>();
-    const linkState = async (linkId: string) =>
-      (await db.query<{ amount: string; status: string }>(
-        "select amount_paise::text as amount, status::text as status from payment_links where provider = 'mock' and provider_link_id = $1",
-        [linkId],
-      )).rows[0];
+    const linkState = (linkId: string) => mockLinkState(db, linkId);
 
     app.get("/pay/mock/:linkId", async (c) => {
       const linkId = c.req.param("linkId");
       const l = await linkState(linkId);
       if (!l) return c.html(notFoundPage("Payment link"), 404);
-      return c.html(mockCheckoutPage({ linkId, amountPaise: Number(l.amount), status: l.status }));
+      return c.html(mockCheckoutPage({ linkId, amountPaise: Number(l.amount), status: l.status, kind: l.kind }));
     });
 
     app.post("/pay/mock/:linkId/pay", async (c) => {
@@ -240,7 +272,7 @@ export function createApp(opts: ApiOptions) {
       if (l.status === "paid") return c.redirect(`/pay/mock/${linkId}`, 303);
       const sim = await simulateMockPayment(db, opts.gateway, linkId);
       lastEvent.set(linkId, { rawBody: sim.rawBody, eventId: sim.headers.eventId });
-      return c.redirect(sim.result.receiptToken ? `/r/${sim.result.receiptToken}` : `/pay/mock/${linkId}`, 303);
+      return c.redirect(sim.result.receiptPath ?? `/pay/mock/${linkId}`, 303);
     });
 
     app.post("/pay/mock/:linkId/replay", async (c) => {
@@ -254,13 +286,16 @@ export function createApp(opts: ApiOptions) {
         eventId,
       });
       const posted = await db.query<{ n: number }>(
-        "select count(*)::int as n from payments p join payment_links pl on pl.id = p.payment_link_id where pl.provider_link_id = $1",
+        `select (select count(*) from payments p join payment_links pl on pl.id = p.payment_link_id where pl.provider_link_id = $1)
+              + (select count(*) from invoice_gateway_payments g join invoice_payment_links il on il.id = g.link_id
+                  where il.provider_link_id = $1) as n`,
         [linkId],
       );
       return c.html(mockCheckoutPage({
         linkId,
         amountPaise: Number(l.amount),
         status: l.status,
+        kind: l.kind,
         message: [
           `Gateway event ${eventId} delivered again.`,
           `Result: ${r.outcome} (${r.detail})`,

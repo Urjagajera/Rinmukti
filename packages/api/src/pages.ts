@@ -1,4 +1,4 @@
-import type { ReceiptView } from "@rinmukti/db";
+import type { BuyerPageView, InvoiceReceiptView, ReceiptView } from "@rinmukti/db";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -17,6 +17,9 @@ function page(title: string, body: string) {
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
   h1{font-size:20px;margin:0 0 4px}.muted{color:var(--muted);font-size:14px}
   .amount{font-size:32px;font-weight:700;margin:12px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
+  td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+  .err{color:#b03a2e}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
   button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
   button.secondary{background:transparent;color:var(--brand);border:1px solid var(--brand)}
@@ -26,13 +29,13 @@ function page(title: string, body: string) {
 </style></head><body><main>${body}</main></body></html>`;
 }
 
-export function mockCheckoutPage(p: { linkId: string; amountPaise: number; status: string; message?: string }) {
+export function mockCheckoutPage(p: { linkId: string; amountPaise: number; status: string; message?: string; kind?: "loan" | "invoice" }) {
   const paid = p.status === "paid";
   return page(
     "Test checkout",
     `<div class="card">
       <span class="badge warn">TEST MODE · no real money</span>
-      <h1 style="margin-top:12px">Rinmukti loan repayment</h1>
+      <h1 style="margin-top:12px">${p.kind === "invoice" ? "Invoice payment" : "Rinmukti loan repayment"}</h1>
       <div class="amount">${rupees(p.amountPaise)}</div>
       <div class="muted">Payment link ${esc(p.linkId)} · status <b>${esc(p.status)}</b></div>
       ${paid ? "" : `<form method="post" action="/pay/mock/${esc(p.linkId)}/pay"><button>Pay ${rupees(p.amountPaise)} (simulated UPI)</button></form>`}
@@ -69,4 +72,68 @@ export function receiptPage(r: ReceiptView) {
 
 export function notFoundPage(what: string) {
   return page("Not found", `<div class="card"><h1>${esc(what)} not found</h1></div>`);
+}
+
+const istDay = (iso: string) => {
+  const [y, m, d] = iso.split("-");
+  return `${Number(d)} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(m) - 1]} ${y}`;
+};
+
+/** The page behind the link in every reminder: what the buyer owes this seller, and how to pay it. */
+export function buyerPage(token: string, v: BuyerPageView, today: string, error?: string) {
+  const state = (due: string) => {
+    const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86_400_000);
+    return days > 0 ? `<span class="warn">${days} day${days === 1 ? "" : "s"} overdue</span>` : days === 0 ? "due today" : `due in ${-days} day${days === -1 ? "" : "s"}`;
+  };
+  const rows = v.invoices.map((i) => `<tr><td>
+      <label>${i.payable ? `<input type="checkbox" name="invoice" value="${i.id}">` : `<input type="checkbox" disabled>`}
+      <span><b>${esc(i.number)}</b><br><span class="muted">due ${esc(istDay(i.dueDate))} · ${state(i.dueDate)}${
+        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}</span></span></label>
+    </td><td class="num">${rupees(i.outstandingPaise)}</td></tr>`).join("");
+  return page(
+    `Pay ${v.sellerName}`,
+    `<div class="card">
+      <div class="muted">Payment request from</div>
+      <h1>${esc(v.sellerName)}</h1>
+      <div class="muted">for ${esc(v.contactName ? `${v.contactName}, ${v.buyerName}` : v.buyerName)}</div>
+      ${v.invoices.length === 0 ? `<p class="ok"><b>Nothing is due. Thank you!</b></p>` : `
+      <div class="amount">${rupees(v.totalPayablePaise)}</div>
+      <div class="muted">due on ${v.invoices.filter((i) => i.payable).length} invoice(s)</div>`}
+    </div>
+    ${error ? `<div class="card err">${esc(error)}</div>` : ""}
+    ${v.invoices.length ? `<form method="post" action="/b/${esc(token)}/pay" class="card">
+      <table>${rows}</table>
+      ${v.totalPayablePaise >= 100 ? `<button name="all" value="1">Pay all ${rupees(v.totalPayablePaise)} by UPI</button>
+      <button class="secondary">Pay selected invoices</button>` : ""}
+      <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
+    </form>` : ""}
+    ${v.receipts.length ? `<div class="card"><h1>Recent receipts</h1><table>${v.receipts.map((r) =>
+      `<tr><td><a href="/ir/${esc(r.token)}">${esc(r.receiptNo)}</a><br><span class="muted">${esc(ist(r.paidAt))}</span></td><td class="num">${rupees(r.amountPaise)}</td></tr>`).join("")}</table></div>` : ""}
+    <p class="muted">Questions about an invoice? Contact ${esc(v.sellerName)} directly. Reply STOP to their message to stop reminders.</p>`,
+  );
+}
+
+export function invoiceReceiptPage(r: InvoiceReceiptView) {
+  return page(
+    `Receipt ${r.receiptNo}`,
+    `<div class="card">
+      <span class="badge ok">PAYMENT CONFIRMED</span>
+      <h1 style="margin-top:12px">Payment receipt</h1>
+      <div class="muted">Confirmed by the payment gateway</div>
+      <div class="amount">${rupees(r.amountPaise)}</div>
+      <dl>
+        <dt>Receipt no.</dt><dd>${esc(r.receiptNo)}</dd>
+        <dt>Paid to</dt><dd>${esc(r.sellerName)}</dd>
+        <dt>Paid by</dt><dd>${esc(r.buyerName)}</dd>
+        <dt>Paid at</dt><dd>${esc(ist(r.paidAt))}</dd>
+        <dt>Method</dt><dd>${esc(r.method ?? "—")}</dd>
+        <dt>Gateway ref.</dt><dd>${esc(r.providerPaymentId)}</dd>
+      </dl>
+    </div>
+    <div class="card"><h1>Invoices</h1><table>${r.allocations.map((a) =>
+      `<tr><td>${esc(a.invoiceNumber)}<br><span class="muted">${a.invoiceSettled ? "fully paid" : "part paid"}</span></td><td class="num">${rupees(a.amountPaise)}</td></tr>`).join("")}
+      ${r.unallocatedPaise > 0 ? `<tr><td>Not applied to an invoice<br><span class="muted">${esc(r.sellerName)} will adjust or refund this</span></td><td class="num">${rupees(r.unallocatedPaise)}</td></tr>` : ""}
+    </table></div>
+    ${r.payPageToken ? `<p class="muted"><a href="/b/${esc(r.payPageToken)}">See what is still due</a></p>` : ""}`,
+  );
 }

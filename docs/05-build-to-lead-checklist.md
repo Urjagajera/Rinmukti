@@ -11,7 +11,7 @@ The brief asks for four things. Status of each in this repo:
 |---|---|---|
 | **Predict which customers are likely to pay late** | Done (CLI only) | `scoreLatePayment`, M8 receivables queue: score with reasons, expected pay date. No screen yet. |
 | **Automate follow-ups** | Done (M9, mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Real WhatsApp/SMS sending needs Meta / DLT accounts. |
-| **Convenient digital payment options** | **Missing for invoices** | M5 (UPI QR, payment link, gateway-confirmed, no double posting) works for *loan cases* only. Invoices cannot be paid through the app yet. |
+| **Convenient digital payment options** | Done (M10) | Buyer page from the reminder link: pay all or selected invoices by UPI through the gateway; paid only on confirmation; receipts; excess kept as credit. Needs a public URL for real buyers. |
 | **Shorten the cash cycle** (measure it) | Partly | DSO over 90 days and "expected in 30 days" exist. No before/after DSO trend, no "₹ collected early" figure. |
 
 Statutory leverage (MSMED Act, s.43B(h)) and the audit log are extras the brief does not ask for. They help
@@ -54,7 +54,7 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
 1. ~~**M9 Follow-ups:**~~ done. reminders table, send queue through the Compliance Gate (quiet hours, caps per buyer,
    hold on disputes), message templates per tone and language, ignored reminders and broken promises fed back into
    the score.
-2. **M10 Invoice payments:** UPI QR / payment link per invoice through the existing M5 gateway path; invoice
+2. ~~**M10 Invoice payments:**~~ done. UPI QR / payment link per invoice through the existing M5 gateway path; invoice
    paid only on gateway confirmation; part payments; receipt.
 3. **M11 Owner dashboard:** receivables with reasons, expected cash this week/month, DSO before vs after,
    one-tap reminder, invoice upload. Hide or separate the lender pages.
