@@ -11,3 +11,4 @@
 | M7 | Promise-to-pay tracking, broken-promise escalation, dispute routing | done |
 | M8 | MSME invoice collections: invoice data model, synthetic MSME data, invoice intake, late-payment scoring, receivables queue | done |
 | M9 | MSME follow-ups: reminder plan per invoice, contact rules per buyer, one consolidated message per buyer, outbox, ignored reminders fed into the score | done |
+| M10 | MSME invoice payments: buyer payment page from the reminder link, gateway links per invoice set, paid only on gateway confirmation, allocation oldest-first, receipts | in progress |
