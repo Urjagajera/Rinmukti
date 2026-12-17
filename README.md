@@ -1,7 +1,27 @@
 # Rinmukti
 
-Collections platform for banks and NBFCs — Team Nirman, QUASAR 5.0 (PS01 FinTech).
-Build plan: [MODULES.md](MODULES.md) · Planning docs: [docs/](docs)
+Smart collections for small businesses — Team Nirman, **Build to Lead Challenge 2026-27** (BIMTECH),
+Fintech & Digital Payments track.
+
+MSMEs lose working capital to invoices their customers pay late. Rinmukti predicts which buyers will pay late
+**before** the due date, sends reminders with a UPI link on a schedule that fits each buyer's risk, marks an
+invoice paid only when the payment gateway confirms it, and uses the MSMED Act (45-day limit, interest at 3x the
+bank rate) and Income Tax s.43B(h) as polite leverage. The owner sees their cash cycle (DSO) shrink.
+
+Rinmukti started as a loan-recovery platform for banks and NBFCs (M1-M7 below). Its engine carries over:
+no-duplicate intake, explainable scoring, the Compliance Gate (quiet hours, frequency caps), gateway-confirmed
+payments, promise-to-pay and disputes, and the hash-chained audit log. M8 onward builds the MSME invoice layer.
+
+Build plan: [MODULES.md](MODULES.md) · MSME design: [docs/04-msme-invoice-collections.md](docs/04-msme-invoice-collections.md) ·
+Planning docs: [docs/](docs)
+
+## Status
+| Part | State |
+|---|---|
+| Lender engine (M1-M7) | done, tested |
+| MSME late-payment score, statutory terms, reminder plan, DSO (`packages/core/src/invoices.ts`) | done, tested |
+| M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | in progress |
+| Owner dashboard / WhatsApp reminders | not started |
 
 ## Requirements
 - Node.js 22+
