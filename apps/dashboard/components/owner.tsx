@@ -30,10 +30,18 @@ export function AmountBars({
   label,
   rows,
   countLabel,
+  format = (n: number) => inr(n, { compact: true }),
+  formatExact = (n: number) => inr(n),
+  valueLabel = "Amount",
+  showShare = true,
 }: {
   label: string;
   rows: Array<{ name: string; amount: number; count?: number }>;
   countLabel?: string;
+  format?: (n: number) => string;
+  formatExact?: (n: number) => string;
+  valueLabel?: string;
+  showShare?: boolean;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.amount));
   const total = rows.reduce((s, r) => s + r.amount, 0);
@@ -43,7 +51,7 @@ export function AmountBars({
         {rows.map((r) => (
           <div
             key={r.name}
-            title={`${r.name}: ${inr(r.amount)}${r.count !== undefined ? ` across ${r.count} ${countLabel ?? ""}` : ""}`}
+            title={`${r.name}: ${formatExact(r.amount)}${r.count !== undefined ? ` across ${r.count} ${countLabel ?? ""}` : ""}`}
             style={{ display: "grid", gridTemplateColumns: "120px 1fr", alignItems: "center", gap: 10 }}
           >
             <span style={{ fontSize: 13, color: "var(--text-2)" }}>{r.name}</span>
@@ -59,7 +67,7 @@ export function AmountBars({
                 }}
               />
               <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>
-                {inr(r.amount, { compact: true })}
+                {format(r.amount)}
                 {r.count !== undefined && <span style={{ color: "var(--muted)" }}> · {r.count}</span>}
               </span>
             </div>
@@ -74,8 +82,8 @@ export function AmountBars({
             <tr>
               <th />
               {rows.some((r) => r.count !== undefined) && <th className="num">{countLabel ?? "Count"}</th>}
-              <th className="num">Amount</th>
-              <th className="num">Share</th>
+              <th className="num">{valueLabel}</th>
+              {showShare && <th className="num">Share</th>}
             </tr>
           </thead>
           <tbody>
@@ -83,8 +91,8 @@ export function AmountBars({
               <tr key={r.name}>
                 <td>{r.name}</td>
                 {r.count !== undefined && <td className="num">{r.count}</td>}
-                <td className="num">{inr(r.amount)}</td>
-                <td className="num">{total ? `${((r.amount / total) * 100).toFixed(1)}%` : "—"}</td>
+                <td className="num">{formatExact(r.amount)}</td>
+                {showShare && <td className="num">{total ? `${((r.amount / total) * 100).toFixed(1)}%` : "—"}</td>}
               </tr>
             ))}
           </tbody>

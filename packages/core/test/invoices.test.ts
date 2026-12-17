@@ -74,6 +74,17 @@ describe("scoreLatePayment", () => {
     expect(overdue.expectedPayDate).toBe("2026-12-17");
   });
 
+  it("never shows a late invoice as on track, whatever the buyer's record", () => {
+    const onTime = scoreLatePayment({ ...base, dueDate: "2026-12-15" }); // 2 days late: within grace
+    expect(onTime.band).toBe("LOW");
+    const tenLate = scoreLatePayment({ ...base, dueDate: "2026-12-07" });
+    expect(tenLate.band).toBe("MEDIUM");
+    expect(tenLate.reasons[0]).toMatchObject({ factor: "overdue_floor", points: 0 });
+    const sum = Math.round(tenLate.reasons.reduce((s, x) => s + x.points, 0) * 10) / 10;
+    expect(tenLate.score).toBe(sum); // the score itself is unchanged
+    expect(scoreLatePayment({ ...base, dueDate: "2026-11-10" }).band).toBe("HIGH"); // 37 days late
+  });
+
   it("never expects payment before the due date", () => {
     const r = scoreLatePayment({ ...base, history: months.map((d) => paid(d, -5)) });
     expect(r.expectedDaysLate).toBe(0);

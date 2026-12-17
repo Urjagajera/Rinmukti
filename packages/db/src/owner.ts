@@ -13,7 +13,9 @@
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { hashPin, NotFoundError, RuleError, verifyPin } from "./field";
-import { getReceivables, type ReceivablesSummary } from "./invoices";
+import { istDate } from "@rinmukti/core";
+import { getReceivables, scoreOpenInvoices, type ReceivablesSummary } from "./invoices";
+import { dispatchReminders, type Outbox } from "./reminders";
 
 export interface OwnerProfile {
   sellerId: number;
@@ -337,4 +339,131 @@ export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Pr
     body: x.body,
     linkOpened: x.opened,
   }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cash cycle: is the seller getting paid faster? (Build to Lead brief: "shorten the cash cycle")
+
+export interface CashCycle {
+  /** DSO at each month end (and today): what was owed then ÷ sales in the 90 days before × 90. */
+  dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
+  /** Date of the first reminder sent; null before any reminder went out. */
+  remindersStartedOn: string | null;
+  /** Average days paid after the due date (early counts as 0), before vs since reminders started. */
+  before: { invoicesPaid: number; avgDaysLate: number | null; paidOnTimeShare: number | null };
+  since: { invoicesPaid: number; avgDaysLate: number | null; paidOnTimeShare: number | null };
+  /** Paid through the reminder link since reminders started. */
+  viaReminderLink: { payments: number; amount: number };
+  /** "since" needs this many paid invoices before the comparison means anything. */
+  minComparable: number;
+}
+
+const MIN_COMPARABLE = 10;
+
+function monthEnds(asOf: string, n: number): string[] {
+  const out: string[] = [];
+  const [y, m] = asOf.split("-").map(Number) as [number, number];
+  for (let k = n; k >= 1; k--) {
+    // Day 0 of month (m - k + 1) = last day of month (m - k).
+    out.push(new Date(Date.UTC(y, m - k, 0)).toISOString().slice(0, 10));
+  }
+  out.push(asOf);
+  return out;
+}
+
+export async function getCashCycle(db: Db, sellerId: number, asOf: string, months = 6): Promise<CashCycle> {
+  const dsoByMonth: CashCycle["dsoByMonth"] = [];
+  for (const d of monthEnds(asOf, months)) {
+    // What was owed at the end of day d: invoiced by then, minus every payment recorded on or before d.
+    // Part payments from the books come without a date (amount_paid above the dated payments): they
+    // count as paid from the invoice date, so today's figure matches the overview.
+    const r = (await db.query<{ outstanding: string; sales90: string }>(
+      `select coalesce(sum(i.amount
+                 - coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = i.id and p.paid_on <= $2::date), 0)
+                 - greatest(i.amount_paid - coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = i.id), 0), 0))
+                       filter (where i.status <> 'written_off'), 0)::text as outstanding,
+              coalesce(sum(i.amount) filter (where i.invoice_date > $2::date - 90), 0)::text as sales90
+         from invoices i where i.seller_id = $1 and i.invoice_date <= $2::date`,
+      [sellerId, d],
+    )).rows[0]!;
+    const sales = Number(r.sales90);
+    const outstanding = Math.max(0, Number(r.outstanding));
+    dsoByMonth.push({ asOf: d, outstanding, dso: sales > 0 ? Math.round((outstanding / sales) * 900) / 10 : 0 });
+  }
+
+  const start = (await db.query<{ d: string | null }>(
+    "select min(sent_on)::text as d from reminder_messages where seller_id = $1",
+    [sellerId],
+  )).rows[0]!.d;
+
+  const period = async (from: string | null, to: string | null) => {
+    const r = (await db.query<{ n: number; avg: string | null; on_time: number }>(
+      `select count(*)::int as n, avg(greatest(paid_on - due_date, 0))::text as avg,
+              count(*) filter (where paid_on <= due_date + 3)::int as on_time
+         from invoices
+        where seller_id = $1 and status = 'paid'
+          and ($2::date is null or paid_on >= $2::date) and ($3::date is null or paid_on < $3::date)`,
+      [sellerId, from, to],
+    )).rows[0]!;
+    return {
+      invoicesPaid: r.n,
+      avgDaysLate: r.avg === null ? null : Math.round(Number(r.avg) * 10) / 10,
+      paidOnTimeShare: r.n ? r.on_time / r.n : null,
+    };
+  };
+
+  // Before: the 90 days before the first reminder (or the last 90 days, if none went out yet).
+  const beforeTo = start ?? addDays(asOf, 1);
+  const before = await period(addDays(beforeTo, -90), beforeTo);
+  const since = start ? await period(start, null) : { invoicesPaid: 0, avgDaysLate: null, paidOnTimeShare: null };
+
+  const link = (await db.query<{ n: number; amount: string }>(
+    `select count(*)::int as n, coalesce(sum(amount_paise), 0)::text as amount
+       from invoice_gateway_payments g join buyers b on b.id = g.buyer_id
+      where b.seller_id = $1 and ($2::date is null or g.paid_at >= ($2::date::timestamp at time zone 'Asia/Kolkata'))`,
+    [sellerId, start],
+  )).rows[0]!;
+
+  return {
+    dsoByMonth,
+    remindersStartedOn: start,
+    before,
+    since,
+    viaReminderLink: { payments: link.n, amount: Number(link.amount) / 100 },
+    minComparable: MIN_COMPARABLE,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reminder runs: on demand from the dashboard, and on a schedule in the API server.
+
+export interface ReminderRunSummary {
+  messagesSent: number;
+  invoicesCovered: number;
+  ownerTasks: number;
+  waiting: number;
+  nextAllowedAt: string | null;
+  blocked: number;
+}
+
+/** Fresh scores, then every due step through the contact rules. Messages go to the given outbox. */
+export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string): Promise<ReminderRunSummary> {
+  await db.transaction((tx) => scoreOpenInvoices(tx, sellerId, istDate(at)));
+  const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl });
+  return {
+    messagesSent: r.messagesSent,
+    invoicesCovered: r.invoicesCovered,
+    ownerTasks: r.ownerTasks,
+    waiting: r.deferred.length,
+    nextAllowedAt: r.deferred.map((d) => d.nextAllowedAt).filter((x): x is string => !!x).sort()[0] ?? null,
+    blocked: r.blocked.length,
+  };
+}
+
+/** Every seller whose owner has signed up (has a PIN). */
+export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string) {
+  const sellers = await db.query<{ id: number; code: string }>("select id, code from sellers where owner_pin_hash is not null order by id");
+  const out: Array<{ code: string } & ReminderRunSummary> = [];
+  for (const s of sellers.rows) out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl)) });
+  return out;
 }

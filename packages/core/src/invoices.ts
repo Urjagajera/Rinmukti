@@ -70,6 +70,11 @@ export interface LatePayConfig {
   /** Paid within this many days after due counts as on time. */
   graceDays: number;
   bands: { high: number; medium: number };
+  /**
+   * An unpaid invoice already this many days late is never shown below the band: past
+   * `mediumAfterDays` at least MEDIUM, past `highAfterDays` HIGH, whatever the buyer's history.
+   */
+  overdueFloor: { mediumAfterDays: number; highAfterDays: number };
 }
 
 export const DEFAULT_LATE_PAY_CONFIG: LatePayConfig = {
@@ -94,6 +99,7 @@ export const DEFAULT_LATE_PAY_CONFIG: LatePayConfig = {
   minHistory: 3,
   graceDays: 3,
   bands: { high: 55, medium: 30 },
+  overdueFloor: { mediumAfterDays: 3, highAfterDays: 30 },
 };
 
 export interface LatePayResult {
@@ -190,7 +196,20 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
 
   reasons.sort((a, b) => b.points - a.points);
   const score = Math.min(100, round1(reasons.reduce((s, r) => s + r.points, 0)));
-  const band: RiskBand = score >= cfg.bands.high ? "HIGH" : score >= cfg.bands.medium ? "MEDIUM" : "LOW";
+  let band: RiskBand = score >= cfg.bands.high ? "HIGH" : score >= cfg.bands.medium ? "MEDIUM" : "LOW";
+
+  // A late invoice is late, however good the buyer's record: raise the band, say why, leave the score as is.
+  const floor: RiskBand | null =
+    overdueDays > cfg.overdueFloor.highAfterDays ? "HIGH" : overdueDays > cfg.overdueFloor.mediumAfterDays ? "MEDIUM" : null;
+  const rank = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
+  if (floor && rank[floor] > rank[band]) {
+    band = floor;
+    reasons.unshift({
+      factor: "overdue_floor",
+      points: 0,
+      text: `Already ${overdueDays} days late, so ${floor === "HIGH" ? "flagged" : "watched"} whatever the past record`,
+    });
+  }
 
   // Expected lateness: recency-weighted mean of the last 6 (weights 1..6), never earlier than the due date.
   let expectedDaysLate: number | null = null;
@@ -332,9 +351,10 @@ export function dso(receivablesAtEnd: number, creditSalesInPeriod: number, perio
 export function parseLatePayConfig(value: unknown): LatePayConfig {
   const d = DEFAULT_LATE_PAY_CONFIG;
   if (!value || typeof value !== "object") return d;
-  const v = value as Partial<Omit<LatePayConfig, "weights" | "bands">> & {
+  const v = value as Partial<Omit<LatePayConfig, "weights" | "bands" | "overdueFloor">> & {
     weights?: Partial<LatePayConfig["weights"]>;
     bands?: Partial<LatePayConfig["bands"]>;
+    overdueFloor?: Partial<LatePayConfig["overdueFloor"]>;
   };
   const num = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : fallback);
   const pos = (x: unknown, fallback: number) => num(x, fallback) || fallback;
@@ -352,5 +372,9 @@ export function parseLatePayConfig(value: unknown): LatePayConfig {
     minHistory: num(v.minHistory, d.minHistory),
     graceDays: num(v.graceDays, d.graceDays),
     bands: { high: num(v.bands?.high, d.bands.high), medium: num(v.bands?.medium, d.bands.medium) },
+    overdueFloor: {
+      mediumAfterDays: num(v.overdueFloor?.mediumAfterDays, d.overdueFloor.mediumAfterDays),
+      highAfterDays: num(v.overdueFloor?.highAfterDays, d.overdueFloor.highAfterDays),
+    },
   };
 }

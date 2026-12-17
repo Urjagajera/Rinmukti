@@ -7,6 +7,7 @@ import {
   memoryOutbox,
   migrate,
   mockGateway,
+  runScheduledReminders,
   setOwnerPin,
   upsertSeller,
   type Db,
@@ -118,6 +119,39 @@ describe("owner views", () => {
     const { messages } = (await (await get("/api/owner/messages")).json()) as { messages: Array<{ body: string }> };
     expect(messages.length).toBeGreaterThan(0);
     expect(messages[0]!.body).toContain("http://test/b/");
+  });
+});
+
+describe("cash cycle and reminders now", () => {
+  it("measures DSO by month and days late before vs since reminders started", async () => {
+    const cc = (await (await get("/api/owner/cash-cycle")).json()) as {
+      dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
+      remindersStartedOn: string | null;
+      before: { invoicesPaid: number; avgDaysLate: number | null; paidOnTimeShare: number | null };
+      since: { invoicesPaid: number };
+      viaReminderLink: { payments: number; amount: number };
+    };
+    expect(cc.dsoByMonth.map((m) => m.asOf)).toEqual([
+      "2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30", ASOF,
+    ]);
+    const o = (await (await get("/api/owner/overview")).json()) as { summary: { outstanding: number; dso90: number } };
+    expect(cc.dsoByMonth.at(-1)!.outstanding).toBeCloseTo(o.summary.outstanding, 2); // today matches the overview
+    expect(cc.dsoByMonth.at(-1)!.dso).toBeCloseTo(o.summary.dso90, 0);
+    expect(cc.remindersStartedOn).toBe(ASOF);
+    expect(cc.before.invoicesPaid).toBeGreaterThan(0);
+    expect(cc.before.avgDaysLate).not.toBeNull();
+    expect(cc.viaReminderLink).toEqual({ payments: 0, amount: 0 });
+  });
+
+  it("runs due reminders on demand under the same rules (one message per buyer per day)", async () => {
+    const r = await post("/api/owner/reminders/run", {});
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as { messagesSent: number };
+    expect(body.messagesSent).toBe(0); // every buyer with a due step was already messaged today at 11:00
+    expect((await app.request("/api/owner/reminders/run", { method: "POST" })).status).toBe(401);
+    // The scheduled run covers only sellers whose owner has signed up.
+    const runs = await runScheduledReminders(db, NOW, memoryOutbox(), "http://test");
+    expect(runs.map((x) => x.code)).toEqual(["TAPI"]);
   });
 });
 

@@ -104,7 +104,7 @@ export default async function OwnerOverviewPage() {
                       <div className="hint">{dueText(i.daysToDue)}</div>
                     </td>
                     <td className="hint" style={{ color: "var(--text-2)" }}>
-                      {i.reasons[0]?.text ?? "—"}
+                      {(i.reasons.find((x) => x.points > 0) ?? i.reasons[0])?.text ?? "—"}
                     </td>
                   </tr>
                 ))}

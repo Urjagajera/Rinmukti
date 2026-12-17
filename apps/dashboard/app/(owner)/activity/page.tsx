@@ -1,10 +1,25 @@
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { day } from "@/components/owner";
 import { API_URL } from "@/lib/api";
 import { inr, ist } from "@/lib/format";
-import { ownerGet } from "@/lib/ownerApi";
-import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow } from "@/lib/ownerTypes";
+import { ownerGet, ownerPost } from "@/lib/ownerApi";
+import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun } from "@/lib/ownerTypes";
 
-export default async function ActivityPage() {
+async function runNow() {
+  "use server";
+  const r = await ownerPost<ReminderRun>("/api/owner/reminders/run", {});
+  revalidatePath("/", "layout");
+  if (!r.ok || !r.data) redirect(`/activity?error=${encodeURIComponent(r.message ?? "Reminders could not run.")}`);
+  const d = r.data;
+  const q = new URLSearchParams({ sent: String(d.messagesSent), covered: String(d.invoicesCovered), waiting: String(d.waiting) });
+  if (d.nextAllowedAt) q.set("next", d.nextAllowedAt);
+  if (d.ownerTasks) q.set("tasks", String(d.ownerTasks));
+  redirect(`/activity?${q}`);
+}
+
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
   const [{ payments }, { messages }] = await Promise.all([
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
     ownerGet<{ messages: MessageRow[] }>("/api/owner/messages"),
@@ -17,7 +32,25 @@ export default async function ActivityPage() {
           <h1>Payments &amp; reminders</h1>
           <p className="sub">Money in, newest first, and the messages buyers received.</p>
         </div>
+        <form action={runNow}>
+          <button type="submit">Send due reminders now</button>
+        </form>
       </div>
+      {sp.error && <div className="banner critical">{sp.error}</div>}
+      {sp.sent !== undefined && (
+        <div className={`banner ${Number(sp.sent) ? "good" : "warning"}`}>
+          {Number(sp.sent)
+            ? `${sp.sent} messages sent, covering ${sp.covered} invoices.`
+            : "No message went out: nothing was due, or every buyer with a due reminder was already messaged today."}
+          {Number(sp.waiting) > 0 &&
+            ` ${sp.waiting} buyers wait for allowed hours${sp.next ? ` (next at ${ist(sp.next)} IST)` : ""}.`}
+          {sp.tasks && ` ${sp.tasks} new tasks for you.`}
+        </div>
+      )}
+      <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
+        Reminders also run on their own. The button uses the same rules: 10:00–19:00 IST on working days, at most one message a
+        day per buyer, never to a buyer who asked to stop, WhatsApp only with consent.
+      </p>
       <section className="grid two">
         <div className="card scroll-x">
           <h2>Payments received</h2>

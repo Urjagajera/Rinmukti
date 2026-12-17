@@ -4,6 +4,9 @@ import { z } from "zod";
 import { istDate } from "@rinmukti/core";
 import {
   completeOwnerTask,
+  getCashCycle,
+  memoryOutbox,
+  runRemindersFor,
   getOwner,
   getOwnerBuyers,
   getOwnerMessages,
@@ -34,7 +37,10 @@ const importBody = z.object({
 const idParam = z.coerce.number().int().positive();
 
 /** Endpoints for the MSME business owner (M11). Same app and process as the other APIs. */
-export function registerOwnerRoutes(app: Hono<any>, opts: { db: Db; authSecret: Uint8Array; tokenTtl?: string; now: () => Date }) {
+export function registerOwnerRoutes(
+  app: Hono<any>,
+  opts: { db: Db; authSecret: Uint8Array; tokenTtl?: string; now: () => Date; publicBaseUrl: string },
+) {
   const { db, authSecret, now } = opts;
   const o = app as unknown as Hono<Env>;
   const actor = (p: OwnerProfile) => `owner:${p.code}`;
@@ -101,6 +107,17 @@ export function registerOwnerRoutes(app: Hono<any>, opts: { db: Db; authSecret: 
     const me = c.get("owner");
     await completeOwnerTask(db, me.sellerId, idParam.parse(c.req.param("id")), body.note, actor(me), now());
     return c.json({ ok: true });
+  });
+
+  o.get("/api/owner/cash-cycle", async (c) => c.json(await getCashCycle(db, c.get("owner").sellerId, today())));
+
+  /**
+   * "Send due reminders now": the same run as the schedule (fresh scores, then every contact rule:
+   * hours, working days, caps per buyer, opt-outs, consent). Outside hours nothing goes out and the
+   * answer says when it will. Messages go to the mock outbox until a WhatsApp/SMS provider is set up.
+   */
+  o.post("/api/owner/reminders/run", async (c) => {
+    return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl));
   });
 
   o.get("/api/owner/payments", async (c) => c.json({ payments: await getOwnerPayments(db, c.get("owner").sellerId) }));

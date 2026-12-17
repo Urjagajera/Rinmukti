@@ -24,6 +24,7 @@ Planning docs: [docs/](docs)
 | M9 automated follow-ups: reminder plan, contact rules, one message per buyer, owner tasks | done, tested (mock outbox) |
 | M10 invoice payments: buyer page from the reminder link, gateway-confirmed, receipts | done, tested (mock gateway; Razorpay test mode supported) |
 | M11 owner dashboard: overview, who owes what, tasks, buyers, payments and reminders, CSV upload | done, tested |
+| M12 cash cycle (DSO by month, before vs since reminders), reminders on schedule and on demand, late invoices never "On track" | done, tested |
 | Deployment | not started |
 
 ## Requirements
@@ -49,6 +50,7 @@ npm run invoices:queue -- --band HIGH --rescore       # after changing app_setti
 npm run invoices:remind -- --now 2026-12-17T11:00:00+05:30   # plan, check and send due reminders (mock outbox)
 npm run invoices:remind -- --opt-in-whatsapp B021 --opt-out B007
 npm run owner:demo                         # owner dashboard demo data in one step (code TAPI, PIN 2468)
+npm run owner:demo -- --simulate-payments 6   # ...and 6 buyers pay through their reminder link (mock gateway)
 ```
 
 To use Supabase instead of the local database, set `DATABASE_URL` to the project's Postgres connection string
@@ -297,6 +299,17 @@ The owner signs in with the business code and a PIN (`/api/owner/*`, a token sep
   reminders or record WhatsApp consent (audited).
 - **Payments & reminders:** money in with receipts for gateway payments, and the messages buyers received.
 - **Upload invoices:** a books export (CSV); bad rows are listed and left out, re-uploads never count twice.
+
+## M12 Cash cycle, reminders on schedule
+- **Cash cycle page:** DSO at each month end for 6 months and today (what was owed then ÷ sales in the 90 days
+  before × 90); average days paid after the due date and on-time share for the 90 days before the first reminder
+  vs since; money paid through reminder links. Below 10 paid invoices since reminders started it says "too early".
+  It is a before/after view, not proof of cause.
+- **Reminders run by themselves:** the API server runs them every 15 minutes for every seller whose owner has
+  signed up (`REMINDERS_SCHEDULE=off` to stop). The dashboard button **Send due reminders now** runs the same thing.
+  Without a WhatsApp/SMS provider the messages are recorded and shown, not delivered.
+- **Late is never "On track":** an unpaid invoice more than 3 days late is at least *Watch*, more than 30 days late
+  *Likely late*, with the reason shown first (`app_settings.late_pay_config.overdueFloor`). The score is unchanged.
 
 The lender pages from M6 still work under `/lender` (sign-in at `/lender/login`) and are not linked from the
 owner dashboard.

@@ -122,3 +122,27 @@ export const TONE_LABEL: Record<string, string> = {
   STATUTORY: "MSMED notice",
   ESCALATE: "Escalation",
 };
+
+export interface PeriodStats {
+  invoicesPaid: number;
+  avgDaysLate: number | null;
+  paidOnTimeShare: number | null;
+}
+
+export interface CashCycle {
+  dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
+  remindersStartedOn: string | null;
+  before: PeriodStats;
+  since: PeriodStats;
+  viaReminderLink: { payments: number; amount: number };
+  minComparable: number;
+}
+
+export interface ReminderRun {
+  messagesSent: number;
+  invoicesCovered: number;
+  ownerTasks: number;
+  waiting: number;
+  nextAllowedAt: string | null;
+  blocked: number;
+}

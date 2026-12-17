@@ -42,6 +42,8 @@ export interface ApiOptions {
   tokenTtl?: string;
   /** Payment gateway: Razorpay (test/live keys) or the built-in mock. */
   gateway: PaymentGateway;
+  /** Address buyers use to reach this server (links in reminder messages). */
+  publicBaseUrl?: string;
   now?: () => Date;
 }
 
@@ -119,7 +121,7 @@ export function createApp(opts: ApiOptions) {
   });
 
   registerManagerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now });
-  registerOwnerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now });
+  registerOwnerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787" });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

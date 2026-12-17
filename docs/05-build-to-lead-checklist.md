@@ -1,7 +1,7 @@
 # Build to Lead Challenge 2026-27: fit check and submission checklist
 
 Problem: **Fintech & Digital Payments → Smart collections for small businesses**
-(BIMTECH, powered by Reskilll). Checked against the app on 2026-12-17, after M8.
+(BIMTECH, powered by Reskilll). Checked against the app on 2026-12-17, after M12.
 
 ## 1. Problem statement vs the app
 
@@ -9,10 +9,10 @@ The brief asks for four things. Status of each in this repo:
 
 | Brief asks | Status | Where / what is missing |
 |---|---|---|
-| **Predict which customers are likely to pay late** | Done (CLI only) | `scoreLatePayment`, M8 receivables queue: score with reasons, expected pay date. No screen yet. |
-| **Automate follow-ups** | Done (M9, mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Real WhatsApp/SMS sending needs Meta / DLT accounts. |
+| **Predict which customers are likely to pay late** | Done | `scoreLatePayment`: score with reasons, expected pay date; an invoice already late is never shown as on track (M12). Owner dashboard: Who owes what. |
+| **Automate follow-ups** | Done (M9, M12; mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Runs every 15 minutes in the API server and from the dashboard button. Real WhatsApp/SMS sending needs Meta / DLT accounts. |
 | **Convenient digital payment options** | Done (M10) | Buyer page from the reminder link: pay all or selected invoices by UPI through the gateway; paid only on confirmation; receipts; excess kept as credit. Needs a public URL for real buyers. |
-| **Shorten the cash cycle** (measure it) | Partly | DSO over 90 days and "expected in 30 days" exist. No before/after DSO trend, no "₹ collected early" figure. |
+| **Shorten the cash cycle** (measure it) | Done (M12) | Cash cycle page: DSO month by month, days paid after due date and on-time share before vs since reminders started, money paid through reminder links. Says "too early" below 10 paid invoices. |
 
 Statutory leverage (MSMED Act, s.43B(h)) and the audit log are extras the brief does not ask for. They help
 the pitch but do not replace any of the four above.
@@ -24,7 +24,7 @@ the pitch but do not replace any of the four above.
 | README, package description, M8 docs | Build to Lead | OK |
 | **Dashboard (Next.js)** | MSME owner dashboard at `/` (M11); lender pages moved to `/lender`, not linked | OK |
 | **Agent app (Expo)** | Field agents of a lender | Not part of this brief; leave it out of the demo |
-| Payment receipt page | "contact your lender's grievance officer" | Lender wording |
+| Payment receipt pages | Invoice receipts (`/ir/`) name the seller; only the loan receipt (`/r/`, lender flow) has lender wording | OK: the lender flow is not part of the demo |
 | Deck `docs/ppt/*` | QUASAR PS01 template, 5 slides | Wrong event, wrong problem; cannot be reused as is |
 | `pitch-video-script.md` | QUASAR, "debt collections for banks and NBFCs" | Must be rewritten for the new problem |
 
@@ -58,7 +58,9 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
    paid only on gateway confirmation; part payments; receipt.
 3. ~~**M11 Owner dashboard:**~~ done. receivables with reasons, expected cash per week and 30 days, DSO, owner
    tasks, buyer contact rules, payments and messages, invoice upload; lender pages moved to `/lender`.
-   Not done: DSO before vs after (needs a baseline period) and a "send reminder now" button (reminders run on schedule).
-4. **Deploy** for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
+   DSO before vs after and "send due reminders now" followed in M12.
+4. ~~**M12 finish:**~~ done. late invoices never "On track", cash-cycle page, reminders on a 15-minute schedule and on
+   demand, `owner:demo -- --simulate-payments N` for the demo video.
+5. **Deploy** for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
    and record the demo video on the deployed app.
-5. Fix lender wording on the receipt page.
+6. ~~Fix lender wording on the receipt page.~~ Invoice receipts already use the seller's name; the loan receipt is lender-only.

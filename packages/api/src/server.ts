@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { checkPromises, connect, loadDotEnv, migrate, mockGateway, razorpayGateway } from "@rinmukti/db";
+import { checkPromises, connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledReminders } from "@rinmukti/db";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -38,7 +38,7 @@ console.log(
 
 const db = await connect();
 await migrate(db);
-const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway });
+const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl });
 
 // Settle promises to pay: kept ones close, missed ones (date + grace passed) raise escalations.
 async function promiseCheck() {
@@ -51,6 +51,20 @@ async function promiseCheck() {
 }
 await promiseCheck();
 const promiseTimer = setInterval(promiseCheck, 10 * 60_000);
+
+// MSME reminders: every 15 minutes, for every seller whose owner has signed up. The contact rules decide
+// what may go out (hours, working days, one message a day per buyer, opt-outs, consent). With no
+// WhatsApp/SMS provider configured, messages are only recorded (shown on the owner dashboard), not delivered.
+async function reminderRun() {
+  try {
+    for (const r of await runScheduledReminders(db, new Date(), memoryOutbox(), publicBaseUrl)) {
+      if (r.messagesSent || r.ownerTasks) console.log(`Reminders ${r.code}: ${r.messagesSent} messages, ${r.ownerTasks} owner tasks`);
+    }
+  } catch (e) {
+    console.error("Reminder run failed:", e);
+  }
+}
+const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, 15 * 60_000);
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Agent API on http://localhost:${port}`);
@@ -66,6 +80,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     stopping = true;
     console.log("Stopping: closing the database…");
     clearInterval(promiseTimer);
+    if (reminderTimer) clearInterval(reminderTimer);
     server.close();
     db.close()
       .then(() => process.exit(0))
