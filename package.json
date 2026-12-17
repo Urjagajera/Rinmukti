@@ -1,7 +1,7 @@
 {
   "name": "rinmukti",
   "private": true,
-  "description": "Rinmukti - collections platform for banks and NBFCs (Team Nirman, QUASAR 5.0 PS01)",
+  "description": "Rinmukti - smart collections for small businesses (Team Nirman, Build to Lead Challenge 2026-27, Fintech track)",
   "workspaces": [
     "packages/*",
     "apps/*"
