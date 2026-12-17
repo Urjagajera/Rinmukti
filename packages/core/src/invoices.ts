@@ -1,0 +1,314 @@
+/**
+ * SKETCH - MSME invoice collections ("Smart collections for small businesses" framing).
+ *
+ * Here the user is a small business chasing its own B2B customers (buyers), not a lender chasing
+ * borrowers. The goal is to act BEFORE the due date, so the score predicts lateness from how the
+ * buyer has paid this seller in the past. Same rules as risk.ts: rule-based, every point has a
+ * named reason, weights in config.
+ *
+ * Statutory helpers follow the MSMED Act 2006 (s.15 payment deadline, s.16 compound interest) and
+ * flag Income Tax s.43B(h). They are estimates for reminders, not legal advice; verify the bank
+ * rate and eligibility before relying on a figure.
+ */
+
+import type { Reason, RiskBand } from "./risk";
+
+export const LATE_PAY_RULE_VERSION = "late-pay-v0-sketch";
+
+const DAY = 86_400_000;
+const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+const addDays = (iso: string, n: number) => new Date(toMs(iso) + n * DAY).toISOString().slice(0, 10);
+const daysBetween = (from: string, to: string) => Math.round((toMs(to) - toMs(from)) / DAY);
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** A past, fully paid invoice from the same buyer to this seller. */
+export interface PaidInvoice {
+  amount: number;
+  dueDate: string; // YYYY-MM-DD
+  paidDate: string; // date the last rupee was confirmed by the gateway / bank
+  disputed: boolean;
+  paidInParts: boolean;
+}
+
+export interface LatePayInput {
+  invoiceAmount: number;
+  dueDate: string;
+  asOf: string;
+  /** Buyer's paid invoices with this seller, oldest first. */
+  history: PaidInvoice[];
+  /** Other invoices from this buyer that are already past due today. */
+  otherOverdueCount: number;
+  /** Reminders ignored and promises broken on this buyer's recent invoices. */
+  ignoredReminders: number;
+  brokenPromises: number;
+}
+
+export interface LatePayConfig {
+  weights: {
+    avgDaysLate: number;
+    lateShare: number;
+    worseningTrend: number;
+    otherOverdue: number;
+    unusualSize: number;
+    disputes: number;
+    unresponsive: number; // points per ignored reminder / broken promise
+    unresponsiveMax: number;
+    thinHistory: number;
+  };
+  /** Only the latest N paid invoices count, so old habits fade. */
+  historyWindow: number;
+  avgDaysLateCap: number;
+  trendCapDays: number;
+  otherOverdueCap: number;
+  /** Invoice is "unusually large" from this multiple of the buyer's median; full points at 2x this. */
+  unusualSizeFrom: number;
+  /** Fewer paid invoices than this = not enough history. */
+  minHistory: number;
+  /** Paid within this many days after due counts as on time. */
+  graceDays: number;
+  bands: { high: number; medium: number };
+}
+
+export const DEFAULT_LATE_PAY_CONFIG: LatePayConfig = {
+  weights: {
+    avgDaysLate: 30,
+    lateShare: 15,
+    worseningTrend: 10,
+    otherOverdue: 15,
+    unusualSize: 10,
+    disputes: 8,
+    unresponsive: 4,
+    unresponsiveMax: 12,
+    thinHistory: 10,
+  },
+  historyWindow: 12,
+  avgDaysLateCap: 30,
+  trendCapDays: 15,
+  otherOverdueCap: 3,
+  unusualSizeFrom: 1.5,
+  minHistory: 3,
+  graceDays: 3,
+  bands: { high: 55, medium: 30 },
+};
+
+export interface LatePayResult {
+  score: number;
+  band: RiskBand;
+  reasons: Reason[];
+  /** Best guess at when the money arrives; null with no history at all. */
+  expectedPayDate: string | null;
+  /** Days after the due date that payment is expected (0 = on time). */
+  expectedDaysLate: number | null;
+}
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAULT_LATE_PAY_CONFIG): LatePayResult {
+  const w = cfg.weights;
+  const reasons: Reason[] = [];
+  const add = (factor: string, points: number, text: string) => {
+    const p = round1(points);
+    if (p > 0) reasons.push({ factor, points: p, text });
+  };
+
+  const hist = input.history.slice(-cfg.historyWindow);
+  const late = hist.map((h) => daysBetween(h.dueDate, h.paidDate)); // negative = paid early
+
+  if (hist.length > 0) {
+    const avgLate = Math.max(0, mean(late));
+    add("avg_days_late", w.avgDaysLate * clamp01(avgLate / cfg.avgDaysLateCap), `Pays ${Math.round(avgLate)} days late on average`);
+
+    const lateCount = late.filter((d) => d > cfg.graceDays).length;
+    add("late_share", w.lateShare * (lateCount / hist.length), `${lateCount} of last ${hist.length} invoices paid late`);
+
+    if (hist.length >= 4) {
+      const recent = mean(late.slice(-3));
+      const earlier = mean(late.slice(0, -3));
+      const worse = recent - earlier;
+      add(
+        "worsening_trend",
+        w.worseningTrend * clamp01(worse / cfg.trendCapDays),
+        `Paying ${Math.round(worse)} days slower on the last 3 invoices`,
+      );
+    }
+
+    const usual = median(hist.map((h) => h.amount));
+    const ratio = usual > 0 ? input.invoiceAmount / usual : 1;
+    if (ratio >= cfg.unusualSizeFrom) {
+      add(
+        "unusual_size",
+        w.unusualSize * clamp01((ratio - 1) / (2 * cfg.unusualSizeFrom - 1)),
+        `Invoice is ${ratio.toFixed(1)}x this buyer's usual amount`,
+      );
+    }
+
+    const disputes = hist.filter((h) => h.disputed).length;
+    if (disputes > 0) {
+      add("disputes", w.disputes * clamp01((disputes / hist.length) * 2), `${disputes} past invoice${disputes === 1 ? "" : "s"} disputed`);
+    }
+  }
+
+  if (hist.length < cfg.minHistory) {
+    add("thin_history", w.thinHistory, hist.length === 0 ? "New buyer: no payment history yet" : `Only ${hist.length} paid invoice${hist.length === 1 ? "" : "s"} so far`);
+  }
+
+  if (input.otherOverdueCount > 0) {
+    add(
+      "other_overdue",
+      w.otherOverdue * clamp01(input.otherOverdueCount / cfg.otherOverdueCap),
+      `${input.otherOverdueCount} other invoice${input.otherOverdueCount === 1 ? "" : "s"} from this buyer already overdue`,
+    );
+  }
+
+  const unresponsive = input.ignoredReminders + input.brokenPromises;
+  if (unresponsive > 0) {
+    add(
+      "unresponsive",
+      Math.min(w.unresponsiveMax, unresponsive * w.unresponsive),
+      `${input.ignoredReminders} reminder(s) ignored, ${input.brokenPromises} promise(s) broken recently`,
+    );
+  }
+
+  reasons.sort((a, b) => b.points - a.points);
+  const score = Math.min(100, round1(reasons.reduce((s, r) => s + r.points, 0)));
+  const band: RiskBand = score >= cfg.bands.high ? "HIGH" : score >= cfg.bands.medium ? "MEDIUM" : "LOW";
+
+  // Expected lateness: recency-weighted mean of the last 6 (weights 1..6), never earlier than the due date.
+  let expectedDaysLate: number | null = null;
+  if (late.length > 0) {
+    const last = late.slice(-6);
+    const weights = last.map((_, i) => i + 1);
+    const wSum = weights.reduce((a, b) => a + b, 0);
+    expectedDaysLate = Math.max(0, Math.round(last.reduce((s, d, i) => s + d * weights[i]!, 0) / wSum));
+  }
+  const expectedPayDate = expectedDaysLate === null ? null : addDays(input.dueDate, expectedDaysLate);
+
+  return { score, band, reasons, expectedPayDate, expectedDaysLate };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Statutory leverage (MSMED Act 2006 s.15-16, Income Tax s.43B(h))
+// ---------------------------------------------------------------------------------------------
+
+export type EnterpriseSize = "MICRO" | "SMALL" | "MEDIUM";
+
+export interface StatutoryInput {
+  /** Date the buyer accepted (or is deemed to have accepted) the goods or services. */
+  acceptanceDate: string;
+  /** Payment date in the written agreement, if any. */
+  agreedDueDate: string | null;
+  supplierSize: EnterpriseSize;
+  supplierUdyamRegistered: boolean;
+  /** Retail and wholesale traders are outside s.43B(h). */
+  supplierIsTrader: boolean;
+}
+
+export interface StatutoryResult {
+  /** True when the MSMED Act payment protections apply to this supplier. */
+  msmedApplies: boolean;
+  /** Last lawful payment date: agreed date capped at 45 days, or 15 days with no agreement. */
+  statutoryDueDate: string | null;
+  /** True when the agreement asked for more than 45 days, so the law shortens it. */
+  agreementCapped: boolean;
+  /** True when the buyer loses the expense deduction if it pays after statutoryDueDate. */
+  section43BhApplies: boolean;
+  notes: string[];
+}
+
+export function statutoryTerms(i: StatutoryInput): StatutoryResult {
+  const notes: string[] = [];
+  const msmedApplies = i.supplierUdyamRegistered && i.supplierSize !== "MEDIUM";
+  if (!i.supplierUdyamRegistered) notes.push("Supplier not Udyam-registered: MSMED payment protections do not apply");
+  if (i.supplierSize === "MEDIUM") notes.push("Medium enterprises are not 'suppliers' under MSMED s.2(n)");
+  if (!msmedApplies) {
+    return { msmedApplies, statutoryDueDate: null, agreementCapped: false, section43BhApplies: false, notes };
+  }
+
+  const cap = addDays(i.acceptanceDate, 45);
+  let statutoryDueDate: string;
+  let agreementCapped = false;
+  if (i.agreedDueDate === null) {
+    statutoryDueDate = addDays(i.acceptanceDate, 15);
+    notes.push("No written agreement: payment due within 15 days of acceptance");
+  } else if (i.agreedDueDate > cap) {
+    statutoryDueDate = cap;
+    agreementCapped = true;
+    notes.push("Agreed terms exceed 45 days: law caps them at 45 days from acceptance");
+  } else {
+    statutoryDueDate = i.agreedDueDate;
+  }
+
+  const section43BhApplies = !i.supplierIsTrader;
+  if (i.supplierIsTrader) notes.push("Trader suppliers are excluded from s.43B(h)");
+  return { msmedApplies, statutoryDueDate, agreementCapped, section43BhApplies, notes };
+}
+
+/**
+ * MSMED s.16: compound interest with monthly rests at three times the RBI bank rate, from the day
+ * after the statutory due date. Completed months compound; a part month accrues pro rata.
+ * bankRatePercent must be the current notified RBI bank rate - pass it in, never hard-code it.
+ */
+export function msmedInterest(principal: number, statutoryDueDate: string, asOf: string, bankRatePercent: number): number {
+  const daysLate = daysBetween(statutoryDueDate, asOf);
+  if (daysLate <= 0 || principal <= 0) return 0;
+  const monthly = (3 * bankRatePercent) / 100 / 12;
+  const months = Math.floor(daysLate / 30);
+  const rest = (daysLate % 30) / 30;
+  const compounded = principal * (1 + monthly) ** months * (1 + monthly * rest);
+  return Math.round((compounded - principal) * 100) / 100;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reminder plan and cash-cycle metric
+// ---------------------------------------------------------------------------------------------
+
+export type ReminderTone = "FRIENDLY" | "FIRM" | "STATUTORY" | "ESCALATE";
+
+export interface ReminderStep {
+  date: string;
+  offsetDays: number; // relative to the due date
+  tone: ReminderTone;
+  text: string;
+}
+
+/**
+ * Riskier buyers hear from us earlier and more often; every step carries a UPI link. Each step
+ * still goes through the frequency caps and quiet hours of the Compliance Gate before sending.
+ * Escalation (MSME Samadhaan complaint, TReDS offer) is suggested to the owner, never automatic.
+ */
+export function planReminders(dueDate: string, band: RiskBand, statutoryDueDate: string | null): ReminderStep[] {
+  const offsets: Record<RiskBand, [number, ReminderTone][]> = {
+    LOW: [[-3, "FRIENDLY"], [0, "FRIENDLY"], [5, "FIRM"], [15, "ESCALATE"]],
+    MEDIUM: [[-5, "FRIENDLY"], [0, "FRIENDLY"], [3, "FIRM"], [10, "FIRM"], [20, "ESCALATE"]],
+    HIGH: [[-7, "FRIENDLY"], [-2, "FRIENDLY"], [0, "FIRM"], [3, "FIRM"], [7, "FIRM"], [14, "ESCALATE"]],
+  };
+  const text: Record<ReminderTone, string> = {
+    FRIENDLY: "Gentle reminder with invoice copy and UPI link",
+    FIRM: "Payment overdue: UPI link and request for a payment date",
+    STATUTORY: "MSMED Act notice: statutory due date passed, interest at 3x bank rate is accruing",
+    ESCALATE: "Suggest to owner: call the buyer, offer TReDS discounting, or prepare an MSME Samadhaan complaint",
+  };
+  const steps: ReminderStep[] = offsets[band].map(([offsetDays, tone]) => ({
+    date: addDays(dueDate, offsetDays),
+    offsetDays,
+    tone,
+    text: text[tone],
+  }));
+  if (statutoryDueDate) {
+    const d = addDays(statutoryDueDate, 1);
+    steps.push({ date: d, offsetDays: daysBetween(dueDate, d), tone: "STATUTORY", text: text.STATUTORY });
+  }
+  return steps.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/** Days sales outstanding: receivables / credit sales x days in the period. */
+export function dso(receivablesAtEnd: number, creditSalesInPeriod: number, periodDays: number): number {
+  if (creditSalesInPeriod <= 0) return 0;
+  return round1((receivablesAtEnd / creditSalesInPeriod) * periodDays);
+}
