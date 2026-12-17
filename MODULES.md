@@ -9,3 +9,4 @@
 | M5 | Razorpay test payment link + webhook, paid only on confirmation | done |
 | M6 | Manager dashboard | done |
 | M7 | Promise-to-pay tracking, broken-promise escalation, dispute routing | done |
+| M8 | MSME invoice collections: invoice data model, synthetic MSME data, invoice intake, late-payment scoring, receivables queue | in progress |
