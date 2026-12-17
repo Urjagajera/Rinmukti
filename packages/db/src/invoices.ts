@@ -19,6 +19,7 @@ import {
 } from "@rinmukti/core";
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
+import { planInvoiceReminders } from "./reminders";
 
 export interface SellerInput {
   code: string;
@@ -194,7 +195,7 @@ interface OpenInvoiceRow {
 
 /**
  * Scores every open invoice of a seller from its buyer's settled history, and stores the result
- * on the invoice and in invoice_scores. Paid and written-off invoices are never rescored.
+ * on the invoice and in invoice_scores, then replans reminders. Paid and written-off invoices are never rescored.
  */
 export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string): Promise<number> {
   const cfgRow = await db.query<{ value: unknown }>("select value from app_settings where key = 'late_pay_config'");
@@ -210,7 +211,10 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
        from invoices where seller_id = $1 and status not in ('paid', 'written_off')`,
     [sellerId],
   )).rows;
-  if (open.length === 0) return 0;
+  if (open.length === 0) {
+    await planInvoiceReminders(db, sellerId);
+    return 0;
+  }
 
   const hist = (await db.query<{ buyer_id: number; amount: string; due_date: string; paid_on: string; disputed_in_past: boolean; partly: boolean }>(
     `select i.buyer_id, i.amount::text, i.due_date::text, i.paid_on::text, i.disputed_in_past,
@@ -224,6 +228,16 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
     list.push({ amount: Number(h.amount), dueDate: h.due_date, paidDate: h.paid_on, disputed: h.disputed_in_past, paidInParts: h.partly });
     historyByBuyer.set(Number(h.buyer_id), list);
   }
+  // A reminder counts as ignored when the buyer neither opened its link nor paid any of its invoices
+  // within 3 days of it being sent. Only the last 60 days count.
+  const ignored = (await db.query<{ buyer_id: number; n: number }>(
+    `select m.buyer_id, count(*)::int as n from reminder_messages m
+      where m.seller_id = $1 and m.sent_on > $2::date - 60 and m.sent_on <= $2::date - 3 and m.link_opened_at is null
+        and not exists (select 1 from invoice_payments p where p.invoice_id = any(m.invoice_ids) and p.paid_on <= m.sent_on + 3)
+      group by m.buyer_id`,
+    [sellerId, asOf],
+  )).rows;
+  const ignoredByBuyer = new Map(ignored.map((r) => [Number(r.buyer_id), Number(r.n)]));
   const overdueByBuyer = new Map<number, string[]>(); // buyer -> ids of open invoices past due
   for (const o of open) {
     if (o.due_date < asOf) overdueByBuyer.set(Number(o.buyer_id), [...(overdueByBuyer.get(Number(o.buyer_id)) ?? []), String(o.id)]);
@@ -237,8 +251,8 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
       asOf,
       history: historyByBuyer.get(Number(o.buyer_id)) ?? [],
       otherOverdueCount: others.length,
-      ignoredReminders: 0, // reminders arrive in a later module
-      brokenPromises: 0,
+      ignoredReminders: ignoredByBuyer.get(Number(o.buyer_id)) ?? 0,
+      brokenPromises: 0, // invoice promises to pay: a later module
     };
     const result = scoreLatePayment(input, cfg);
     const terms = statutoryTerms({
@@ -260,6 +274,7 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
        result.expectedPayDate, terms.statutoryDueDate, JSON.stringify({ ...input, history: input.history.length })],
     );
   }
+  await planInvoiceReminders(db, sellerId);
   return open.length;
 }
 

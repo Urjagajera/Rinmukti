@@ -21,7 +21,8 @@ Planning docs: [docs/](docs)
 | Lender engine (M1-M7) | done, tested |
 | MSME late-payment score, statutory terms, reminder plan, DSO (`packages/core/src/invoices.ts`) | done, tested |
 | M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | done, tested |
-| Owner dashboard / WhatsApp reminders | not started |
+| M9 automated follow-ups: reminder plan, contact rules, one message per buyer, owner tasks | done, tested (mock outbox) |
+| Invoice payments (M10), owner dashboard (M11), deployment | not started |
 
 ## Requirements
 - Node.js 22+
@@ -43,6 +44,8 @@ npm run seed:invoices                      # synthetic sales register for one fi
 npm run invoices:intake -- data/generated/invoices_2026-12-17.csv --as-of 2026-12-17
 npm run invoices:queue -- --as-of 2026-12-17          # receivables ranked by late-payment risk, with reasons
 npm run invoices:queue -- --band HIGH --rescore       # after changing app_settings.late_pay_config
+npm run invoices:remind -- --now 2026-12-17T11:00:00+05:30   # plan, check and send due reminders (mock outbox)
+npm run invoices:remind -- --opt-in-whatsapp B021 --opt-out B007
 ```
 
 To use Supabase instead of the local database, set `DATABASE_URL` to the project's Postgres connection string
@@ -224,3 +227,30 @@ over 90 days.
 **Demo data:** 40 buyers with payment habits (punctual, slightly late, chronic, worsening, new) and six months of
 invoices. All names and numbers are fictional; phones are not valid mobile numbers and the Udyam number is a
 deliberately invalid `UDYAM-DEMO-...`.
+
+## M9 Automated follow-ups
+- **Plan:** every open invoice gets reminder steps from its late-payment band (riskier buyers hear earlier and more
+  often), plus a statutory notice the day after the MSMED due date. Rescoring replans: steps that no longer apply are
+  cancelled, none is ever duplicated; a paid invoice's plan is cancelled.
+- **One message per buyer:** everything due for a buyer on a day goes out as one message listing each invoice, its
+  state (due in N days / N days overdue) and the total, with **one payment link** (`/b/<token>`, page arrives in M10).
+  Older due steps of the same invoice are superseded, so a late-loaded overdue invoice gets one message, not five.
+- **Languages:** English, Hindi and Gujarati (others fall back to English). Native speakers on the team should review
+  the wording in `packages/core/src/invoiceReminders.ts` before any real use.
+- **Contact rules per buyer** (configurable in `app_settings.invoice_contact_policy`):
+
+| Rule | Default | If blocked |
+|---|---|---|
+| Business hours | 10:00-19:00 IST | retried at the next permitted time |
+| Working days | Monday-Saturday | retried |
+| Frequency cap per buyer (not per invoice) | 1 a day, 3 in 7 days | retried |
+| Buyer replied STOP | - | blocked for good |
+| WhatsApp needs the buyer's opt-in (WhatsApp Business policy) | SMS used without opt-in | blocked |
+| Disputed / paid invoice | left out of the message | blocked for that invoice |
+
+- **Escalation** steps are tasks for the owner (call the buyer, TReDS, MSME Samadhaan), never messages to the buyer.
+- **Feedback:** a message the buyer neither opened nor paid within 3 days counts as an ignored reminder and raises
+  that buyer's late-payment score (last 60 days).
+- **Outbox:** a mock by default (messages shown by the CLI). Real WhatsApp needs a Meta WhatsApp Business account with
+  approved templates; real SMS in India needs DLT-registered templates (TRAI). Every send, deferral and block is in the
+  audit log.

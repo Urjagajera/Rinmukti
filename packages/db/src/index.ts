@@ -12,3 +12,4 @@ export * from "./payments";
 export * from "./manager";
 export * from "./promises";
 export * from "./invoices";
+export * from "./reminders";

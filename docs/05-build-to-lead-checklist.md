@@ -10,7 +10,7 @@ The brief asks for four things. Status of each in this repo:
 | Brief asks | Status | Where / what is missing |
 |---|---|---|
 | **Predict which customers are likely to pay late** | Done (CLI only) | `scoreLatePayment`, M8 receivables queue: score with reasons, expected pay date. No screen yet. |
-| **Automate follow-ups** | **Missing** | Only the schedule logic (`planReminders`). Nothing stores, sends or tracks reminders. The Compliance Gate exists for loan cases, not invoices. |
+| **Automate follow-ups** | Done (M9, mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Real WhatsApp/SMS sending needs Meta / DLT accounts. |
 | **Convenient digital payment options** | **Missing for invoices** | M5 (UPI QR, payment link, gateway-confirmed, no double posting) works for *loan cases* only. Invoices cannot be paid through the app yet. |
 | **Shorten the cash cycle** (measure it) | Partly | DSO over 90 days and "expected in 30 days" exist. No before/after DSO trend, no "₹ collected early" figure. |
 
@@ -51,7 +51,7 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
 - [ ] Check that entering this project here is allowed alongside the planned HackIndia FIN//NEXT entry.
 
 ### Round 2 build (22-30 Dec), in order of what the brief asks
-1. **M9 Follow-ups:** reminders table, send queue through the Compliance Gate (quiet hours, caps per buyer,
+1. ~~**M9 Follow-ups:**~~ done. reminders table, send queue through the Compliance Gate (quiet hours, caps per buyer,
    hold on disputes), message templates per tone and language, ignored reminders and broken promises fed back into
    the score.
 2. **M10 Invoice payments:** UPI QR / payment link per invoice through the existing M5 gateway path; invoice

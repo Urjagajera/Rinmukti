@@ -20,7 +20,8 @@
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
     "invoices:intake": "tsx packages/db/src/cli/invoice-intake.ts",
-    "invoices:queue": "tsx packages/db/src/cli/receivables.ts"
+    "invoices:queue": "tsx packages/db/src/cli/receivables.ts",
+    "invoices:remind": "tsx packages/db/src/cli/reminders.ts"
   },
   "type": "module",
   "devDependencies": {

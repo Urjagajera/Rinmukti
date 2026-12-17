@@ -1,0 +1,396 @@
+/**
+ * M9: plan, check and send invoice follow-ups.
+ *
+ * - planInvoiceReminders: the plan per open invoice follows its late-payment band and statutory
+ *   due date; replanning cancels steps that no longer apply and never duplicates one.
+ * - dispatchReminders: everything due today is checked and sent as ONE message per buyer;
+ *   escalation steps become tasks for the seller. Timing blocks stay planned and are retried on
+ *   the next run; other blocks are final and recorded with their reason.
+ */
+import { randomBytes } from "node:crypto";
+import {
+  chooseChannel,
+  evaluateBuyerReminder,
+  istDate,
+  messageLanguage,
+  parseInvoiceContactPolicy,
+  planReminders,
+  renderReminderMessage,
+  splitInvoicesForReminder,
+  strongestTone,
+  type InvoiceCheck,
+  type ReminderChannel,
+  type ReminderTone,
+  type RiskBand,
+} from "@rinmukti/core";
+import type { Db } from "./client";
+import { appendAudit } from "./audit";
+
+// ---------------------------------------------------------------------------------------------
+// Outbox: where messages go. The mock keeps them in memory; a WhatsApp Cloud API or SMS gateway
+// adapter implements the same interface.
+// ---------------------------------------------------------------------------------------------
+
+export interface OutgoingMessage {
+  channel: ReminderChannel;
+  to: string;
+  body: string;
+}
+
+export interface Outbox {
+  name: string;
+  send(m: OutgoingMessage): Promise<{ ref: string }>;
+}
+
+export function memoryOutbox(): Outbox & { sent: Array<OutgoingMessage & { ref: string }> } {
+  const sent: Array<OutgoingMessage & { ref: string }> = [];
+  return {
+    name: "mock",
+    sent,
+    async send(m) {
+      const ref = `mock-${sent.length + 1}`;
+      sent.push({ ...m, ref });
+      return { ref };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Planning
+// ---------------------------------------------------------------------------------------------
+
+export interface PlanResult {
+  planned: number;
+  cancelled: number;
+}
+
+/** (Re)plans reminders for every open, scored invoice of a seller, and cancels plans of settled ones. */
+export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<PlanResult> {
+  const settled = await tx.query<{ id: number }>(
+    `update invoice_reminders r set status = 'cancelled', decided_at = now()
+       from invoices i
+      where i.id = r.invoice_id and i.seller_id = $1 and r.status = 'planned' and i.status in ('paid', 'written_off')
+      returning r.id`,
+    [sellerId],
+  );
+  let cancelled = settled.rows.length;
+  let planned = 0;
+
+  const open = await tx.query<{ id: number; due_date: string; late_band: RiskBand; msmed_applies: boolean | null; statutory_due_date: string | null }>(
+    `select id, due_date::text, late_band, msmed_applies, statutory_due_date::text
+       from invoices where seller_id = $1 and status not in ('paid', 'written_off') and late_band is not null`,
+    [sellerId],
+  );
+  for (const inv of open.rows) {
+    const steps = planReminders(inv.due_date, inv.late_band, inv.msmed_applies ? inv.statutory_due_date : null);
+    const keep = steps.map((s) => `${s.tone}:${s.offsetDays}`);
+    const gone = await tx.query(
+      `update invoice_reminders set status = 'cancelled', decided_at = now()
+        where invoice_id = $1 and status = 'planned' and not ((tone || ':' || offset_days) = any($2::text[]))
+        returning id`,
+      [inv.id, keep],
+    );
+    cancelled += gone.rows.length;
+    for (const s of steps) {
+      const r = await tx.query(
+        `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for) values ($1, $2, $3, $4)
+         on conflict (invoice_id, tone, offset_days) do update
+           set status = 'planned', planned_for = excluded.planned_for, decided_at = null
+           where invoice_reminders.status = 'cancelled'
+         returning id`,
+        [inv.id, s.offsetDays, s.tone, s.date],
+      );
+      planned += r.rows.length;
+    }
+  }
+  return { planned, cancelled };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dispatch
+// ---------------------------------------------------------------------------------------------
+
+export interface DispatchResult {
+  messagesSent: number;
+  invoicesCovered: number;
+  superseded: number;
+  ownerTasks: number;
+  /** Buyers whose message waits for a permitted time (stays planned). */
+  deferred: Array<{ buyerId: number; nextAllowedAt: string | null; blockedBy: string[] }>;
+  /** Reminders stopped for good, with the reason. */
+  blocked: Array<{ reminderId: number; invoiceId: number; rule: string; detail: string }>;
+}
+
+interface DueRow {
+  id: number;
+  invoice_id: number;
+  tone: ReminderTone;
+  offset_days: number;
+  planned_for: string;
+  status: string;
+  buyer_id: number;
+  invoice_number: string;
+  outstanding: string;
+  due_date: string;
+  msmed_applies: boolean | null;
+  s43bh_applies: boolean | null;
+  statutory_due_date: string | null;
+}
+
+export async function dispatchReminders(
+  db: Db,
+  sellerId: number,
+  now: Date,
+  outbox: Outbox,
+  opts: { baseUrl: string },
+): Promise<DispatchResult> {
+  const today = istDate(now);
+  const result: DispatchResult = { messagesSent: 0, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], blocked: [] };
+
+  const policyRow = await db.query<{ value: unknown }>("select value from app_settings where key = 'invoice_contact_policy'");
+  const policy = parseInvoiceContactPolicy(policyRow.rows[0]?.value);
+  const seller = (await db.query<{ legal_name: string }>("select legal_name from sellers where id = $1", [sellerId])).rows[0];
+  if (!seller) throw new Error(`seller ${sellerId} not found`);
+
+  const due = (await db.query<DueRow>(
+    `select r.id, r.invoice_id, r.tone, r.offset_days, r.planned_for::text, i.status::text as status, i.buyer_id,
+            i.invoice_number, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
+            i.msmed_applies, i.s43bh_applies, i.statutory_due_date::text
+       from invoice_reminders r join invoices i on i.id = r.invoice_id
+      where i.seller_id = $1 and r.status = 'planned' and r.planned_for <= $2::date
+      order by r.invoice_id, r.planned_for, r.offset_days`,
+    [sellerId, today],
+  )).rows;
+
+  // Per invoice keep only the latest buyer step and the latest escalation; older due steps are superseded.
+  const byInvoice = new Map<number, DueRow[]>();
+  for (const r of due) byInvoice.set(Number(r.invoice_id), [...(byInvoice.get(Number(r.invoice_id)) ?? []), r]);
+  const buyerSteps = new Map<number, DueRow[]>();
+  await db.transaction(async (tx) => {
+    for (const rows of byInvoice.values()) {
+      const buyerStep = rows.filter((r) => r.tone !== "ESCALATE").at(-1);
+      const escalation = rows.filter((r) => r.tone === "ESCALATE").at(-1);
+      for (const r of rows) {
+        if (r === buyerStep || r === escalation) continue;
+        await tx.query("update invoice_reminders set status = 'superseded', decided_at = $2 where id = $1", [r.id, now]);
+        result.superseded++;
+      }
+      if (escalation) {
+        await tx.query("update invoice_reminders set status = 'owner_action', decided_at = $2 where id = $1", [escalation.id, now]);
+        await appendAudit(tx, {
+          actor: "system:reminders",
+          action: "reminder.owner_task",
+          entityType: "invoice",
+          entityId: Number(escalation.invoice_id),
+          payload: { reminderId: Number(escalation.id), offsetDays: escalation.offset_days },
+          at: now,
+        });
+        result.ownerTasks++;
+      }
+      if (buyerStep) {
+        const b = Number(buyerStep.buyer_id);
+        buyerSteps.set(b, [...(buyerSteps.get(b) ?? []), buyerStep]);
+      }
+    }
+  });
+
+  // One transaction per buyer: a failed send leaves that buyer's reminders planned for the next run.
+  for (const [buyerId, steps] of buyerSteps) {
+    await db.transaction(async (tx) => {
+      const buyer = (await tx.query<{
+        name: string; contact_name: string | null; phone: string; email: string | null; preferred_language: string;
+        whatsapp_opt_in: boolean; opted_out: boolean; pay_token: string | null;
+      }>(
+        `select name, contact_name, phone, email, preferred_language, whatsapp_opt_in,
+                opted_out_at is not null as opted_out, pay_token
+           from buyers where id = $1 for update`,
+        [buyerId],
+      )).rows[0]!;
+
+      const { sendable, held } = splitInvoicesForReminder(steps.map((s) => ({ ...s, id: Number(s.id) })));
+      for (const h of held) {
+        await block(tx, h.invoice, h.check, now, result);
+      }
+      if (sendable.length === 0) return;
+
+      const recent = await tx.query<{ sent_at: Date | string }>(
+        "select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2",
+        [buyerId, new Date(now.getTime() - 7 * 86_400_000)],
+      );
+      const ctx = {
+        optedOut: buyer.opted_out,
+        whatsappOptIn: buyer.whatsapp_opt_in,
+        hasEmail: Boolean(buyer.email),
+        recentSends: recent.rows.map((r) => new Date(r.sent_at)),
+      };
+      const channel = chooseChannel({ whatsappOptIn: buyer.whatsapp_opt_in, hasPhone: Boolean(buyer.phone), hasEmail: Boolean(buyer.email) });
+      const decision = evaluateBuyerReminder(channel, now, ctx, policy);
+
+      if (!decision.allowed) {
+        const checks = JSON.stringify(decision.checks);
+        if (decision.nextAllowedAt) {
+          // Timing only: stays planned, picked up by a later run.
+          await tx.query("update invoice_reminders set last_checks = $2 where id = any($1::bigint[])", [sendable.map((s) => s.id), checks]);
+          result.deferred.push({ buyerId, nextAllowedAt: decision.nextAllowedAt.toISOString(), blockedBy: decision.blockedBy });
+        } else {
+          const failed = decision.checks.find((c) => !c.passed)!;
+          for (const s of sendable) await block(tx, s, failed, now, result, checks);
+        }
+        await appendAudit(tx, {
+          actor: "system:reminders",
+          action: decision.nextAllowedAt ? "reminder.deferred" : "reminder.blocked",
+          entityType: "buyer",
+          entityId: buyerId,
+          payload: { channel, blockedBy: decision.blockedBy, invoiceIds: sendable.map((s) => Number(s.invoice_id)) },
+          at: now,
+        });
+        return;
+      }
+
+      let token = buyer.pay_token;
+      if (!token) {
+        token = randomBytes(12).toString("base64url");
+        await tx.query("update buyers set pay_token = $2 where id = $1", [buyerId, token]);
+      }
+      const tone = strongestTone(sendable.map((s) => s.tone));
+      const pastStatutory = sendable.filter((s) => s.statutory_due_date !== null && s.statutory_due_date < today);
+      const body = renderReminderMessage({
+        language: buyer.preferred_language,
+        tone,
+        contactName: buyer.contact_name,
+        buyerName: buyer.name,
+        sellerName: seller.legal_name,
+        asOf: today,
+        invoices: sendable.map((s) => ({ number: s.invoice_number, outstanding: Number(s.outstanding), dueDate: s.due_date })),
+        payUrl: `${opts.baseUrl.replace(/\/$/, "")}/b/${token}`,
+        statutory: {
+          msmed: pastStatutory.some((s) => s.msmed_applies),
+          s43bh: pastStatutory.some((s) => s.s43bh_applies),
+        },
+      });
+      const to = channel === "EMAIL" ? buyer.email! : buyer.phone;
+      const sent = await outbox.send({ channel, to, body });
+      const invoiceIds = sendable.map((s) => Number(s.invoice_id));
+      const msg = await tx.query<{ id: number }>(
+        `insert into reminder_messages (seller_id, buyer_id, channel, tone, language, body, invoice_ids, provider,
+           provider_ref, sent_at, sent_on, checks)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+        [sellerId, buyerId, channel, tone, messageLanguage(buyer.preferred_language), body, invoiceIds, outbox.name,
+         sent.ref, now, today, JSON.stringify(decision.checks)],
+      );
+      const messageId = Number(msg.rows[0]!.id);
+      await tx.query(
+        "update invoice_reminders set status = 'sent', message_id = $2, decided_at = $3, last_checks = $4 where id = any($1::bigint[])",
+        [sendable.map((s) => s.id), messageId, now, JSON.stringify(decision.checks)],
+      );
+      await appendAudit(tx, {
+        actor: "system:reminders",
+        action: "reminder.sent",
+        entityType: "buyer",
+        entityId: buyerId,
+        payload: { messageId, channel, tone, invoiceIds, provider: outbox.name, providerRef: sent.ref },
+        at: now,
+      });
+      result.messagesSent++;
+      result.invoicesCovered += invoiceIds.length;
+    });
+  }
+  return result;
+}
+
+async function block(
+  tx: Db,
+  step: { id: number; invoice_id: number },
+  check: InvoiceCheck,
+  now: Date,
+  result: DispatchResult,
+  checks = JSON.stringify([check]),
+) {
+  await tx.query(
+    "update invoice_reminders set status = 'blocked', decided_at = $2, last_checks = $3 where id = $1",
+    [step.id, now, checks],
+  );
+  result.blocked.push({ reminderId: Number(step.id), invoiceId: Number(step.invoice_id), rule: check.rule, detail: check.detail });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Buyer preferences, link opens, owner tasks
+// ---------------------------------------------------------------------------------------------
+
+export async function setBuyerContactPreference(
+  db: Db,
+  sellerId: number,
+  buyerCode: string,
+  pref: { optedOut?: boolean; whatsappOptIn?: boolean },
+  actor: string,
+  at = new Date(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query<{ id: number }>(
+      `update buyers set
+         opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,
+         whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in), updated_at = now()
+       where seller_id = $1 and buyer_code = $2 returning id`,
+      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at],
+    );
+    if (!r.rows[0]) throw new Error(`unknown buyer ${buyerCode}`);
+    await appendAudit(tx, {
+      actor,
+      action: "buyer.contact_preference",
+      entityType: "buyer",
+      entityId: Number(r.rows[0].id),
+      payload: pref,
+      at,
+    });
+  });
+}
+
+/** The buyer opened their payment link: marks the latest unopened message. Returns the buyer id, or null. */
+export async function recordLinkOpened(db: Db, payToken: string, at = new Date()): Promise<number | null> {
+  const r = await db.query<{ buyer_id: number }>(
+    `update reminder_messages set link_opened_at = $2
+      where id = (select m.id from reminder_messages m join buyers b on b.id = m.buyer_id
+                   where b.pay_token = $1 and m.link_opened_at is null order by m.sent_at desc limit 1)
+      returning buyer_id`,
+    [payToken, at],
+  );
+  return r.rows[0] ? Number(r.rows[0].buyer_id) : null;
+}
+
+export interface OwnerTask {
+  reminderId: number;
+  invoiceNumber: string;
+  buyerName: string;
+  buyerPhone: string;
+  outstanding: number;
+  dueDate: string;
+  statutoryDueDate: string | null;
+  msmedApplies: boolean;
+  createdOn: string;
+}
+
+/** Escalations waiting for the seller, for open invoices only. */
+export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask[]> {
+  const r = await db.query<{
+    id: number; invoice_number: string; name: string; phone: string; outstanding: string; due_date: string;
+    statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
+  }>(
+    `select r.id, i.invoice_number, b.name, b.phone, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
+            i.statutory_due_date::text, i.msmed_applies, r.decided_at
+       from invoice_reminders r join invoices i on i.id = r.invoice_id join buyers b on b.id = i.buyer_id
+      where i.seller_id = $1 and r.status = 'owner_action' and i.status not in ('paid', 'written_off')
+      order by r.decided_at, r.id`,
+    [sellerId],
+  );
+  return r.rows.map((x) => ({
+    reminderId: Number(x.id),
+    invoiceNumber: x.invoice_number,
+    buyerName: x.name,
+    buyerPhone: x.phone,
+    outstanding: Number(x.outstanding),
+    dueDate: x.due_date,
+    statutoryDueDate: x.statutory_due_date,
+    msmedApplies: Boolean(x.msmed_applies),
+    createdOn: istDate(new Date(x.decided_at)),
+  }));
+}
