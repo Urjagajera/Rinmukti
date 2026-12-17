@@ -367,6 +367,9 @@ export interface OwnerTask {
   statutoryDueDate: string | null;
   msmedApplies: boolean;
   createdOn: string;
+  /** Planned date of the escalation step. */
+  plannedFor: string;
+  buyerCode: string;
 }
 
 /** Escalations waiting for the seller, for open invoices only. */
@@ -374,11 +377,12 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
   const r = await db.query<{
     id: number; invoice_number: string; name: string; phone: string; outstanding: string; due_date: string;
     statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
+    planned_for: string; buyer_code: string;
   }>(
-    `select r.id, i.invoice_number, b.name, b.phone, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
+    `select r.id, i.invoice_number, b.name, b.phone, r.planned_for::text, b.buyer_code, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
             i.statutory_due_date::text, i.msmed_applies, r.decided_at
        from invoice_reminders r join invoices i on i.id = r.invoice_id join buyers b on b.id = i.buyer_id
-      where i.seller_id = $1 and r.status = 'owner_action' and i.status not in ('paid', 'written_off')
+      where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null and i.status not in ('paid', 'written_off')
       order by r.decided_at, r.id`,
     [sellerId],
   );
@@ -392,5 +396,7 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
     statutoryDueDate: x.statutory_due_date,
     msmedApplies: Boolean(x.msmed_applies),
     createdOn: istDate(new Date(x.decided_at)),
+    plannedFor: x.planned_for,
+    buyerCode: x.buyer_code,
   }));
 }

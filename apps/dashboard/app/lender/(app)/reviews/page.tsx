@@ -12,8 +12,8 @@ async function decide(formData: FormData) {
   const decision = String(formData.get("decision"));
   const note = String(formData.get("note") ?? "").trim();
   const r = await managerPost(`/api/manager/reviews/${visitId}`, { decision, note });
-  revalidatePath("/reviews");
-  redirect(r.ok ? `/reviews?done=${visitId}` : `/reviews?error=${encodeURIComponent(r.message ?? "Review not saved. Add a short note.")}`);
+  revalidatePath("/lender/reviews");
+  redirect(r.ok ? `/lender/reviews?done=${visitId}` : `/lender/reviews?error=${encodeURIComponent(r.message ?? "Review not saved. Add a short note.")}`);
 }
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {

@@ -14,3 +14,4 @@ export * from "./promises";
 export * from "./invoices";
 export * from "./reminders";
 export * from "./invoicePayments";
+export * from "./owner";

@@ -23,7 +23,8 @@ Planning docs: [docs/](docs)
 | M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | done, tested |
 | M9 automated follow-ups: reminder plan, contact rules, one message per buyer, owner tasks | done, tested (mock outbox) |
 | M10 invoice payments: buyer page from the reminder link, gateway-confirmed, receipts | done, tested (mock gateway; Razorpay test mode supported) |
-| Owner dashboard (M11), deployment | not started |
+| M11 owner dashboard: overview, who owes what, tasks, buyers, payments and reminders, CSV upload | done, tested |
+| Deployment | not started |
 
 ## Requirements
 - Node.js 22+
@@ -47,6 +48,7 @@ npm run invoices:queue -- --as-of 2026-12-17          # receivables ranked by la
 npm run invoices:queue -- --band HIGH --rescore       # after changing app_settings.late_pay_config
 npm run invoices:remind -- --now 2026-12-17T11:00:00+05:30   # plan, check and send due reminders (mock outbox)
 npm run invoices:remind -- --opt-in-whatsapp B021 --opt-out B007
+npm run owner:demo                         # owner dashboard demo data in one step (code TAPI, PIN 2468)
 ```
 
 To use Supabase instead of the local database, set `DATABASE_URL` to the project's Postgres connection string
@@ -61,7 +63,7 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 | `packages/seed` | Synthetic Gujarat loan portfolio generator (all people and numbers fictional) |
 | `packages/api` | Agent HTTP API (Hono): sign-in, worklist, gated contacts, check-ins, notes |
 | `apps/agent` | Field agent mobile app (Expo / React Native) |
-| `apps/dashboard` | Manager and executive dashboard (Next.js) |
+| `apps/dashboard` | MSME owner dashboard at `/` (M11); the older lender pages under `/lender` (Next.js) |
 | `demo/agents.json` | Test sign-ins for the local demo |
 
 ## M1 guarantees (case intake)
@@ -275,3 +277,26 @@ and **Pay all** or **Pay selected**. Opening the page counts as a response to th
 
 Try it: run `npm run invoices:remind -- --now <time>` (prints messages with links), then `npm run api` with
 `PUBLIC_BASE_URL` set to the API's address and open a link from a message.
+
+## M11 Owner dashboard
+```bash
+npm run owner:demo        # demo seller TAPI, owner PIN 2468, 40 fictional buyers, one reminder round at 11:00 IST
+npm run api               # terminal 1
+npm run dashboard         # terminal 2, then open http://localhost:3000 and sign in with TAPI / 2468
+```
+The owner signs in with the business code and a PIN (`/api/owner/*`, a token separate from lender staff).
+
+- **Overview:** what buyers owe, already late, likely to be late, expected in the next 30 days, DSO, money received
+  in the last 30 days (books entries and gateway-confirmed payments only); how late the money is (ageing); cash
+  expected per week for 4 weeks; invoices past the MSMED 45-day limit; how the reminders did in the last 7 days
+  (sent, link opened, paid within 7 days, buyers who opted out).
+- **Who owes what:** open invoices ranked by late-payment risk with the reasons, filter by risk or buyer, expected
+  pay date, MSMED limit and 43B(h).
+- **Your tasks:** escalation steps from M9. The owner calls the buyer and closes the task with a note (audited).
+- **Buyers:** what each owes and is late on, worst risk, paid in 90 days, last reminder; the owner can stop
+  reminders or record WhatsApp consent (audited).
+- **Payments & reminders:** money in with receipts for gateway payments, and the messages buyers received.
+- **Upload invoices:** a books export (CSV); bad rows are listed and left out, re-uploads never count twice.
+
+The lender pages from M6 still work under `/lender` (sign-in at `/lender/login`) and are not linked from the
+owner dashboard.

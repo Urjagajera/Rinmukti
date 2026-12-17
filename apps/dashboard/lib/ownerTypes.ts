@@ -1,0 +1,124 @@
+/** Shapes returned by /api/owner/* (see packages/db/src/owner.ts). Amounts are in rupees. */
+
+export type Band = "HIGH" | "MEDIUM" | "LOW";
+
+export interface Owner {
+  sellerId: number;
+  code: string;
+  legalName: string;
+  ownerName: string | null;
+  city: string;
+  enterpriseSize: string;
+  udyamRegistered: boolean;
+  isTrader: boolean;
+}
+
+export interface ReceivablesSummary {
+  openInvoices: number;
+  outstanding: number;
+  overdue: number;
+  atRisk: number;
+  expectedIn30Days: number;
+  dso90: number | null;
+}
+
+export interface OwnerOverview {
+  asOf: string;
+  summary: ReceivablesSummary;
+  ageing: Array<{ bucket: string; invoices: number; amount: number }>;
+  expectedByWeek: Array<{ weekStart: string; amount: number }>;
+  pastStatutory: { invoices: number; amount: number };
+  received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
+  reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
+  openTasks: number;
+}
+
+export interface Receivable {
+  invoiceId: number;
+  invoiceNumber: string;
+  buyerCode: string;
+  buyerName: string;
+  buyerCity: string;
+  dueDate: string;
+  daysToDue: number;
+  outstanding: number;
+  status: string;
+  score: number;
+  band: Band;
+  reasons: Array<{ factor: string; points: number; text: string }>;
+  expectedPayDate: string | null;
+  statutoryDueDate: string | null;
+  s43bhApplies: boolean;
+}
+
+export interface BuyerRow {
+  buyerCode: string;
+  name: string;
+  city: string;
+  phone: string;
+  language: string;
+  openInvoices: number;
+  outstanding: number;
+  overdue: number;
+  worstBand: Band | null;
+  oldestDueDate: string | null;
+  whatsappOptIn: boolean;
+  optedOut: boolean;
+  lastMessageOn: string | null;
+  paidLast90Days: number;
+}
+
+export interface OwnerTask {
+  reminderId: number;
+  invoiceNumber: string;
+  buyerName: string;
+  buyerCode: string;
+  buyerPhone: string;
+  outstanding: number;
+  dueDate: string;
+  statutoryDueDate: string | null;
+  msmedApplies: boolean;
+  createdOn: string;
+  plannedFor: string;
+}
+
+export interface PaymentRow {
+  paidOn: string;
+  invoiceNumber: string;
+  buyerName: string;
+  amount: number;
+  source: "books_import" | "gateway";
+  receiptNo: string | null;
+  receiptToken: string | null;
+}
+
+export interface MessageRow {
+  sentAt: string;
+  buyerName: string;
+  channel: string;
+  tone: string;
+  language: string;
+  invoices: number;
+  body: string;
+  linkOpened: boolean;
+}
+
+export interface ImportResult {
+  batchId: number;
+  totalRows: number;
+  invoicesCreated: number;
+  invoicesUpdated: number;
+  skipped: Array<{ rowNumber: number; invoiceNumber: string; reason: string }>;
+  rejected: Array<{ rowNumber: number; reason: string }>;
+  scored: number;
+  duplicateOfBatchId: number | null;
+}
+
+export const BAND_LABEL: Record<Band, string> = { HIGH: "Likely late", MEDIUM: "Watch", LOW: "On track" };
+export const LANG_LABEL: Record<string, string> = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
+export const TONE_LABEL: Record<string, string> = {
+  FRIENDLY: "Friendly",
+  FIRM: "Firm",
+  STATUTORY: "MSMED notice",
+  ESCALATE: "Escalation",
+};

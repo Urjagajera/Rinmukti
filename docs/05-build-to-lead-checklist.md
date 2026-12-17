@@ -22,7 +22,7 @@ the pitch but do not replace any of the four above.
 | Thing | Framing today | Problem |
 |---|---|---|
 | README, package description, M8 docs | Build to Lead | OK |
-| **Dashboard (Next.js)** | Bank / NBFC: agents, SMA buckets, field map, borrower cases | The prototype link would show a lender tool, not an MSME tool |
+| **Dashboard (Next.js)** | MSME owner dashboard at `/` (M11); lender pages moved to `/lender`, not linked | OK |
 | **Agent app (Expo)** | Field agents of a lender | Not part of this brief; leave it out of the demo |
 | Payment receipt page | "contact your lender's grievance officer" | Lender wording |
 | Deck `docs/ppt/*` | QUASAR PS01 template, 5 slides | Wrong event, wrong problem; cannot be reused as is |
@@ -56,8 +56,9 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
    the score.
 2. ~~**M10 Invoice payments:**~~ done. UPI QR / payment link per invoice through the existing M5 gateway path; invoice
    paid only on gateway confirmation; part payments; receipt.
-3. **M11 Owner dashboard:** receivables with reasons, expected cash this week/month, DSO before vs after,
-   one-tap reminder, invoice upload. Hide or separate the lender pages.
+3. ~~**M11 Owner dashboard:**~~ done. receivables with reasons, expected cash per week and 30 days, DSO, owner
+   tasks, buyer contact rules, payments and messages, invoice upload; lender pages moved to `/lender`.
+   Not done: DSO before vs after (needs a baseline period) and a "send reminder now" button (reminders run on schedule).
 4. **Deploy** for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
    and record the demo video on the deployed app.
 5. Fix lender wording on the receipt page.

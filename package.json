@@ -21,7 +21,8 @@
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
     "invoices:intake": "tsx packages/db/src/cli/invoice-intake.ts",
     "invoices:queue": "tsx packages/db/src/cli/receivables.ts",
-    "invoices:remind": "tsx packages/db/src/cli/reminders.ts"
+    "invoices:remind": "tsx packages/db/src/cli/reminders.ts",
+    "owner:demo": "tsx packages/db/src/cli/owner-demo.ts"
   },
   "type": "module",
   "devDependencies": {

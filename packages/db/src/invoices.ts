@@ -315,13 +315,17 @@ export async function getReceivables(
   db: Db,
   sellerId: number,
   asOf: string,
-  opts: { band?: RiskBand; limit?: number } = {},
+  opts: { band?: RiskBand; limit?: number; buyerCode?: string } = {},
 ): Promise<{ items: ReceivableItem[]; summary: ReceivablesSummary }> {
   const params: unknown[] = [sellerId, asOf, opts.limit ?? 1000];
   let bandFilter = "";
   if (opts.band) {
     params.push(opts.band);
-    bandFilter = "and i.late_band = $4";
+    bandFilter = `and i.late_band = $${params.length}`;
+  }
+  if (opts.buyerCode) {
+    params.push(opts.buyerCode.toUpperCase());
+    bandFilter += ` and b.buyer_code = $${params.length}`;
   }
   const rows = await db.query<{
     id: number; invoice_number: string; buyer_code: string; name: string; city: string; due_date: string;

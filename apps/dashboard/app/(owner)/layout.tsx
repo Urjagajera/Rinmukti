@@ -3,42 +3,40 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NavLinks } from "@/components/NavLinks";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { managerGet, SESSION_COOKIE } from "@/lib/api";
-import { ROLE_LABEL, type Manager } from "@/lib/types";
+import { OWNER_COOKIE, ownerGet } from "@/lib/ownerApi";
+import type { Owner, OwnerOverview } from "@/lib/ownerTypes";
 
 async function signOut() {
   "use server";
-  (await cookies()).delete(SESSION_COOKIE);
+  (await cookies()).delete(OWNER_COOKIE);
   redirect("/login");
 }
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await managerGet<Manager>("/api/manager/me");
+export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
+  const [me, o] = await Promise.all([ownerGet<Owner>("/api/owner/me"), ownerGet<OwnerOverview>("/api/owner/overview")]);
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
-  const links =
-    me.role === "EXECUTIVE"
-      ? [{ href: "/", label: "Overview" }]
-      : [
-          { href: "/", label: "Overview" },
-          { href: "/queue", label: "Work queue" },
-          { href: "/reviews", label: "Visit reviews" },
-          { href: "/escalations", label: "Escalations" },
-          { href: "/audit", label: "Audit trail" },
-        ];
+  const links = [
+    { href: "/", label: "Overview" },
+    { href: "/receivables", label: "Who owes what" },
+    { href: "/tasks", label: o.openTasks ? `Your tasks (${o.openTasks})` : "Your tasks" },
+    { href: "/buyers", label: "Buyers" },
+    { href: "/activity", label: "Payments & reminders" },
+    { href: "/upload", label: "Upload invoices" },
+  ];
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <div className="brand">
-          Rinmukti<small>Collections oversight</small>
+          Rinmukti<small>Get paid on time</small>
         </div>
         <Suspense>
           <NavLinks links={links} />
         </Suspense>
         <div className="who">
-          <div style={{ color: "var(--text)", fontWeight: 600 }}>{me.fullName}</div>
+          <div style={{ color: "var(--text)", fontWeight: 600 }}>{me.legalName}</div>
           <div>
-            {ROLE_LABEL[me.role]}
-            {me.branchCode ? ` · ${me.branchCode}` : ""}
+            {me.ownerName ? `${me.ownerName} · ` : ""}
+            {me.code}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             <ThemeToggle initial={theme} />

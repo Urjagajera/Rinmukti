@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Rinmukti Collections",
-  description: "Collections oversight for managers and executives",
+  title: "Rinmukti",
+  description: "Smart collections for small businesses: know who will pay late, remind them, get paid by UPI",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

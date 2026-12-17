@@ -41,8 +41,8 @@ async function resolve(formData: FormData) {
     note,
     ...(outcome ? { disputeOutcome: String(outcome) } : {}),
   });
-  revalidatePath("/escalations");
-  redirect(r.ok ? `/escalations?done=${id}` : `/escalations?error=${encodeURIComponent(r.message ?? "Not saved. Add a short note.")}`);
+  revalidatePath("/lender/escalations");
+  redirect(r.ok ? `/lender/escalations?done=${id}` : `/lender/escalations?error=${encodeURIComponent(r.message ?? "Not saved. Add a short note.")}`);
 }
 
 export default async function EscalationsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {

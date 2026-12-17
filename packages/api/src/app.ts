@@ -31,6 +31,7 @@ import {
   type Db,
 } from "@rinmukti/db";
 import { registerManagerRoutes } from "./managerRoutes";
+import { registerOwnerRoutes } from "./ownerRoutes";
 import { istDate } from "@rinmukti/core";
 import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, receiptPage } from "./pages";
 
@@ -118,6 +119,7 @@ export function createApp(opts: ApiOptions) {
   });
 
   registerManagerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now });
+  registerOwnerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

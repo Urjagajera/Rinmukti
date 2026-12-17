@@ -11,9 +11,9 @@ async function reassign(formData: FormData) {
   "use server";
   const caseId = Number(formData.get("caseId"));
   const agentId = Number(formData.get("agentId"));
-  const back = String(formData.get("back") ?? "/queue");
+  const back = String(formData.get("back") ?? "/lender/queue");
   const r = await managerPost(`/api/manager/cases/${caseId}/assign`, { agentId, reason: "Reassigned from work queue" });
-  revalidatePath("/queue");
+  revalidatePath("/lender/queue");
   const sep = back.includes("?") ? "&" : "?";
   redirect(r.ok ? `${back}${sep}done=${caseId}` : `${back}${sep}error=${encodeURIComponent(r.message ?? "Reassignment refused")}`);
 }
@@ -34,14 +34,14 @@ export default async function QueuePage({
     managerGet<{ agents: AgentRow[] }>(`/api/manager/agents${sp.branch ? `?branch=${encodeURIComponent(sp.branch)}` : ""}`),
     managerGet<{ branches: Array<{ code: string; city: string }> }>("/api/manager/branches"),
   ]);
-  const back = `/queue${params.size ? `?${params}` : ""}`;
+  const back = `/lender/queue${params.size ? `?${params}` : ""}`;
   const tab = (label: string, value: string | null) => {
     const p = new URLSearchParams(params);
     if (value) p.set("channel", value);
     else p.delete("channel");
     const active = (sp.channel ?? null) === value;
     return (
-      <a href={`/queue${p.size ? `?${p}` : ""}`} className="pill" style={active ? { borderColor: "var(--brand)", color: "var(--text)", fontWeight: 600 } : undefined}>
+      <a href={`/lender/queue${p.size ? `?${p}` : ""}`} className="pill" style={active ? { borderColor: "var(--brand)", color: "var(--text)", fontWeight: 600 } : undefined}>
         {label}
       </a>
     );

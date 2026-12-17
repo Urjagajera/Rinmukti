@@ -1,0 +1,36 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { API_URL } from "./api";
+
+/** The business owner's session (separate from lender staff sessions). */
+export const OWNER_COOKIE = "rmk_owner";
+
+/** Server-side GET against the owner API with the signed-in owner's token. */
+export async function ownerGet<T>(path: string): Promise<T> {
+  const token = (await cookies()).get(OWNER_COOKIE)?.value;
+  if (!token) redirect("/login");
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+  } catch {
+    throw new Error(`The Rinmukti API at ${API_URL} is not reachable. Start it with: npm run api`);
+  }
+  if (res.status === 401) redirect("/login?expired=1");
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export async function ownerPost<T = unknown>(path: string, body: unknown): Promise<{ ok: boolean; status: number; message?: string; data?: T }> {
+  const token = (await cookies()).get(OWNER_COOKIE)?.value;
+  if (!token) redirect("/login");
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (res.status === 401) redirect("/login?expired=1");
+  const data = (await res.json().catch(() => ({}))) as T & { message?: string };
+  return { ok: res.ok, status: res.status, message: data.message, data };
+}
