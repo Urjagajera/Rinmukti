@@ -47,6 +47,7 @@ export interface LatePayInput {
 export interface LatePayConfig {
   weights: {
     avgDaysLate: number;
+    alreadyOverdue: number; // this invoice is past due today (full points at overdueCapDays)
     lateShare: number;
     worseningTrend: number;
     otherOverdue: number;
@@ -59,6 +60,7 @@ export interface LatePayConfig {
   /** Only the latest N paid invoices count, so old habits fade. */
   historyWindow: number;
   avgDaysLateCap: number;
+  overdueCapDays: number;
   trendCapDays: number;
   otherOverdueCap: number;
   /** Invoice is "unusually large" from this multiple of the buyer's median; full points at 2x this. */
@@ -73,6 +75,7 @@ export interface LatePayConfig {
 export const DEFAULT_LATE_PAY_CONFIG: LatePayConfig = {
   weights: {
     avgDaysLate: 30,
+    alreadyOverdue: 15,
     lateShare: 15,
     worseningTrend: 10,
     otherOverdue: 15,
@@ -84,6 +87,7 @@ export const DEFAULT_LATE_PAY_CONFIG: LatePayConfig = {
   },
   historyWindow: 12,
   avgDaysLateCap: 30,
+  overdueCapDays: 30,
   trendCapDays: 15,
   otherOverdueCap: 3,
   unusualSizeFrom: 1.5,
@@ -158,6 +162,15 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
     add("thin_history", w.thinHistory, hist.length === 0 ? "New buyer: no payment history yet" : `Only ${hist.length} paid invoice${hist.length === 1 ? "" : "s"} so far`);
   }
 
+  const overdueDays = daysBetween(input.dueDate, input.asOf);
+  if (overdueDays > 0) {
+    add(
+      "already_overdue",
+      w.alreadyOverdue * clamp01(overdueDays / cfg.overdueCapDays),
+      `${overdueDays} day${overdueDays === 1 ? "" : "s"} past due already`,
+    );
+  }
+
   if (input.otherOverdueCount > 0) {
     add(
       "other_overdue",
@@ -187,6 +200,8 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
     const wSum = weights.reduce((a, b) => a + b, 0);
     expectedDaysLate = Math.max(0, Math.round(last.reduce((s, d, i) => s + d * weights[i]!, 0) / wSum));
   }
+  // Still unpaid today, so it cannot arrive before today.
+  if (expectedDaysLate !== null) expectedDaysLate = Math.max(expectedDaysLate, daysBetween(input.dueDate, input.asOf));
   const expectedPayDate = expectedDaysLate === null ? null : addDays(input.dueDate, expectedDaysLate);
 
   return { score, band, reasons, expectedPayDate, expectedDaysLate };
@@ -311,4 +326,31 @@ export function planReminders(dueDate: string, band: RiskBand, statutoryDueDate:
 export function dso(receivablesAtEnd: number, creditSalesInPeriod: number, periodDays: number): number {
   if (creditSalesInPeriod <= 0) return 0;
   return round1((receivablesAtEnd / creditSalesInPeriod) * periodDays);
+}
+
+/** Reads app_settings.late_pay_config; any missing or invalid value falls back to the default. */
+export function parseLatePayConfig(value: unknown): LatePayConfig {
+  const d = DEFAULT_LATE_PAY_CONFIG;
+  if (!value || typeof value !== "object") return d;
+  const v = value as Partial<Omit<LatePayConfig, "weights" | "bands">> & {
+    weights?: Partial<LatePayConfig["weights"]>;
+    bands?: Partial<LatePayConfig["bands"]>;
+  };
+  const num = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : fallback);
+  const pos = (x: unknown, fallback: number) => num(x, fallback) || fallback;
+  const weights = Object.fromEntries(
+    Object.entries(d.weights).map(([k, def]) => [k, num(v.weights?.[k as keyof LatePayConfig["weights"]], def)]),
+  ) as LatePayConfig["weights"];
+  return {
+    weights,
+    historyWindow: pos(v.historyWindow, d.historyWindow),
+    avgDaysLateCap: pos(v.avgDaysLateCap, d.avgDaysLateCap),
+    overdueCapDays: pos(v.overdueCapDays, d.overdueCapDays),
+    trendCapDays: pos(v.trendCapDays, d.trendCapDays),
+    otherOverdueCap: pos(v.otherOverdueCap, d.otherOverdueCap),
+    unusualSizeFrom: Math.max(1.01, num(v.unusualSizeFrom, d.unusualSizeFrom)),
+    minHistory: num(v.minHistory, d.minHistory),
+    graceDays: num(v.graceDays, d.graceDays),
+    bands: { high: num(v.bands?.high, d.bands.high), medium: num(v.bands?.medium, d.bands.medium) },
+  };
 }

@@ -20,7 +20,7 @@ Planning docs: [docs/](docs)
 |---|---|
 | Lender engine (M1-M7) | done, tested |
 | MSME late-payment score, statutory terms, reminder plan, DSO (`packages/core/src/invoices.ts`) | done, tested |
-| M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | in progress |
+| M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | done, tested |
 | Owner dashboard / WhatsApp reminders | not started |
 
 ## Requirements
@@ -37,6 +37,12 @@ npm run queue                              # ranked work queue with reasons
 npm run queue -- --channel field --branch AHM01 --limit 20
 npm run queue -- --rescore                 # rescore all open cases (e.g. after a config change)
 npm run gate:demo                          # Compliance Gate story on a throwaway database
+
+# MSME invoice collections (M8)
+npm run seed:invoices                      # synthetic sales register for one fictional Surat textile MSME
+npm run invoices:intake -- data/generated/invoices_2026-12-17.csv --as-of 2026-12-17
+npm run invoices:queue -- --as-of 2026-12-17          # receivables ranked by late-payment risk, with reasons
+npm run invoices:queue -- --band HIGH --rescore       # after changing app_settings.late_pay_config
 ```
 
 To use Supabase instead of the local database, set `DATABASE_URL` to the project's Postgres connection string
@@ -191,3 +197,30 @@ owns the database.
   and denied loans go to the Level-1 manager, the rest to the branch manager. Recovery contact is on hold while a dispute is open.
 - Dashboard: **Escalations** page (close with a note; disputes need an outcome) and a **promises kept** figure on the overview.
 - The API checks promises at start-up and every 10 minutes; every step is in the audit log.
+
+## M8 MSME invoice collections: intake, late-payment score, receivables queue
+Design and reasoning: [docs/04-msme-invoice-collections.md](docs/04-msme-invoice-collections.md).
+
+**Model:** sellers (the MSME) -> buyers (its customers) -> invoices -> invoice payments; every score run stored in
+`invoice_scores`. Separate from the lender tables; shares the audit log and `app_settings`.
+
+**Intake guarantees** (same as M1): one invoice per seller and invoice number (`INV/2026-27/0042` = `inv 2026-27 0042`);
+invalid rows and in-file repeats rejected with a reason and stored; an invoice already paid or written off is never
+changed; the amount paid never goes down; settled history is recorded once as a `books_import` payment (anything new
+must come from the gateway, the M5 rule); every open invoice is rescored in the same transaction.
+
+**Late-payment score (0-100):** from the buyer's own history with this seller: average days late, share paid late,
+worsening trend, this invoice already overdue, other overdue invoices, unusually large invoice, past disputes,
+ignored reminders / broken promises, thin history. Every point has a reason. Bands: HIGH >= 55, MEDIUM >= 30.
+Weights in `app_settings.late_pay_config`. Also: **expected pay date** (recency-weighted, never before today for an
+unpaid invoice).
+
+**Statutory terms:** for a micro/small Udyam-registered seller, the MSMED due date (agreed date capped at 45 days from
+acceptance, 15 days without a written agreement) and whether Income Tax s.43B(h) applies (not for traders).
+
+**Receivables queue:** riskiest first; summary of outstanding, overdue, at risk (HIGH), expected in 30 days and DSO
+over 90 days.
+
+**Demo data:** 40 buyers with payment habits (punctual, slightly late, chronic, worsening, new) and six months of
+invoices. All names and numbers are fictional; phones are not valid mobile numbers and the Udyam number is a
+deliberately invalid `UDYAM-DEMO-...`.

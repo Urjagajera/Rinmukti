@@ -65,6 +65,15 @@ describe("scoreLatePayment", () => {
     expect(r.reasons[0]).toMatchObject({ factor: "unusual_size", points: 10 });
   });
 
+  it("scores an invoice that is already overdue higher, and never expects it before today", () => {
+    const slow = { ...base, history: months.map((d) => paid(d, 5)) };
+    const notDue = scoreLatePayment(slow);
+    const overdue = scoreLatePayment({ ...slow, dueDate: "2026-11-17" }); // 30 days past due
+    expect(overdue.reasons.find((x) => x.factor === "already_overdue")).toMatchObject({ factor: "already_overdue", points: 15, text: "30 days past due already" });
+    expect(overdue.score).toBeGreaterThan(notDue.score);
+    expect(overdue.expectedPayDate).toBe("2026-12-17");
+  });
+
   it("never expects payment before the due date", () => {
     const r = scoreLatePayment({ ...base, history: months.map((d) => paid(d, -5)) });
     expect(r.expectedDaysLate).toBe(0);

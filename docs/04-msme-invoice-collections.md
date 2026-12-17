@@ -1,8 +1,9 @@
 # Sketch: Rinmukti for MSME invoice collections
 
 Target: Build to Lead Challenge 2026-27 (BIMTECH), Fintech track, problem "Smart collections for small businesses".
-Status: **sketch**. Scoring code lives in `packages/core/src/invoices.ts` (tested). The schema below is a draft
-and deliberately **not** in `supabase/migrations/`, so the existing lender build is unchanged.
+Status: M8 built the data model, intake, scoring and receivables queue
+(`supabase/migrations/20261217000001_m8_invoices.sql`, `packages/core/src/invoices.ts`, `packages/db/src/invoices.ts`).
+The schema below was the first draft; the migration is the source of truth (reminders table not built yet).
 
 ## 1. Reframe
 
@@ -127,6 +128,7 @@ Score 0-100 per open invoice. Bands: HIGH >= 55, MEDIUM >= 30. Weights are confi
 | Signal | Max pts | Why it predicts lateness |
 |---|---|---|
 | Average days late (last 12 paid invoices, cap 30 days) | 30 | Best single predictor: past habit with *this* seller |
+| This invoice already past due (cap 30 days) | 15 | It is late now; ranks overdue money first |
 | Share of invoices paid late (> 3 days grace) | 15 | Separates "always a bit late" from "one bad month" |
 | Worsening trend (last 3 vs earlier, cap 15 days) | 10 | Early sign of the buyer's own cash stress |
 | Other invoices already overdue from this buyer | 15 | Live stress signal |
@@ -136,7 +138,7 @@ Score 0-100 per open invoice. Bands: HIGH >= 55, MEDIUM >= 30. Weights are confi
 | Thin history (< 3 paid invoices) | 10 | Uncertainty, stated honestly rather than guessed |
 
 Also returned: **expected pay date** = due date + recency-weighted average days late of the last 6 invoices
-(never before the due date). This drives the cash-flow forecast: "₹X expected this week, ₹Y at risk".
+(never before the due date, and never before today for an unpaid invoice). This drives the cash-flow forecast: "₹X expected this week, ₹Y at risk".
 
 Later (needs data, not for Round 1): learn the weights from predicted vs actual pay dates with manager review
 (same learning-loop idea as M2); add GST filing regularity of the buyer as an outside signal.
