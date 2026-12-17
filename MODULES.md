@@ -10,3 +10,4 @@
 | M6 | Manager dashboard | done |
 | M7 | Promise-to-pay tracking, broken-promise escalation, dispute routing | done |
 | M8 | MSME invoice collections: invoice data model, synthetic MSME data, invoice intake, late-payment scoring, receivables queue | done |
+| M9 | MSME follow-ups: reminder plan per invoice, contact rules per buyer, one consolidated message per buyer, outbox, ignored reminders fed into the score | in progress |
