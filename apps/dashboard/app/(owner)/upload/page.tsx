@@ -5,7 +5,7 @@ export default function UploadPage() {
     <>
       <div className="topbar">
         <div>
-          <h1>Upload invoices</h1>
+          <h1>Upload bills</h1>
           <p className="sub">
             Use the file your books already give you: Excel or CSV from Tally, Busy, Vyapar or your own sheet. In Tally, the
             Bills Receivable report works well.

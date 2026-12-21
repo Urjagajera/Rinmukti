@@ -137,10 +137,10 @@ const FIELD_NAME: Record<string, string> = {
   maxPerInvoice: "Dates a buyer may choose per invoice",
   keepAtLeast: "Cash ahead: keep at least",
   askBalanceAfterDays: "Cash ahead: ask for the balance again after",
-  expectedWithinDays: '"Expected" on the overview',
+  expectedWithinDays: "Expected money: days ahead",
   dsoPeriodDays: "DSO from sales of the last",
-  weeksAhead: "Cash expected by week",
-  ageingBucketDays: "Ageing buckets",
+  weeksAhead: "Today line: weeks of coming money",
+  ageingBucketDays: "Today line: late money split",
   trendMonths: "Cash cycle: months shown",
   beforeWindowDays: 'Cash cycle: "before" period',
   minComparable: "Cash cycle: paid invoices before comparing",
@@ -332,14 +332,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Cash ahead: look forward" name="cashWeeksAhead" value={s.collections.cashWarning.weeksAhead} def={d.collections.cashWarning.weeksAhead} min={1} max={26} unit="weeks" />
             <Field label="Cash ahead: keep at least (₹)" name="keepAtLeast" value={s.collections.cashWarning.keepAtLeast} def={d.collections.cashWarning.keepAtLeast} min={0} max={1000000000} />
             <Field label="Cash ahead: ask for the balance again after" name="askBalanceAfterDays" value={s.collections.cashWarning.askBalanceAfterDays} def={d.collections.cashWarning.askBalanceAfterDays} min={1} max={60} unit="days" />
-            <Field label={'"Expected" on the overview: next'} name="expectedWithinDays" value={cv.expectedWithinDays} def={dcv.expectedWithinDays} min={7} max={180} unit="days" />
-            <Field label="Cash expected by week: next" name="weeksAhead" value={cv.weeksAhead} def={dcv.weeksAhead} min={1} max={12} unit="weeks" />
+            {/* Used by the reports, not shown on a page: saved unchanged. */}
+            <input type="hidden" name="expectedWithinDays" value={cv.expectedWithinDays} />
+            <Field label="Today line: coming money, next" name="weeksAhead" value={cv.weeksAhead} def={dcv.weeksAhead} min={1} max={12} unit="weeks" />
             <Field label="DSO from sales of the last" name="dsoPeriodDays" value={cv.dsoPeriodDays} def={dcv.dsoPeriodDays} min={30} max={365} unit="days" />
             <Field label="Cash cycle: months shown" name="trendMonths" value={cv.trendMonths} def={dcv.trendMonths} min={2} max={24} />
             <Field label='Cash cycle: "before" period' name="beforeWindowDays" value={cv.beforeWindowDays} def={dcv.beforeWindowDays} min={30} max={365} unit="days" />
             <Field label="Cash cycle: paid invoices before comparing" name="minComparable" value={cv.minComparable} def={dcv.minComparable} min={1} max={1000} />
             <label style={{ display: "block" }}>
-              Ageing buckets end at (days late)
+              Today line: late money split at (days late)
               <input
                 name="ageingBucketDays"
                 defaultValue={cv.ageingBucketDays.join(", ")}

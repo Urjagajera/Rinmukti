@@ -1,41 +1,11 @@
 import Link from "next/link";
-import { contactText, day, dueText } from "@/components/owner";
+import { CashPanel, contactText, day, daysBetween, DueTag, lateText } from "@/components/owner";
 import { TodayLine } from "@/components/TodayLine";
 import { inr, inrWords, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { CashForecast, CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse } from "@/lib/ownerTypes";
+import type { CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 
 const CALLS_SHOWN = 4;
-
-/** The cash warning and the calls that would fix it. */
-function CashPanel({ f }: { f: CashForecast }) {
-  const c = f.level === "short" ? f.expected : f.careful;
-  const buyers = f.call?.buyers ?? [];
-  const names = buyers.slice(0, 3).map((b) => b.buyerName).join(", ") + (buyers.length > 3 ? ` and ${buyers.length - 3} more` : "");
-  const when = c.shortOn === f.today ? "today" : `from ${day(c.shortOn)}`;
-  const target = f.keepAtLeast > 0 ? `below the ${inr(f.keepAtLeast)} you want to keep` : "short";
-  return (
-    <section className="panel" aria-label="Cash warning">
-      <div>
-        <h2>
-          {f.level === "short" ? "You will be" : "You could be"} {target} {when}
-        </h2>
-        <p>
-          {f.level === "at_risk" && "If likely-late buyers do not pay, you"}
-          {f.level === "short" && "You"} need {inrWords(c.gap)} more by {day(c.lowestOn)}.{" "}
-          {buyers.length === 0
-            ? "No due bill can cover this."
-            : f.call!.enough
-              ? `${buyers.length === 1 ? "One call" : `${buyers.length} calls`} can cover it: ${names} ${buyers.length === 1 ? "owes" : "owe"} ${inrWords(f.call!.total)}.`
-              : `Start with ${names}: ${inrWords(f.call!.total)} is due, but it will not be enough.`}
-        </p>
-      </div>
-      <Link className="button" href="/cash">
-        See who to call
-      </Link>
-    </section>
-  );
-}
 
 export default async function OwnerOverviewPage() {
   const [o, top, { settings }, cash, { tasks }] = await Promise.all([
@@ -48,14 +18,14 @@ export default async function OwnerOverviewPage() {
   const s = o.summary;
   const r = o.reminders;
   const f = cash.forecast;
-  const daysLate = (due: string) => Math.round((Date.parse(o.asOf) - Date.parse(due)) / 86_400_000);
+  const daysLate = (due: string) => daysBetween(due, o.asOf);
 
   return (
     <>
       <h1 className="sr-only">Today</h1>
       <TodayLine o={o} />
 
-      {f && f.level !== "ok" && <CashPanel f={f} />}
+      {f && f.level !== "ok" && <CashPanel f={f} href="/cash" />}
       {!f && (
         <p style={{ margin: "20px 0" }}>
           Want a warning before cash runs short? <Link href="/cash">Enter your bank balance and payments</Link>
@@ -79,7 +49,7 @@ export default async function OwnerOverviewPage() {
                   <strong>{t.buyerName}</strong> <span className="hint">{t.invoiceNumber}</span>
                   <br />
                   <span className="late-tag">
-                    {t.missedPromise ? `Missed the promised ${day(t.missedPromise)}` : dueText(-daysLate(t.dueDate)).replace(" d ", " days ")}
+                    {t.missedPromise ? `Missed the promised ${day(t.missedPromise)}` : lateText(daysLate(t.dueDate))}
                   </span>
                 </div>
                 <span className="amt">{inr(t.outstanding)}</span>
@@ -165,7 +135,7 @@ export default async function OwnerOverviewPage() {
                     <td className="num">{inr(i.outstanding)}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {day(i.dueDate)}
-                      <div className="hint">{dueText(i.daysToDue)}</div>
+                      <div><DueTag daysToDue={i.daysToDue} /></div>
                     </td>
                     <td className="hint" style={{ color: "var(--text-2)" }}>
                       {(i.reasons.find((x) => x.points > 0) ?? i.reasons[0])?.text ?? "—"}

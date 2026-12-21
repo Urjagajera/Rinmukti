@@ -2,7 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { BalanceChart } from "@/components/BalanceChart";
-import { CashHeadline, day } from "@/components/owner";
+import { CashOk, CashPanel, day } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import type { CashView } from "@/lib/ownerTypes";
@@ -51,7 +51,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       {sp.error && <div className="banner critical" role="alert">{sp.error}</div>}
       {sp.ok && DONE[sp.ok] && <div className="banner good" role="status">{DONE[sp.ok]}</div>}
 
-      {f && (v.outgoings.length > 0 || f.level !== "ok") && <CashHeadline f={f} />}
+      {f && f.level !== "ok" && <CashPanel f={f} />}
+      {f && f.level === "ok" && v.outgoings.length > 0 && <CashOk f={f} />}
       {f && v.outgoings.length === 0 && (
         <div className="banner warning">Add what you have to pay below. Until then we cannot tell whether your cash is enough.</div>
       )}

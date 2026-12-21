@@ -40,7 +40,7 @@ export default async function CashCyclePage() {
           </p>
         </div>
 
-        <div className="card">
+        <div className="card scroll-x">
           <h2>Before and since reminders</h2>
           {cc.remindersStartedOn === null ? (
             <p className="hint">No reminder has gone out yet. This comparison starts with the first one.</p>

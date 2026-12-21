@@ -26,7 +26,7 @@ function Toggle({ code, field, on, onLabel, offLabel }: { code: string; field: s
       <input type="hidden" name="code" value={code} />
       <input type="hidden" name="field" value={field} />
       <input type="hidden" name="value" value={String(!on)} />
-      <button type="submit" className="ghost" style={{ padding: "2px 8px", fontSize: 12 }}>
+      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 13 }}>
         {on ? onLabel : offLabel}
       </button>
     </form>
@@ -46,7 +46,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
       </div>
       {sp.saved && <div className="banner good">{sp.saved}: saved. The change is in the audit log.</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
-      <div className="card scroll-x">
+      <div className="sheet scroll-x">
         <table>
           <thead>
             <tr>
@@ -54,7 +54,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
               <th className="num">Owed</th>
               <th className="num">Late</th>
               <th>Risk</th>
-              <th className="num">Paid, 90 d</th>
+              <th className="num">Paid, 90 days</th>
               <th>Last reminder</th>
               <th>Reminders</th>
               <th>WhatsApp</th>
@@ -64,7 +64,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
             {buyers.map((b) => (
               <tr key={b.buyerCode}>
                 <td>
-                  <Link href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`}>{b.name}</Link>
+                  <Link href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`}><strong>{b.name}</strong></Link>
                   <div className="hint">
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>
@@ -77,7 +77,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                         name="phone" type="tel" required maxLength={20} defaultValue={b.phone ?? ""} placeholder="10-digit number"
                         aria-label={`Phone number of ${b.name}`} style={{ width: 150, padding: "4px 8px" }}
                       />
-                      <button type="submit" className="ghost" style={{ padding: "2px 8px", fontSize: 12 }}>Save</button>
+                      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 13 }}>Save</button>
                     </form>
                   </details>
                 </td>
@@ -85,7 +85,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                   {inr(b.outstanding)}
                   <div className="hint">{b.openInvoices} open</div>
                 </td>
-                <td className="num">{b.overdue ? inr(b.overdue) : "—"}</td>
+                <td className="num">{b.overdue ? <span className="late-tag">{inr(b.overdue)}</span> : "—"}</td>
                 <td>
                   <BandStatus band={b.worstBand} />
                 </td>

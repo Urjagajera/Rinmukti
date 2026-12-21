@@ -159,10 +159,20 @@ The owner uploads the file their books already give them (.xlsx or .csv, up to 1
 - Not supported: old `.xls` files and files with a password (the page says how to save them as .xlsx). The Excel sample in
   the tests is made by us in the style of a Tally report, not exported from Tally.
 
+## M19 The Today line: our own design
+One picture answers the owner's first question: which money is late, and which is coming?
+- **Left of today** is late money (coral), split by days late. **Right of today** is money expected in the next 4 weeks
+  (blue). One scale, and every bill is on one side only: a late bill is never also counted as coming.
+- **Coral and blue mean the same everywhere:** on bill tags, the cash chart, the logo and the buyer's payment page.
+  They were checked for colour-blind separation, and words or amounts always stand next to them.
+- The cash warning and the calls that fix it sit directly under the line.
+- Works on phones and in dark mode; the chart has exact amounts on hover or keyboard focus, and a table.
+- Fonts (Bricolage Grotesque, Mukta) are fetched at build time and served by the app, so building needs internet once.
+
 ## M18 Cash ahead: will I run short?
 The owner types the money in the bank and lists what they have to pay (once, weekly or monthly).
 - **Two cases, day by day:** buyers pay when their record or promise suggests; and the same, but buyers likely to be late
-  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the overview.
+  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the Today page.
 - **Whom to call:** the fewest, largest buyers whose due bills would cover the gap in time. Bills not yet due, disputed or
   already promised are not listed. If nothing is enough, the page says so.
 - **Not hopeful on purpose:** a late bill whose expected date has passed is not counted as coming in, and neither are
@@ -199,17 +209,16 @@ npm run dashboard         # terminal 2, then open http://localhost:3000 and sign
 ```
 The owner signs in with the business code and a PIN (`/api/owner/*`).
 
-- **Overview:** what buyers owe, already late, likely to be late, expected in the next 30 days, DSO, money received
-  in the last 30 days (books entries and gateway-confirmed payments only); how late the money is (ageing); cash
-  expected per week for 4 weeks; invoices past the MSMED 45-day limit; how the reminders did in the last 7 days
-  (sent, link opened, paid within 7 days, buyers who opted out).
-- **Who owes what:** open invoices ranked by late-payment risk with the reasons, filter by risk or buyer, expected
-  pay date, MSMED limit and 43B(h).
-- **Your tasks:** escalation steps from M9. The owner calls the buyer and closes the task with a note (audited).
+- **Today:** the Today line (see M19), the cash warning, the calls for today, what buyers owe, likely to be late,
+  received in the last 30 days (books entries and gateway-confirmed payments only), days to get paid (DSO), bills past
+  the MSMED 45-day limit, and how the reminders did in the last 7 days.
+- **Bills:** unpaid bills ranked by late-payment risk with the reasons, filter by risk or buyer, expected pay date,
+  MSMED limit and 43B(h).
+- **Calls:** escalation steps from M9. The owner calls the buyer and closes the task with a note (audited).
 - **Buyers:** what each owes and is late on, worst risk, paid in 90 days, last reminder; the owner can stop
   reminders or record WhatsApp consent (audited).
-- **Payments & reminders:** money in with receipts for gateway payments, and the messages buyers received.
-- **Upload invoices:** any Excel or CSV export (see M17); bad rows are listed and left out, re-uploads never count twice.
+- **Payments and reminders:** money in with receipts for gateway payments, and the messages buyers received.
+- **Upload bills:** any Excel or CSV export (see M17); bad rows are listed and left out, re-uploads never count twice.
 
 ## M12 Cash cycle, reminders on schedule
 - **Cash cycle page:** DSO at each month end for 6 months and today (what was owed then ÷ sales in the 90 days

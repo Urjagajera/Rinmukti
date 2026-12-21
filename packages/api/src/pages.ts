@@ -11,24 +11,28 @@ function page(title: string, body: string) {
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>
   /* Light theme for buyer-facing pages (payment page, receipts, checkout), whatever the phone's dark-mode setting. */
-  :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--text:#17202a;--muted:#5d6d7e;--line:#d5dbe1;--brand:#0b5d57;--ok:#1e8449;--warn:#b9770e}
+  :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--text:#15171c;--muted:#5a5f6b;--line:#dfe2e7;--brand:#15171c;--late:#ff6b57;--come:#1a9fdb;--ok:#17703a;--warn:#8a5a00}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
   main{max-width:440px;margin:0 auto;padding:24px 16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
-  h1{font-size:20px;margin:0 0 4px}.muted{color:var(--muted);font-size:14px}
-  .amount{font-size:32px;font-weight:700;margin:12px 0}
-  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
+  .card{background:var(--card);border-radius:14px;padding:20px;margin-bottom:16px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}.muted{color:var(--muted);font-size:14px}
+  .amount{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:14px 0 6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:10px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
   .err{color:#b03a2e}
   input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
   .field{display:block;margin-top:12px}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
-  button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
+  button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
   button.secondary{background:transparent;color:var(--brand);border:1px solid var(--brand)}
   .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;border:1px solid}
+  .late{background:#ffe1dc;color:#7a1d10;border-radius:5px;padding:1px 7px;white-space:nowrap}
+  a{color:inherit}:focus-visible{outline:2px solid var(--come);outline-offset:2px}input[type=checkbox]{width:18px;height:18px;margin:3px 0 0;accent-color:var(--brand);flex:none}
+  .by{display:flex;align-items:center;gap:7px;justify-content:center;color:var(--muted);font-size:13px;margin-top:20px}
+  .mark{display:inline-flex;gap:2px;align-items:flex-end}.mark i{width:5px;height:8px;border-radius:1.5px;background:var(--late)}.mark i:nth-child(2){width:1.5px;height:16px;border-radius:0;background:var(--text)}.mark i:nth-child(3){height:13px;background:var(--come)}
   .ok{color:var(--ok)}.warn{color:var(--warn)}
   pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:8px}
-</style></head><body><main>${body}</main></body></html>`;
+</style></head><body><main>${body}<div class="by"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Powered by Rinmukti</div></main></body></html>`;
 }
 
 export function mockCheckoutPage(p: { linkId: string; amountPaise: number; status: string; message?: string }) {
@@ -64,7 +68,7 @@ const istDay = (iso: string) => {
 export function buyerPage(token: string, v: BuyerPageView, today: string, error?: string) {
   const state = (due: string) => {
     const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86_400_000);
-    return days > 0 ? `<span class="warn">${days} day${days === 1 ? "" : "s"} overdue</span>` : days === 0 ? "due today" : `due in ${-days} day${days === -1 ? "" : "s"}`;
+    return days > 0 ? `<span class="late">${days} day${days === 1 ? "" : "s"} overdue</span>` : days === 0 ? "due today" : `due in ${-days} day${days === -1 ? "" : "s"}`;
   };
   const rows = v.invoices.map((i) => `<tr><td>
       <label>${i.payable ? `<input type="checkbox" name="invoice" value="${i.id}">` : `<input type="checkbox" disabled>`}

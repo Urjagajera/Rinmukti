@@ -75,7 +75,7 @@ export function UploadForm() {
         <div className={`banner ${done.rejected.length ? "warning" : "good"}`} role="status" style={{ margin: 0 }}>
           Saved: {bills(done.invoicesCreated)} added, {done.invoicesUpdated} updated, {done.skipped.length} left as they were,{" "}
           {done.rejected.length} {done.rejected.length === 1 ? "row" : "rows"} left out. Risk and reminders are up to date.{" "}
-          <Link href="/receivables">See who owes what</Link>
+          <Link href="/receivables">See your bills</Link>
           <Problems list={[...done.rejected, ...done.skipped.filter((s) => !s.reason.startsWith("invoice already"))]} />
         </div>
       )}

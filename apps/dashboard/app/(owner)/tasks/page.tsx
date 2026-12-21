@@ -22,33 +22,32 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <>
       <div className="topbar">
         <div>
-          <h1>Your tasks</h1>
+          <h1>Calls</h1>
           <p className="sub">
-            Invoices where automatic reminders have done their part. Rinmukti never escalates on its own: these need a call or a
-            decision from you.
+            Reminders have done their part on these bills. They need a call or a decision from you.
           </p>
         </div>
       </div>
-      {sp.done && <div className="banner good">Task marked done. Your note is kept in the audit log.</div>}
+      {sp.done && <div className="banner good">Marked done. Your note is kept in the audit log.</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
 
       {tasks.length === 0 ? (
         <div className="card">
-          <p className="hint">Nothing waiting for you.</p>
+          <p className="hint">Nobody to call right now.</p>
         </div>
       ) : (
-        <div className="grid" style={{ gap: 12 }}>
+        <div className="calls">
           {tasks.map((t) => {
             const pastLimit = t.msmedApplies && t.statutoryDueDate !== null;
             return (
-              <div key={t.reminderId} className="card">
+              <div key={t.reminderId}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-                  <div>
+                  <div style={{ flex: "1 1 420px", minWidth: 0 }}>
                     <h2 style={{ marginBottom: 4 }}>
-                      Call {t.buyerName} about {t.invoiceNumber}
+                      {t.buyerName} <span className="call-amt">{inr(t.outstanding)}</span>
                     </h2>
                     <p className="sub">
-                      {inr(t.outstanding)} owed · due {day(t.dueDate)} · phone{" "}
+                      {t.invoiceNumber} · due {day(t.dueDate)} · phone{" "}
                       <a href={t.buyerPhone ? `tel:${t.buyerPhone}` : "/buyers"} style={{ whiteSpace: "nowrap" }}>
                         {t.buyerPhone ?? "not saved, add it"}
                       </a>{" "}

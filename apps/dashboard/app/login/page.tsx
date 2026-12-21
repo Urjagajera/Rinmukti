@@ -1,3 +1,4 @@
+import { Logo } from "@/components/Logo";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { API_URL } from "@/lib/api";
@@ -38,8 +39,10 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
       <form action={signIn} className="card" style={{ width: "100%", maxWidth: 360, display: "grid", gap: 12 }}>
         <div>
-          <h1>Rinmukti</h1>
-          <p className="sub">Get paid on time · for small business owners</p>
+          <h1 style={{ fontSize: "inherit" }}>
+            <Logo />
+          </h1>
+          <p style={{ margin: "10px 0 0", color: "var(--text-2)" }}>See what is late, what is coming, and who to call today.</p>
         </div>
         {error === "invalid" && <div className="banner critical">Business code or PIN is wrong.</div>}
         {error === "wait" && <div className="banner critical">Too many wrong PINs. Wait 10 minutes, then try again.</div>}

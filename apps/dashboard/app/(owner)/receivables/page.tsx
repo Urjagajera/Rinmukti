@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BandStatus, day, dueText } from "@/components/owner";
+import { BandStatus, day, DueTag } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
 import type { Band, Receivable, ReceivablesSummary } from "@/lib/ownerTypes";
@@ -31,9 +31,8 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
     return (
       <Link
         href={`/receivables${p.size ? `?${p}` : ""}`}
-        className="pill"
+        className="choice"
         aria-current={active ? "page" : undefined}
-        style={active ? { borderColor: "var(--brand)", color: "var(--text)", fontWeight: 600 } : undefined}
       >
         {label}
       </Link>
@@ -44,9 +43,9 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
     <>
       <div className="topbar">
         <div>
-          <h1>Who owes what</h1>
+          <h1>Bills</h1>
           <p className="sub">
-            Open invoices, most likely to be late first · {items.length} shown, {inr(shown)} of {inr(summary.outstanding)} owed
+            Unpaid bills, most likely to be late first · {items.length} shown, {inr(shown)} of {inr(summary.outstanding)} owed
             {buyer && (
               <>
                 {" "}
@@ -63,18 +62,16 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      <div className="card scroll-x">
+      <div className="sheet scroll-x">
         <table>
           <thead>
             <tr>
-              <th>Invoice</th>
+              <th>Bill</th>
               <th>Buyer</th>
               <th className="num">Owed</th>
               <th>Due</th>
-              <th>Risk</th>
-              <th>Why</th>
+              <th>Will they pay late?</th>
               <th>Expected</th>
-              <th>Rights</th>
             </tr>
           </thead>
           <tbody>
@@ -91,34 +88,37 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 <td className="num">{inr(i.outstanding)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   {day(i.dueDate)}
-                  <div className="hint">{dueText(i.daysToDue)}</div>
+                  <div><DueTag daysToDue={i.daysToDue} /></div>
                 </td>
                 <td>
                   <BandStatus band={i.band} />
-                  <div className="hint">score {i.score.toFixed(0)} / 100</div>
+                  <span className="hint"> score {i.score.toFixed(0)} / 100</span>
+                  <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => r.text).join("; ")}</div>
                 </td>
-                <td style={{ maxWidth: 320 }}>
-                  <span className="hint" style={{ color: "var(--text-2)" }}>
-                    {i.reasons.slice(0, 3).map((r) => r.text).join("; ") || "—"}
-                  </span>
-                </td>
-                <td style={{ whiteSpace: "nowrap" }}>{day(i.expectedPayDate)}</td>
-                <td className="hint" style={{ maxWidth: 200 }}>
-                  {i.statutoryDueDate ? `MSMED limit ${day(i.statutoryDueDate)}` : "MSMED does not apply"}
-                  {i.s43bhApplies && <div>s.37(2)(g), earlier 43B(h): buyer&apos;s tax deduction waits for payment</div>}
+                <td style={{ whiteSpace: "nowrap" }}>
+                  {day(i.expectedPayDate)}
+                  <div className="hint">
+                    {i.statutoryDueDate ? `Legal limit ${day(i.statutoryDueDate)}` : "No legal limit"}
+                    {i.s43bhApplies && " *"}
+                  </div>
                 </td>
               </tr>
             ))}
             {items.length === 0 && (
               <tr>
-                <td colSpan={8} className="hint">
-                  No open invoices here.
+                <td colSpan={5} className="hint">
+                  No unpaid bills here.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      <p className="hint" style={{ marginTop: 12 }}>
+        Legal limit: the last day to pay under the MSMED Act (up to 45 days). After it the buyer owes interest.
+        {items.some((i) => i.s43bhApplies) &&
+          " * The buyer cannot claim this bill as a tax deduction until they pay it (s.37(2)(g), earlier 43B(h))."}
+      </p>
     </>
   );
 }

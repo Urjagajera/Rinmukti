@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Status } from "@/components/charts";
-import { inr } from "@/lib/format";
+import { inr, inrWords } from "@/lib/format";
 import { BAND_LABEL, type Band, type CashForecast, type ContactPolicy } from "@/lib/ownerTypes";
 
 const BAND_LEVEL: Record<Band, "good" | "warning" | "critical"> = { HIGH: "critical", MEDIUM: "warning", LOW: "good" };
@@ -16,28 +17,59 @@ export function day(iso: string | null) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
-/** The cash warning in one sentence: when, how much, and in which case. */
-export function CashHeadline({ f, children }: { f: CashForecast; children?: React.ReactNode }) {
+/** The cash warning and the calls that would fix it. */
+export function CashPanel({ f, href }: { f: CashForecast; href?: string }) {
   const c = f.level === "short" ? f.expected : f.careful;
-  const below = f.keepAtLeast > 0 ? `below the ${inr(f.keepAtLeast)} you want to keep` : "below zero";
-  const when = c.shortOn === f.today ? "today" : `on ${day(c.shortOn)}`;
+  const buyers = f.call?.buyers ?? [];
+  const names = buyers.slice(0, 3).map((b) => b.buyerName).join(", ") + (buyers.length > 3 ? ` and ${buyers.length - 3} more` : "");
+  const when = c.shortOn === f.today ? "today" : `from ${day(c.shortOn)}`;
+  const target = f.keepAtLeast > 0 ? `below the ${inr(f.keepAtLeast)} you want to keep` : "short";
   return (
-    <div className={`banner ${f.level === "short" ? "critical" : f.level === "at_risk" ? "warning" : "good"}`}>
-      <Status level={f.level === "short" ? "critical" : f.level === "at_risk" ? "warning" : "good"}>
-        {f.level === "short" ? "Cash runs short." : f.level === "at_risk" ? "Cash could run short." : "Enough cash."}
-      </Status>{" "}
-      {f.level === "ok"
-        ? `You stay above ${inr(f.keepAtLeast)} until ${day(f.until)}, even if likely-late buyers do not pay. Lowest: ${inr(f.careful.lowest)} on ${day(f.careful.lowestOn)}.`
-        : `${f.level === "at_risk" ? "If likely-late buyers do not pay, your" : "Your"} balance goes ${below} ${when}. You need ${inr(c.gap)} more by ${day(c.lowestOn)}.`}{" "}
-      {children}
+    <section className="panel" aria-label="Cash warning">
+      <div>
+        <h2>
+          {f.level === "short" ? "You will be" : "You could be"} {target} {when}
+        </h2>
+        <p>
+          {f.level === "at_risk" && "If likely-late buyers do not pay, you"}
+          {f.level === "short" && "You"} need {inrWords(c.gap)} more by {day(c.lowestOn)}.{" "}
+          {buyers.length === 0
+            ? "No due bill can cover this."
+            : f.call!.enough
+              ? `${buyers.length === 1 ? "One call" : `${buyers.length} calls`} can cover it: ${names} ${buyers.length === 1 ? "owes" : "owe"} ${inrWords(f.call!.total)}.`
+              : `Start with ${names}: ${inrWords(f.call!.total)} is due, but it will not be enough.`}
+        </p>
+      </div>
+      {href && (
+        <Link className="button" href={href}>
+          See who to call
+        </Link>
+      )}
+    </section>
+  );
+}
+
+/** Shown when neither case runs short. */
+export function CashOk({ f }: { f: CashForecast }) {
+  return (
+    <div className="banner good">
+      <Status level="good">Enough cash.</Status> You stay above {inr(f.keepAtLeast)} until {day(f.until)}, even if likely-late buyers
+      do not pay. Lowest: {inr(f.careful.lowest)} on {day(f.careful.lowestOn)}.
     </div>
   );
 }
 
-export function dueText(daysToDue: number) {
-  if (daysToDue > 0) return `due in ${daysToDue} d`;
-  if (daysToDue === 0) return "due today";
-  return `${-daysToDue} d late`;
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+export const lateText = (days: number) => (days <= 0 ? "Due today" : `${days} ${days === 1 ? "day" : "days"} late`);
+
+/** Coral tag for a late bill, blue for one still to come. The words say the same thing. */
+export function DueTag({ daysToDue }: { daysToDue: number }) {
+  return daysToDue < 0 ? (
+    <span className="late-tag">{lateText(-daysToDue)}</span>
+  ) : (
+    <span className="come-tag">{daysToDue === 0 ? "Due today" : `Due in ${daysToDue} ${daysToDue === 1 ? "day" : "days"}`}</span>
+  );
 }
 
 /**
@@ -77,11 +109,11 @@ export function AmountBars({
               <div
                 style={{
                   height: 14,
-                  width: `${Math.max((r.amount / max) * 100, r.amount > 0 ? 1 : 0)}%`,
+                  // 110px stay free for the value, so bars keep their true proportions on a narrow screen.
+                  width: `calc((100% - 110px) * ${Math.max(r.amount / max, r.amount > 0 ? 0.01 : 0).toFixed(4)})`,
                   background: "var(--series-1)",
                   borderRadius: "0 4px 4px 0",
                   flex: "none",
-                  maxWidth: "calc(100% - 110px)",
                 }}
               />
               <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>

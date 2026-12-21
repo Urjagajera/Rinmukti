@@ -22,6 +22,8 @@
   --come: #1a9fdb;
   --late-tint: #ffe1dc;
   --late-ink: #7a1d10;
+  --come-tint: #dcf1fb;
+  --come-ink: #0a4560;
   --series-1: var(--come);
   --series-2: var(--late);
   --good: #0ca30c;
@@ -54,6 +56,8 @@
   --come: #2a9fd6;
   --late-tint: #47211b;
   --late-ink: #ffc9c0;
+  --come-tint: #17384a;
+  --come-ink: #b9e4f8;
   --good-text: #3cc13c;
   --critical-text: #ee7b7b;
   --tint-good: #13261a;
@@ -127,6 +131,7 @@ a { color: inherit; }
 .todo { list-style: none; margin: 0; padding: 0; }
 .todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--grid); }
 .todo .amt { font-family: var(--display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+.come-tag { display: inline-block; background: var(--come-tint); color: var(--come-ink); border-radius: 5px; padding: 0 7px; font-size: 13px; }
 .late-tag { display: inline-block; background: var(--late-tint); color: var(--late-ink); border-radius: 5px; padding: 0 7px; font-size: 13px; }
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 24px; margin: 32px 0; padding: 18px 0; border: solid var(--grid); border-width: 1px 0; }
@@ -145,6 +150,18 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 .tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+
+/* Long lists sit on the page itself, not in a box. */
+.sheet { border-top: 1px solid var(--axis); }
+.sheet td, .sheet th { padding: 12px 10px; }
+.sheet td:first-child, .sheet th:first-child { padding-left: 0; }
+.sheet td:last-child, .sheet th:last-child { padding-right: 0; }
+.choice { text-decoration: none; border: 1px solid var(--axis); border-radius: 8px; padding: 5px 12px; font-size: 14px; color: var(--text-2); }
+.choice:hover { color: var(--text); border-color: var(--text); }
+.choice[aria-current="page"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+.calls > div { border-top: 1px solid var(--grid); padding: 18px 0; }
+.call-amt { margin-left: 8px; white-space: nowrap; }
+@media (max-width: 640px) { .calls > div > div > div { flex-basis: 100% !important; } }
 
 .tile .label { font-size: 13px; color: var(--text-2); }
 .tile .value { font-family: var(--display); letter-spacing: -0.02em; font-size: 28px; font-weight: 600; margin: 4px 0 2px; }
