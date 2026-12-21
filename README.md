@@ -136,6 +136,16 @@ invoice, the total and the payment link. The owner presses send from their own n
 Rinmukti does not record the message as sent. The button appears only if the buyer agreed to WhatsApp and has not asked
 to stop; disputed invoices are left out.
 
+## M16 Promise to pay
+A buyer who cannot pay today picks a date on the payment page, for the bills they choose.
+- **Until that date** reminders and call tasks for those bills wait, the owner sees "Promised by ...", and cash forecasts
+  use the date (or the buyer's usual delay, if later, when they missed a date recently). The bill's due date and legal
+  terms do not change, and the buyer can pay earlier.
+- **Paid in full by the date:** kept. **Not paid:** missed. It counts in the late-payment score with the reason, reminders
+  start again, and the owner gets one task to call that buyer.
+- **Limits, set by the owner:** at most 15 days ahead and 2 dates per invoice by default. A bill not due by the chosen date
+  is left out, so nobody can miss a promise before the bill is due. Disputed bills cannot be promised.
+
 ## M10 Invoice payments
 The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
 the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),

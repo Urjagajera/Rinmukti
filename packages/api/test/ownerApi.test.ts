@@ -233,6 +233,7 @@ describe("settings", () => {
       collections: {
         ignoredReminder: { lookbackDays: 60, responseDays: 3 },
         paymentLinkValidDays: 3,
+        promise: { maxDaysAhead: 15, maxPerInvoice: 2 },
         cashView: { expectedWithinDays: 30, dsoPeriodDays: 90, weeksAhead: 4, ageingBucketDays: [30, 15], trendMonths: 6, beforeWindowDays: 90, minComparable: 10 },
       },
     });

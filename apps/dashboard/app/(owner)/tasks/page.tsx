@@ -54,6 +54,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                       </a>{" "}
                       · <Link href={`/receivables?buyer=${encodeURIComponent(t.buyerCode)}`}>all their invoices</Link>
                     </p>
+                    {t.missedPromise && (
+                      <p style={{ marginTop: 6 }}>
+                        They said they would pay by {day(t.missedPromise)}, and the full amount has not arrived.
+                      </p>
+                    )}
                     <p className="hint" style={{ marginTop: 6 }}>
                       {pastLimit
                         ? `MSMED limit: ${day(t.statutoryDueDate)}. Options: agree a date, offer part payment, or, once that date has passed, file a case on the MSME ODR portal; interest under s.16 runs from it.`

@@ -36,3 +36,6 @@ const IST_OFFSET_MIN = 330;
 
 /** Calendar date in India (IST) for a moment in time. */
 export const istDate = (d: Date) => new Date(d.getTime() + IST_OFFSET_MIN * 60_000).toISOString().slice(0, 10);
+
+/** Adds n days to a YYYY-MM-DD date. */
+export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

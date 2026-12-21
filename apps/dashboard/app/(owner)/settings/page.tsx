@@ -58,6 +58,7 @@ async function saveCollections(fd: FormData) {
   await save("collections", {
     ignoredReminder: { lookbackDays: num(fd, "lookbackDays"), responseDays: num(fd, "responseDays") },
     paymentLinkValidDays: num(fd, "paymentLinkValidDays"),
+    promise: { maxDaysAhead: num(fd, "maxDaysAhead"), maxPerInvoice: num(fd, "maxPerInvoice") },
     cashView: {
       expectedWithinDays: num(fd, "expectedWithinDays"),
       dsoPeriodDays: num(fd, "dsoPeriodDays"),
@@ -127,6 +128,8 @@ const FIELD_NAME: Record<string, string> = {
   lookbackDays: "Count ignored reminders from the last",
   responseDays: "Reminder ignored if no reply within",
   paymentLinkValidDays: "Payment link valid for",
+  maxDaysAhead: "Buyer may promise a date up to",
+  maxPerInvoice: "Dates a buyer may choose per invoice",
   expectedWithinDays: '"Expected" on the overview',
   dsoPeriodDays: "DSO from sales of the last",
   weeksAhead: "Cash expected by week",
@@ -296,9 +299,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
 
         <form id="collections" action={saveCollections} className="card">
-          <h2>Links and cash views</h2>
+          <h2>Links, promises and cash views</h2>
           <div style={fields}>
             <Field label="Payment link valid for" name="paymentLinkValidDays" value={s.collections.paymentLinkValidDays} def={d.collections.paymentLinkValidDays} min={1} max={30} unit="days" />
+            <Field label="Buyer may promise a date up to" name="maxDaysAhead" value={s.collections.promise.maxDaysAhead} def={d.collections.promise.maxDaysAhead} min={1} max={60} unit="days ahead" />
+            <Field label="Dates a buyer may choose per invoice" name="maxPerInvoice" value={s.collections.promise.maxPerInvoice} def={d.collections.promise.maxPerInvoice} min={1} max={10} unit="times" />
             <Field
               label="Reminder ignored if no reply within"
               name="responseDays"

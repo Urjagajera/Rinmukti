@@ -189,7 +189,10 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
     add(
       "unresponsive",
       Math.min(w.unresponsiveMax, unresponsive * w.unresponsive),
-      `${input.ignoredReminders} reminder(s) ignored, ${input.brokenPromises} promise(s) broken recently`,
+      [
+        input.brokenPromises > 0 && `${input.brokenPromises} promised payment date${input.brokenPromises === 1 ? "" : "s"} missed`,
+        input.ignoredReminders > 0 && `${input.ignoredReminders} reminder${input.ignoredReminders === 1 ? "" : "s"} ignored`,
+      ].filter(Boolean).join(", ") + " recently",
     );
   }
 

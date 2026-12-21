@@ -73,6 +73,13 @@ export interface CollectionsSettings {
   };
   /** How long a payment link from a reminder stays valid. */
   paymentLinkValidDays: number;
+  /** A buyer who cannot pay today may promise a date on the payment page. */
+  promise: {
+    /** Latest date they may choose, in days from today. */
+    maxDaysAhead: number;
+    /** How many times they may choose a date for the same invoice. */
+    maxPerInvoice: number;
+  };
   cashView: {
     /** "Expected soon" on the overview: money expected within N days. */
     expectedWithinDays: number;
@@ -94,6 +101,7 @@ export interface CollectionsSettings {
 export const DEFAULT_COLLECTIONS_SETTINGS: CollectionsSettings = {
   ignoredReminder: { lookbackDays: 60, responseDays: 3 },
   paymentLinkValidDays: 3,
+  promise: { maxDaysAhead: 15, maxPerInvoice: 2 },
   cashView: {
     expectedWithinDays: 30,
     dsoPeriodDays: 90,
@@ -109,6 +117,7 @@ const int = (min: number, max: number) => z.number().int().min(min).max(max);
 const collectionsSchema = z.object({
   ignoredReminder: z.object({ lookbackDays: int(7, 365), responseDays: int(1, 30) }),
   paymentLinkValidDays: int(1, 30),
+  promise: z.object({ maxDaysAhead: int(1, 60), maxPerInvoice: int(1, 10) }),
   cashView: z.object({
     expectedWithinDays: int(7, 180),
     dsoPeriodDays: int(30, 365),
@@ -134,6 +143,7 @@ export function parseCollectionsSettings(value: unknown): CollectionsSettings {
   };
   const ir = (v.ignoredReminder ?? {}) as Record<string, unknown>;
   const cv = (v.cashView ?? {}) as Record<string, unknown>;
+  const pr = (v.promise ?? {}) as Record<string, unknown>;
   const cs = collectionsSchema.shape.cashView.shape;
   return {
     ignoredReminder: {
@@ -141,6 +151,10 @@ export function parseCollectionsSettings(value: unknown): CollectionsSettings {
       responseDays: pick(int(1, 30), ir.responseDays, d.ignoredReminder.responseDays),
     },
     paymentLinkValidDays: pick(int(1, 30), v.paymentLinkValidDays, d.paymentLinkValidDays),
+    promise: {
+      maxDaysAhead: pick(int(1, 60), pr.maxDaysAhead, d.promise.maxDaysAhead),
+      maxPerInvoice: pick(int(1, 10), pr.maxPerInvoice, d.promise.maxPerInvoice),
+    },
     cashView: {
       expectedWithinDays: pick(cs.expectedWithinDays, cv.expectedWithinDays, d.cashView.expectedWithinDays),
       dsoPeriodDays: pick(cs.dsoPeriodDays, cv.dsoPeriodDays, d.cashView.dsoPeriodDays),

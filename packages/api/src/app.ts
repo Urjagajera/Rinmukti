@@ -8,6 +8,7 @@ import {
   getBuyerPage,
   getInvoiceReceipt,
   handleGatewayWebhook,
+  makePromise,
   mockLinkState,
   NotFoundError,
   PaymentError,
@@ -70,7 +71,7 @@ export function createApp(opts: ApiOptions) {
   // ---------- invoice payments: the page behind every reminder link ----------
   app.get("/b/:token", async (c) => {
     const token = c.req.param("token");
-    const v = await getBuyerPage(db, token);
+    const v = await getBuyerPage(db, token, now());
     if (!v) return c.html(notFoundPage("Payment page"), 404);
     await recordLinkOpened(db, token, now()); // the buyer responded to the reminder
     return c.html(buyerPage(token, v, istDate(now())));
@@ -85,10 +86,26 @@ export function createApp(opts: ApiOptions) {
       return c.redirect(link.shortUrl, 303);
     } catch (e) {
       if (!(e instanceof PaymentError)) throw e;
-      const v = await getBuyerPage(db, token);
+      const v = await getBuyerPage(db, token, now());
       if (!v) return c.html(notFoundPage("Payment page"), 404);
       const msg = e.message === "nothing to pay" ? "Choose at least one invoice to pay." : e.message;
       return c.html(buyerPage(token, v, istDate(now()), msg), 400);
+    }
+  });
+
+  // The buyer cannot pay today and gives a date. Due dates and terms stay as they are.
+  app.post("/b/:token/promise", async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody({ all: true });
+    const picked = ([] as unknown[]).concat(form.invoice ?? []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+    const v = await getBuyerPage(db, token, now());
+    if (!v) return c.html(notFoundPage("Payment page"), 404);
+    try {
+      await makePromise(db, token, picked, typeof form.date === "string" ? form.date : "", now());
+      return c.redirect(`/b/${encodeURIComponent(token)}`, 303);
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e;
+      return c.html(buyerPage(token, v, istDate(now()), e.message), 400);
     }
   });
 

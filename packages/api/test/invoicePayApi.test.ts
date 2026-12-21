@@ -152,3 +152,30 @@ describe("paying", () => {
     expect(await (await app.request(receipt)).text()).toContain("Not applied to an invoice");
   });
 });
+
+describe("promising a date", () => {
+  it("shows the form, records the date, and an online payment in time keeps the promise", async () => {
+    const b = await buyerWithInvoices();
+    await db.query("update invoices set due_date = $2::date - 3, invoice_date = $2::date - 30, acceptance_date = $2::date - 30 where id = any($1::bigint[])", [b.invoiceIds, ASOF]);
+    const html = await (await app.request(`/b/${b.token}`)).text();
+    expect(html).toContain("Can't pay today?");
+    expect(html).toContain('min="2026-12-17" max="2027-01-01"');
+
+    const picks = b.invoiceIds.map((i) => ["invoice", String(i)] as [string, string]);
+    const bad = await app.request(`/b/${b.token}/promise`, form([...picks, ["date", "2027-06-01"]]));
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain("within the next 15 days");
+
+    const ok = await app.request(`/b/${b.token}/promise`, form([...picks, ["date", "2027-01-01"]]));
+    expect(ok.status).toBe(303);
+    const after = await (await app.request(pathOf(ok))).text();
+    expect(after).toContain("by 1 Jan 2027");
+    expect(after).toContain("Pay all"); // paying earlier stays possible
+    expect((await app.request("/b/doesnotexist1/promise", form([["date", "2026-12-20"]]))).status).toBe(404);
+
+    const pay = await app.request(`/b/${b.token}/pay`, form([["all", "1"]]));
+    await app.request(`${pathOf(pay)}/pay`, { method: "POST" });
+    expect(await n("invoices where id = any($1::bigint[]) and status = 'paid'", [b.invoiceIds])).toBe(b.invoiceIds.length);
+    expect(await n("invoice_promises where status = 'kept'")).toBe(b.invoiceIds.length);
+  });
+});

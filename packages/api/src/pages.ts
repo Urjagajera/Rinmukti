@@ -20,6 +20,8 @@ function page(title: string, body: string) {
   table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
   .err{color:#b03a2e}
+  input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
+  .field{display:block;margin-top:12px}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
   button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
   button.secondary{background:transparent;color:var(--brand);border:1px solid var(--brand)}
@@ -67,8 +69,11 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
   const rows = v.invoices.map((i) => `<tr><td>
       <label>${i.payable ? `<input type="checkbox" name="invoice" value="${i.id}">` : `<input type="checkbox" disabled>`}
       <span><b>${esc(i.number)}</b><br><span class="muted">due ${esc(istDay(i.dueDate))} · ${state(i.dueDate)}${
-        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}</span></span></label>
+        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}${i.promisedOn ? ` · you said you will pay by ${esc(istDay(i.promisedOn))}` : ""}</span></span></label>
     </td><td class="num">${rupees(i.outstandingPaise)}</td></tr>`).join("");
+  const promised = v.invoices.filter((i) => i.promisedOn);
+  const promisable = v.invoices.filter((i) => i.promisable);
+  const lastDate = promised.map((i) => i.promisedOn!).sort().at(-1);
   return page(
     `Pay ${v.sellerName}`,
     `<div class="card">
@@ -79,12 +84,27 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
       <div class="amount">${rupees(v.totalPayablePaise)}</div>
       <div class="muted">due on ${v.invoices.filter((i) => i.payable).length} invoice(s)</div>`}
     </div>
-    ${error ? `<div class="card err">${esc(error)}</div>` : ""}
+    ${error ? `<div class="card err" role="alert">${esc(error)}</div>` : ""}
+    ${promised.length ? `<div class="card"><b class="ok">${esc(v.sellerName)} knows when to expect your payment</b>
+      <div class="muted">${rupees(promised.reduce((s, i) => s + i.outstandingPaise, 0))} by ${esc(istDay(lastDate!))}. Reminders for ${
+        promised.length === 1 ? "this invoice" : "these invoices"} wait until then. You can pay earlier at any time.</div></div>` : ""}
     ${v.invoices.length ? `<form method="post" action="/b/${esc(token)}/pay" class="card">
       <table>${rows}</table>
       ${v.totalPayablePaise >= 100 ? `<button name="all" value="1">Pay all ${rupees(v.totalPayablePaise)} by UPI</button>
       <button class="secondary">Pay selected invoices</button>` : ""}
       <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
+    </form>` : ""}
+    ${promisable.length ? `<form method="post" action="/b/${esc(token)}/promise" class="card">
+      <h1>${promised.length ? "Change the date" : "Can't pay today?"}</h1>
+      <div class="muted">Choose the day you will pay. Reminders stop until then.</div>
+      ${promisable.length === 1
+        ? `<input type="hidden" name="invoice" value="${promisable[0]!.id}"><div style="margin-top:12px"><b>${esc(promisable[0]!.number)}</b> · ${rupees(promisable[0]!.outstandingPaise)}</div>`
+        : `<div style="margin-top:12px">${promisable.map((i) =>
+            `<label style="padding:6px 0"><input type="checkbox" name="invoice" value="${i.id}" checked><span><b>${esc(i.number)}</b> · ${rupees(i.outstandingPaise)}</span></label>`).join("")}</div>`}
+      <label class="field" for="promise-date">I will pay by</label>
+      <input id="promise-date" type="date" name="date" required min="${v.promise.from}" max="${v.promise.until}">
+      <button class="secondary">Tell ${esc(v.sellerName)}</button>
+      <p class="muted">Latest date: ${esc(istDay(v.promise.until))}. This does not change the invoice's due date or terms.</p>
     </form>` : ""}
     ${v.receipts.length ? `<div class="card"><h1>Recent receipts</h1><table>${v.receipts.map((r) =>
       `<tr><td><a href="/ir/${esc(r.token)}">${esc(r.receiptNo)}</a><br><span class="muted">${esc(ist(r.paidAt))}</span></td><td class="num">${rupees(r.amountPaise)}</td></tr>`).join("")}</table></div>` : ""}

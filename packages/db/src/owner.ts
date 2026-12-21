@@ -14,7 +14,7 @@ import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
-import { istDate } from "@rinmukti/core";
+import { addDays, istDate } from "@rinmukti/core";
 import { getReceivables, scoreOpenInvoices, type ReceivablesSummary } from "./invoices";
 import { dispatchReminders, type Outbox } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
@@ -90,9 +90,9 @@ export interface OwnerOverview {
   received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
   openTasks: number;
+  /** Promised payment dates: still ahead, and how the ones decided in the last 30 days went (per invoice). */
+  promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
 }
-
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Ageing buckets from the seller's bucket ends, e.g. [15, 30, 60] -> not yet due, 1-15, 16-30, 31-60, over 60. */
 export function ageingBuckets(ends: number[]): Array<{ bucket: string; lo: number; hi: number }> {
@@ -170,9 +170,18 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
   const tasks = (await db.query<{ n: number }>(
     `select count(*)::int as n from invoice_reminders r join invoices i on i.id = r.invoice_id
       where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null
-        and i.status not in ('paid', 'written_off')`,
+        and i.status not in ('paid', 'written_off', 'promise_to_pay')`,
     [sellerId],
   )).rows[0]!.n;
+
+  const pr = (await db.query<{ n: number; amount: string; kept: number; broken: number }>(
+    `select count(*) filter (where p.status = 'active')::int as n,
+            coalesce(sum(i.amount - i.amount_paid) filter (where p.status = 'active'), 0)::text as amount,
+            count(*) filter (where p.status = 'kept' and p.promised_on > $2::date - 30)::int as kept,
+            count(*) filter (where p.status = 'broken' and p.promised_on > $2::date - 30)::int as broken
+       from invoice_promises p join invoices i on i.id = p.invoice_id where p.seller_id = $1`,
+    [sellerId, asOf],
+  )).rows[0]!;
 
   return {
     asOf,
@@ -183,6 +192,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     received: { last30Days: Number(received.total), viaGateway30Days: Number(received.gateway), payments30Days: received.n },
     reminders: { messages7Days: rem.sent, linkOpened7Days: rem.opened, paidWithin7Days: rem.paid, buyersOptedOut: optedOut },
     openTasks: tasks,
+    promises: { invoices: pr.n, amount: Number(pr.amount), kept30Days: pr.kept, broken30Days: pr.broken },
   };
 }
 

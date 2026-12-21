@@ -119,11 +119,11 @@ export default async function OwnerOverviewPage() {
           )}
         </div>
         <div className="card">
-          <h2>Reminders, last 7 days</h2>
+          <h2>Reminders and promises</h2>
           <table>
             <tbody>
               <tr>
-                <td>Messages sent</td>
+                <td>Messages sent, last 7 days</td>
                 <td className="num">{r.messages7Days}</td>
               </tr>
               <tr>
@@ -136,6 +136,21 @@ export default async function OwnerOverviewPage() {
                 <td>Paid within 7 days of a reminder</td>
                 <td className="num">
                   {r.paidWithin7Days} <span className="hint">({pct(r.messages7Days ? r.paidWithin7Days / r.messages7Days : null)})</span>
+                </td>
+              </tr>
+              <tr>
+                <td>Buyers have promised a date</td>
+                <td className="num">
+                  {inr(o.promises.amount)}{" "}
+                  <span className="hint">
+                    ({o.promises.invoices} {o.promises.invoices === 1 ? "invoice" : "invoices"})
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td>Promised dates kept / missed, last 30 days</td>
+                <td className="num">
+                  {o.promises.kept30Days} / {o.promises.broken30Days}
                 </td>
               </tr>
               <tr>

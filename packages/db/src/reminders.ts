@@ -158,6 +158,8 @@ export async function dispatchReminders(
             i.msmed_applies, i.s43bh_applies, i.statutory_due_date::text
        from invoice_reminders r join invoices i on i.id = r.invoice_id
       where i.seller_id = $1 and r.status = 'planned' and r.planned_for <= $2::date
+        -- The buyer gave a date: wait for it.
+        and not exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date)
       order by r.invoice_id, r.planned_for, r.offset_days`,
     [sellerId, today],
   )).rows;
@@ -370,19 +372,22 @@ export interface OwnerTask {
   /** Planned date of the escalation step. */
   plannedFor: string;
   buyerCode: string;
+  /** Date the buyer last promised and missed for this invoice. */
+  missedPromise: string | null;
 }
 
-/** Escalations waiting for the seller, for open invoices only. */
+/** Escalations waiting for the seller, for open invoices only. Hidden while a promised date is still ahead. */
 export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask[]> {
   const r = await db.query<{
     id: number; invoice_number: string; name: string; phone: string; outstanding: string; due_date: string;
     statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
-    planned_for: string; buyer_code: string;
+    planned_for: string; buyer_code: string; missed: string | null;
   }>(
     `select r.id, i.invoice_number, b.name, b.phone, r.planned_for::text, b.buyer_code, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
-            i.statutory_due_date::text, i.msmed_applies, r.decided_at
+            i.statutory_due_date::text, i.msmed_applies, r.decided_at,
+            (select max(p.promised_on)::text from invoice_promises p where p.invoice_id = i.id and p.status = 'broken') as missed
        from invoice_reminders r join invoices i on i.id = r.invoice_id join buyers b on b.id = i.buyer_id
-      where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null and i.status not in ('paid', 'written_off')
+      where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null and i.status not in ('paid', 'written_off', 'promise_to_pay')
       order by r.decided_at, r.id`,
     [sellerId],
   );
@@ -398,6 +403,7 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
     createdOn: istDate(new Date(x.decided_at)),
     plannedFor: x.planned_for,
     buyerCode: x.buyer_code,
+    missedPromise: x.missed,
   }));
 }
 
@@ -425,11 +431,11 @@ export async function getTaskWhatsAppOffers(
             (i.amount - i.amount_paid)::text as outstanding, i.due_date::text, i.statutory_due_date::text,
             i.msmed_applies, i.s43bh_applies
        from buyers b join sellers s on s.id = b.seller_id
-       left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off', 'disputed') and i.due_date < $2::date
+       left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off', 'disputed', 'promise_to_pay') and i.due_date < $2::date
       where b.seller_id = $1
         and exists (select 1 from invoice_reminders r join invoices t on t.id = r.invoice_id
                      where t.buyer_id = b.id and r.status = 'owner_action' and r.owner_done_at is null
-                       and t.status not in ('paid', 'written_off'))
+                       and t.status not in ('paid', 'written_off', 'promise_to_pay'))
       order by b.id, i.due_date, i.id`,
     [sellerId, asOf],
   )).rows;

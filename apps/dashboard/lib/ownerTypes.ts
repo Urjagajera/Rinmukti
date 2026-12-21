@@ -33,6 +33,7 @@ export interface OwnerOverview {
   received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
   openTasks: number;
+  promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
 }
 
 export interface Receivable {
@@ -51,6 +52,7 @@ export interface Receivable {
   expectedPayDate: string | null;
   statutoryDueDate: string | null;
   s43bhApplies: boolean;
+  promisedOn: string | null;
 }
 
 export interface BuyerRow {
@@ -82,6 +84,8 @@ export interface OwnerTask {
   msmedApplies: boolean;
   createdOn: string;
   plannedFor: string;
+  /** Date the buyer last promised and missed for this invoice. */
+  missedPromise: string | null;
   /** Link that opens WhatsApp with the message written, or why it is not offered. */
   whatsapp: { url: string } | { blocked: "opted_out" | "no_consent" | "nothing_overdue" };
 }
@@ -169,6 +173,7 @@ export interface SellerSettings {
   collections: {
     ignoredReminder: { lookbackDays: number; responseDays: number };
     paymentLinkValidDays: number;
+    promise: { maxDaysAhead: number; maxPerInvoice: number };
     cashView: {
       expectedWithinDays: number;
       dsoPeriodDays: number;

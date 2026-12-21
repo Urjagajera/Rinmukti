@@ -8,11 +8,12 @@
  * unallocated credit for the seller to sort out, never silently dropped.
  */
 import { randomBytes } from "node:crypto";
-import { istDate } from "@rinmukti/core";
+import { addDays, istDate } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import type { PaymentGateway, WebhookResult } from "./payments";
 import { PaymentError } from "./payments";
+import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -29,6 +30,10 @@ export interface BuyerInvoiceView {
   outstandingPaise: number;
   status: string;
   payable: boolean;
+  /** Date the buyer has promised, if any. */
+  promisedOn: string | null;
+  /** The buyer may (still) choose a date for this invoice. */
+  promisable: boolean;
 }
 
 export interface BuyerPageView {
@@ -37,6 +42,8 @@ export interface BuyerPageView {
   contactName: string | null;
   invoices: BuyerInvoiceView[];
   totalPayablePaise: number;
+  /** Dates the buyer may choose from. */
+  promise: { from: string; until: string };
   receipts: Array<{ receiptNo: string; token: string; amountPaise: number; paidAt: string }>;
 }
 
@@ -51,18 +58,27 @@ async function buyerByToken(db: Db, token: string) {
 }
 
 /** What the buyer sees behind the reminder link: every unsettled invoice and recent receipts. */
-export async function getBuyerPage(db: Db, token: string): Promise<BuyerPageView | null> {
+export async function getBuyerPage(db: Db, token: string, now = new Date()): Promise<BuyerPageView | null> {
   const b = await buyerByToken(db, token);
   if (!b) return null;
-  const inv = await db.query<{ id: number; invoice_number: string; invoice_date: string; due_date: string; amount: string; paid: string; status: string }>(
+  const today = istDate(now);
+  const { maxDaysAhead, maxPerInvoice } = (await loadSellerSettings(db, Number(b.seller_id))).collections.promise;
+  const until = addDays(today, maxDaysAhead);
+  const inv = await db.query<{
+    id: number; invoice_number: string; invoice_date: string; due_date: string; amount: string; paid: string; status: string;
+    promised_on: string | null; made: number;
+  }>(
     `select id, invoice_number, invoice_date::text, due_date::text, (amount * 100)::bigint::text as amount,
-            (amount_paid * 100)::bigint::text as paid, status::text as status
+            (amount_paid * 100)::bigint::text as paid, status::text as status,
+            (select p.promised_on::text from invoice_promises p where p.invoice_id = invoices.id and p.status = 'active') as promised_on,
+            (select count(*)::int from invoice_promises p where p.invoice_id = invoices.id) as made
        from invoices where buyer_id = $1 and status not in ('paid', 'written_off') order by due_date, id`,
     [b.id],
   );
   const invoices = inv.rows.map((r) => {
     const amountPaise = Number(r.amount);
     const paidPaise = Number(r.paid);
+    const payable = PAYABLE.includes(r.status) && amountPaise - paidPaise >= 100;
     return {
       id: Number(r.id),
       number: r.invoice_number,
@@ -72,7 +88,9 @@ export async function getBuyerPage(db: Db, token: string): Promise<BuyerPageView
       paidPaise,
       outstandingPaise: amountPaise - paidPaise,
       status: r.status,
-      payable: PAYABLE.includes(r.status) && amountPaise - paidPaise >= 100,
+      payable,
+      promisedOn: r.promised_on,
+      promisable: payable && r.due_date <= until && Number(r.made) < maxPerInvoice,
     };
   });
   const rec = await db.query<{ receipt_no: string; receipt_token: string; amount: string; paid_at: Date | string }>(
@@ -86,6 +104,7 @@ export async function getBuyerPage(db: Db, token: string): Promise<BuyerPageView
     contactName: b.contact_name,
     invoices,
     totalPayablePaise: invoices.filter((i) => i.payable).reduce((s, i) => s + i.outstandingPaise, 0),
+    promise: { from: today, until },
     receipts: rec.rows.map((r) => ({
       receiptNo: r.receipt_no,
       token: r.receipt_token,
@@ -114,7 +133,7 @@ export async function createInvoicePaymentLink(
   choice: number[] | "all",
   now = new Date(),
 ): Promise<InvoiceLinkView> {
-  const page = await getBuyerPage(db, token);
+  const page = await getBuyerPage(db, token, now);
   const b = await buyerByToken(db, token);
   if (!page || !b) throw new PaymentError("payment link not found");
   const payable = page.invoices.filter((i) => i.payable);
@@ -262,6 +281,7 @@ export async function postInvoiceGatewayPayment(
     [link.id, linkPaid, linkPaid >= Number(link.amount) ? "paid" : "partially_paid"],
   );
 
+  await settlePromises(tx, Number(link.seller_id), paidOn);
   // Settled invoices leave the reminder plan straight away.
   await planInvoiceReminders(tx, Number(link.seller_id));
 

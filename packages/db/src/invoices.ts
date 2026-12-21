@@ -18,6 +18,7 @@ import {
 } from "@rinmukti/core";
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
+import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -207,6 +208,7 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
   )).rows[0];
   if (!seller) throw new Error(`seller ${sellerId} not found`);
 
+  await settlePromises(db, sellerId, asOf);
   const open = (await db.query<OpenInvoiceRow>(
     `select id, buyer_id, amount::text, amount_paid::text, due_date::text, acceptance_date::text, agreed_due_date::text
        from invoices where seller_id = $1 and status not in ('paid', 'written_off')`,
@@ -239,6 +241,18 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
     [sellerId, asOf, lookbackDays, responseDays],
   )).rows;
   const ignoredByBuyer = new Map(ignored.map((r) => [Number(r.buyer_id), Number(r.n)]));
+  // A missed date counts once per buyer and date, however many invoices it covered.
+  const broken = (await db.query<{ buyer_id: number; n: number }>(
+    `select buyer_id, count(distinct promised_on)::int as n from invoice_promises
+      where seller_id = $1 and status = 'broken' and promised_on > $2::date - $3::int group by buyer_id`,
+    [sellerId, asOf, lookbackDays],
+  )).rows;
+  const brokenByBuyer = new Map(broken.map((r) => [Number(r.buyer_id), Number(r.n)]));
+  const promised = (await db.query<{ invoice_id: number; promised_on: string }>(
+    "select invoice_id, promised_on::text from invoice_promises where seller_id = $1 and status = 'active'",
+    [sellerId],
+  )).rows;
+  const promisedByInvoice = new Map(promised.map((r) => [Number(r.invoice_id), r.promised_on]));
   const overdueByBuyer = new Map<number, string[]>(); // buyer -> ids of open invoices past due
   for (const o of open) {
     if (o.due_date < asOf) overdueByBuyer.set(Number(o.buyer_id), [...(overdueByBuyer.get(Number(o.buyer_id)) ?? []), String(o.id)]);
@@ -253,9 +267,15 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
       history: historyByBuyer.get(Number(o.buyer_id)) ?? [],
       otherOverdueCount: others.length,
       ignoredReminders: ignoredByBuyer.get(Number(o.buyer_id)) ?? 0,
-      brokenPromises: 0, // invoice promises to pay: a later module
+      brokenPromises: brokenByBuyer.get(Number(o.buyer_id)) ?? 0,
     };
     const result = scoreLatePayment(input, cfg);
+    // Expect the money on the promised date, unless this buyer recently missed one: then the later of the two.
+    const promisedOn = promisedByInvoice.get(Number(o.id));
+    const expectedPayDate =
+      promisedOn && (input.brokenPromises === 0 || !result.expectedPayDate || result.expectedPayDate < promisedOn)
+        ? promisedOn
+        : result.expectedPayDate;
     const terms = statutoryTerms({
       acceptanceDate: o.acceptance_date,
       agreedDueDate: o.agreed_due_date,
@@ -266,13 +286,13 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
     await db.query(
       `update invoices set late_score = $2, late_band = $3, expected_pay_date = $4, statutory_due_date = $5,
          msmed_applies = $6, s43bh_applies = $7, scored_at = now() where id = $1`,
-      [o.id, result.score, result.band, result.expectedPayDate, terms.statutoryDueDate, terms.msmedApplies, terms.section43BhApplies],
+      [o.id, result.score, result.band, expectedPayDate, terms.statutoryDueDate, terms.msmedApplies, terms.section43BhApplies],
     );
     await db.query(
       `insert into invoice_scores (invoice_id, rule_version, as_of, score, band, reasons, expected_pay_date,
          statutory_due_date, inputs) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [o.id, LATE_PAY_RULE_VERSION, asOf, result.score, result.band, JSON.stringify(result.reasons),
-       result.expectedPayDate, terms.statutoryDueDate, JSON.stringify({ ...input, history: input.history.length })],
+       expectedPayDate, terms.statutoryDueDate, JSON.stringify({ ...input, history: input.history.length })],
     );
   }
   await planInvoiceReminders(db, sellerId);
@@ -295,6 +315,8 @@ export interface ReceivableItem {
   expectedPayDate: string | null;
   statutoryDueDate: string | null;
   s43bhApplies: boolean;
+  /** Date the buyer promised to pay, while that promise is active. */
+  promisedOn: string | null;
 }
 
 export interface ReceivablesSummary {
@@ -334,11 +356,12 @@ export async function getReceivables(
   const rows = await db.query<{
     id: number; invoice_number: string; buyer_code: string; name: string; city: string; due_date: string;
     days_to_due: number; outstanding: string; status: string; late_score: string; late_band: RiskBand;
-    expected_pay_date: string | null; statutory_due_date: string | null; s43bh_applies: boolean; reasons: Reason[] | null;
+    expected_pay_date: string | null; statutory_due_date: string | null; s43bh_applies: boolean; reasons: Reason[] | null; promised_on: string | null;
   }>(
     `select i.id, i.invoice_number, b.buyer_code, b.name, b.city, i.due_date::text, (i.due_date - $2::date) as days_to_due,
             (i.amount - i.amount_paid)::text as outstanding, i.status::text as status, i.late_score::text, i.late_band,
             i.expected_pay_date::text, i.statutory_due_date::text, coalesce(i.s43bh_applies, false) as s43bh_applies,
+            (select p.promised_on::text from invoice_promises p where p.invoice_id = i.id and p.status = 'active') as promised_on,
             (select s.reasons from invoice_scores s where s.invoice_id = i.id order by s.id desc limit 1) as reasons
        from invoices i join buyers b on b.id = i.buyer_id
       where i.seller_id = $1 and i.status not in ('paid', 'written_off') ${bandFilter}
@@ -377,6 +400,7 @@ export async function getReceivables(
       expectedPayDate: r.expected_pay_date,
       statutoryDueDate: r.statutory_due_date,
       s43bhApplies: r.s43bh_applies,
+      promisedOn: r.promised_on,
     })),
     summary: {
       openInvoices: totals.n,
