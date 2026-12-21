@@ -1,98 +1,144 @@
 import Link from "next/link";
-import { Status, Tile } from "@/components/charts";
-import { AmountBars, CashHeadline, contactText, day, dueText } from "@/components/owner";
-import { inr, pct } from "@/lib/format";
+import { contactText, day, dueText } from "@/components/owner";
+import { TodayLine } from "@/components/TodayLine";
+import { inr, inrWords, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { CashView, OwnerOverview, Receivable, SettingsResponse } from "@/lib/ownerTypes";
+import type { CashForecast, CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse } from "@/lib/ownerTypes";
+
+const CALLS_SHOWN = 4;
+
+/** The cash warning and the calls that would fix it. */
+function CashPanel({ f }: { f: CashForecast }) {
+  const c = f.level === "short" ? f.expected : f.careful;
+  const buyers = f.call?.buyers ?? [];
+  const names = buyers.slice(0, 3).map((b) => b.buyerName).join(", ") + (buyers.length > 3 ? ` and ${buyers.length - 3} more` : "");
+  const when = c.shortOn === f.today ? "today" : `from ${day(c.shortOn)}`;
+  const target = f.keepAtLeast > 0 ? `below the ${inr(f.keepAtLeast)} you want to keep` : "short";
+  return (
+    <section className="panel" aria-label="Cash warning">
+      <div>
+        <h2>
+          {f.level === "short" ? "You will be" : "You could be"} {target} {when}
+        </h2>
+        <p>
+          {f.level === "at_risk" && "If likely-late buyers do not pay, you"}
+          {f.level === "short" && "You"} need {inrWords(c.gap)} more by {day(c.lowestOn)}.{" "}
+          {buyers.length === 0
+            ? "No due bill can cover this."
+            : f.call!.enough
+              ? `${buyers.length === 1 ? "One call" : `${buyers.length} calls`} can cover it: ${names} ${buyers.length === 1 ? "owes" : "owe"} ${inrWords(f.call!.total)}.`
+              : `Start with ${names}: ${inrWords(f.call!.total)} is due, but it will not be enough.`}
+        </p>
+      </div>
+      <Link className="button" href="/cash">
+        See who to call
+      </Link>
+    </section>
+  );
+}
 
 export default async function OwnerOverviewPage() {
-  const [o, top, { settings }, cash] = await Promise.all([
+  const [o, top, { settings }, cash, { tasks }] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
     ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
     ownerGet<SettingsResponse>("/api/owner/settings"),
     ownerGet<CashView>("/api/owner/cash"),
+    ownerGet<{ tasks: OwnerTask[] }>("/api/owner/tasks"),
   ]);
   const s = o.summary;
   const r = o.reminders;
-  const overdueShare = s.outstanding ? s.overdue / s.outstanding : null;
+  const f = cash.forecast;
+  const daysLate = (due: string) => Math.round((Date.parse(o.asOf) - Date.parse(due)) / 86_400_000);
 
   return (
     <>
-      <div className="topbar">
-        <div>
-          <h1>Overview</h1>
-          <p className="sub">As of {day(o.asOf)} · money in counts only books entries and gateway-confirmed payments</p>
-        </div>
-      </div>
+      <h1 className="sr-only">Today</h1>
+      <TodayLine o={o} />
 
-      {cash.forecast && cash.forecast.level !== "ok" && (
-        <CashHeadline f={cash.forecast}>
-          <Link href="/cash">See who to call</Link>
-        </CashHeadline>
-      )}
-      {!cash.forecast && (
-        <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
+      {f && f.level !== "ok" && <CashPanel f={f} />}
+      {!f && (
+        <p style={{ margin: "20px 0" }}>
           Want a warning before cash runs short? <Link href="/cash">Enter your bank balance and payments</Link>
         </p>
       )}
       {cash.balance?.askAgain && (
-        <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
+        <p style={{ margin: "20px 0" }}>
           Your bank balance is {cash.balance.age} days old. <Link href="/cash">Update it</Link>
         </p>
       )}
 
-      {o.openTasks > 0 && (
-        <div className="banner warning">
-          <Status level="warning">
-            {o.openTasks} {o.openTasks === 1 ? "invoice needs" : "invoices need"} a call or a decision from you.
-          </Status>{" "}
-          <Link href="/tasks">Open your tasks</Link>
-        </div>
-      )}
-
-      <section className="grid tiles" aria-label="Key figures">
-        <Tile label="Buyers owe you" value={inr(s.outstanding, { compact: true })} note={`${s.openInvoices} open invoices`} />
-        <Tile label="Already late" value={inr(s.overdue, { compact: true })} note={`${pct(overdueShare)} of what you are owed`} />
-        <Tile
-          label="Likely to be late"
-          value={inr(s.atRisk, { compact: true })}
-          note={<Status level={s.atRisk > 0 ? "critical" : "good"}>{`${top.items.length} invoices flagged`}</Status>}
-        />
-        <Tile label={`Expected in next ${s.expectedWithinDays} days`} value={inr(s.expectedSoon, { compact: true })} note="From each buyer's payment history" />
-        <Tile label="Days to get paid (DSO)" value={s.dso === null ? "—" : `${s.dso.toFixed(0)} days`} note={`Last ${s.dsoPeriodDays} days of sales`} />
-        <Tile
-          label="Received, last 30 days"
-          value={inr(o.received.last30Days, { compact: true })}
-          note={`${o.received.payments30Days} payments · ${inr(o.received.viaGateway30Days, { compact: true })} via reminder link`}
-        />
-      </section>
-
-      <section className="grid two" style={{ marginTop: 16 }}>
-        <div className="card">
-          <h2>How late is the money?</h2>
-          <AmountBars
-            label="Amount owed by how late it is"
-            countLabel="invoices"
-            rows={o.ageing.map((a) => ({ name: a.bucket, amount: a.amount, count: a.invoices }))}
-          />
-          {o.pastStatutory.invoices > 0 && (
-            <p className="hint" style={{ marginTop: 12 }}>
-              {o.pastStatutory.invoices} invoices ({inr(o.pastStatutory.amount)}) are past the MSMED Act 45-day limit: the buyer owes
-              interest under s.16 and you can file a case on the MSME Online Dispute Resolution (ODR) portal.
-            </p>
-          )}
-        </div>
-        <div className="card">
-          <h2>Cash expected, next {o.expectedByWeek.length} weeks</h2>
-          <AmountBars
-            label="Expected payments by week"
-            rows={o.expectedByWeek.map((w, i) => ({ name: i === 0 ? "This week" : `From ${day(w.weekStart)}`, amount: w.amount }))}
-          />
-          <p className="hint" style={{ marginTop: 12 }}>
-            An estimate from each buyer&apos;s past delays, not a promise. Late invoices are counted in this week.
+      <section style={{ marginTop: 28 }}>
+        <h2>Calls for today</h2>
+        {tasks.length === 0 ? (
+          <p className="hint">Nothing waiting for you. Reminders are doing their part.</p>
+        ) : (
+          <ul className="todo">
+            {tasks.slice(0, CALLS_SHOWN).map((t) => (
+              <li key={t.reminderId}>
+                <div>
+                  <strong>{t.buyerName}</strong> <span className="hint">{t.invoiceNumber}</span>
+                  <br />
+                  <span className="late-tag">
+                    {t.missedPromise ? `Missed the promised ${day(t.missedPromise)}` : dueText(-daysLate(t.dueDate)).replace(" d ", " days ")}
+                  </span>
+                </div>
+                <span className="amt">{inr(t.outstanding)}</span>
+                {t.buyerPhone ? (
+                  <a className="button ghost" href={`tel:${t.buyerPhone}`} aria-label={`Call ${t.buyerName}`}>
+                    Call
+                  </a>
+                ) : (
+                  <Link className="button ghost" href="/buyers" aria-label={`Add a phone number for ${t.buyerName}`}>
+                    Add phone
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {tasks.length > 0 && (
+          <p style={{ margin: "4px 0 0" }}>
+            <Link href="/tasks">{tasks.length > CALLS_SHOWN ? `See all ${tasks.length} and note what you did` : "Note what you did"}</Link>
           </p>
-        </div>
+        )}
       </section>
+
+      <dl className="facts">
+        <div>
+          <dt>Buyers owe you</dt>
+          <dd>
+            <b>{inrWords(s.outstanding)}</b>
+            <span>{s.openInvoices} open bills</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Likely to be late</dt>
+          <dd>
+            <b>{inrWords(s.atRisk)}</b>
+            <span>{top.items.length} bills flagged</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Received, last 30 days</dt>
+          <dd>
+            <b>{inrWords(o.received.last30Days)}</b>
+            <span>{inr(o.received.viaGateway30Days, { compact: true })} through reminder links</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Days to get paid</dt>
+          <dd>
+            <b>{s.dso === null ? "—" : `${s.dso.toFixed(0)} days`}</b>
+            <span>Last {s.dsoPeriodDays} days of sales</span>
+          </dd>
+        </div>
+      </dl>
+      {o.pastStatutory.invoices > 0 && (
+        <p className="hint">
+          {o.pastStatutory.invoices} bills ({inr(o.pastStatutory.amount)}) are past the MSMED Act 45-day limit: the buyer owes
+          interest under s.16 and you can file a case on the MSME Online Dispute Resolution (ODR) portal.
+        </p>
+      )}
 
       <section className="grid two" style={{ marginTop: 16 }}>
         <div className="card scroll-x">

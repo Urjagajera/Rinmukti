@@ -89,7 +89,9 @@ describe("owner views", () => {
     expect(sum(o.ageing.map((a) => a.invoices))).toBe(o.summary.openInvoices);
     expect(o.summary.overdue).toBeCloseTo(o.summary.outstanding - o.ageing[0]!.amount, 2);
     expect(o.expectedByWeek).toHaveLength(4);
-    expect(sum(o.expectedByWeek.map((w) => w.amount))).toBeLessThanOrEqual(o.summary.outstanding);
+    // A late bill is late, never also "coming": the weeks can hold at most what is not yet due.
+    expect(sum(o.expectedByWeek.map((w) => w.amount))).toBeGreaterThan(0);
+    expect(sum(o.expectedByWeek.map((w) => w.amount))).toBeLessThanOrEqual(o.ageing[0]!.amount);
     expect(o.reminders.messages7Days).toBeGreaterThan(0);
     expect(o.received.last30Days).toBeGreaterThanOrEqual(0);
   });

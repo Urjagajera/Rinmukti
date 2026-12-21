@@ -83,7 +83,7 @@ export interface OwnerOverview {
   asOf: string;
   summary: ReceivablesSummary;
   ageing: AgeingBucket[];
-  /** Open money by the week it is expected, from each invoice's expected pay date. */
+  /** Bills not yet late, by the week the money is expected. Late bills are only in the ageing buckets, so no bill counts twice. */
   expectedByWeek: Array<{ weekStart: string; amount: number }>;
   /** Open invoices past the MSMED s.15 date (only for invoices where MSMED applies). */
   pastStatutory: { invoices: number; amount: number };
@@ -128,7 +128,8 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
   const byWeek = (await db.query<{ w: number; amount: string }>(
     `select floor((greatest(expected_pay_date, $2::date) - $2::date) / 7)::int as w,
             sum(amount - amount_paid)::text as amount
-       from invoices where ${open} and expected_pay_date is not null and expected_pay_date < $2::date + $3::int
+       from invoices where ${open} and due_date >= $2::date
+        and expected_pay_date is not null and expected_pay_date < $2::date + $3::int
       group by 1`,
     [sellerId, asOf, cashView.weeksAhead * 7],
   )).rows;

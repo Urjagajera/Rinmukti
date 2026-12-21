@@ -1,6 +1,9 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { Logo } from "@/components/Logo";
+import { MoreMenu } from "@/components/MoreMenu";
 import { NavLinks } from "@/components/NavLinks";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { OWNER_COOKIE, ownerGet } from "@/lib/ownerApi";
@@ -15,43 +18,52 @@ async function signOut() {
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
   const [me, o] = await Promise.all([ownerGet<Owner>("/api/owner/me"), ownerGet<OwnerOverview>("/api/owner/overview")]);
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
-  const links = [
-    { href: "/", label: "Overview" },
-    { href: "/receivables", label: "Who owes what" },
-    { href: "/cash", label: "Cash ahead" },
-    { href: "/cash-cycle", label: "Cash cycle" },
-    { href: "/tasks", label: o.openTasks ? `Your tasks (${o.openTasks})` : "Your tasks" },
+  const main = [
+    { href: "/", label: "Today" },
+    { href: "/receivables", label: "Bills" },
+    { href: "/cash", label: "Cash" },
     { href: "/buyers", label: "Buyers" },
-    { href: "/activity", label: "Payments & reminders" },
-    { href: "/upload", label: "Upload invoices" },
+    { href: "/tasks", label: "Calls", count: o.openTasks },
+  ];
+  const more = [
+    { href: "/upload", label: "Upload bills" },
+    { href: "/activity", label: "Payments and reminders" },
+    { href: "/cash-cycle", label: "Cash cycle" },
     { href: "/settings", label: "Settings" },
   ];
   return (
-    <div className="shell">
-      <nav className="nav" aria-label="Main">
-        <div className="brand">
-          Rinmukti<small>Get paid on time</small>
-        </div>
-        <Suspense>
-          <NavLinks links={links} />
-        </Suspense>
-        <div className="who">
-          <div style={{ color: "var(--text)", fontWeight: 600 }}>{me.legalName}</div>
-          <div>
-            {me.ownerName ? `${me.ownerName} · ` : ""}
-            {me.code}
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-            <ThemeToggle initial={theme} />
-            <form action={signOut}>
-              <button className="ghost" type="submit" style={{ padding: "4px 10px" }}>
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </nav>
+    <>
+      <header className="top">
+        <Link href="/" className="home">
+          <Logo />
+        </Link>
+        <nav aria-label="Main">
+          <Suspense>
+            <NavLinks links={main} />
+          </Suspense>
+          <MoreMenu>
+            <Suspense>
+              <NavLinks links={more} />
+            </Suspense>
+            <div className="who">
+              <strong>{me.legalName}</strong>
+              <div>
+                {me.ownerName ? `${me.ownerName} · ` : ""}
+                {me.code}
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                <ThemeToggle initial={theme} />
+                <form action={signOut}>
+                  <button className="ghost" type="submit" style={{ padding: "4px 10px" }}>
+                    Sign out
+                  </button>
+                </form>
+              </div>
+            </div>
+          </MoreMenu>
+        </nav>
+      </header>
       <main className="main">{children}</main>
-    </div>
+    </>
   );
 }
