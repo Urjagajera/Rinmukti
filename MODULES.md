@@ -15,6 +15,6 @@
 | M11 | MSME owner dashboard: owner sign-in, cash position, receivables and ageing, buyers and contact rules, owner tasks, payments, invoice upload; lender pages moved under /lender | done |
 | M12 | Build to Lead finish (no deployment): late invoices never shown as on track, cash-cycle measures (DSO by month, before vs after Rinmukti, days saved), send reminders now from the dashboard, wording and checklist cleanup | done |
 | M13 | MSME-only repo: lender app moved out (kept at git tag lender-version); shared base schema, payments and helpers split from the lender code | done |
-| M14 | Settings per business, and Round 2 readiness: no fixed business rules in code, current law wording, wrong-PIN limit, hosted PostgreSQL support, go-online guide | in progress |
+| M14 | Settings per business, and Round 2 readiness: no fixed business rules in code, current law wording, wrong-PIN limit, hosted PostgreSQL support, go-online guide | done |
 
 M1-M7 were built for the lender version. That app is kept at git tag `lender-version`.
