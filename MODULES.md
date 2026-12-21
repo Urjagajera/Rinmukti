@@ -17,5 +17,6 @@
 | M13 | MSME-only repo: lender app moved out (kept at git tag lender-version); shared base schema, payments and helpers split from the lender code | done |
 | M14 | Settings per business, and Round 2 readiness: no fixed business rules in code, current law wording, wrong-PIN limit, hosted PostgreSQL support, go-online guide | done |
 | M15 | Send on WhatsApp: the owner messages a buyer from their own WhatsApp with the text and payment link already written; consent and opt-out respected | done |
+| M16 | Promise to pay: a buyer who cannot pay today picks a date on the payment page; reminders pause until then; a missed date raises the score and gives the owner a call task | in progress |
 
 M1-M7 were built for the lender version. That app is kept at git tag `lender-version`.
