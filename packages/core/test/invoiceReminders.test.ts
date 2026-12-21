@@ -104,7 +104,7 @@ describe("renderReminderMessage", () => {
   });
 
   it("adds the statutory lines only for a statutory message from an eligible seller", () => {
-    expect(renderReminderMessage({ ...msg, tone: "STATUTORY" })).toMatch(/MSMED Act 2006[\s\S]*43B\(h\)/);
+    expect(renderReminderMessage({ ...msg, tone: "STATUTORY" })).toMatch(/MSMED Act 2006[\s\S]*37\(2\)\(g\)[\s\S]*43B\(h\)/);
     expect(renderReminderMessage({ ...msg, tone: "STATUTORY", statutory: { msmed: false, s43bh: false } })).not.toContain("MSMED");
   });
 

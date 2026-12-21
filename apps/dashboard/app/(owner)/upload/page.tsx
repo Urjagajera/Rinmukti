@@ -1,15 +1,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ownerPost } from "@/lib/ownerApi";
+import { maxUploadMb } from "@/lib/limits";
 import type { ImportResult } from "@/lib/ownerTypes";
-
-const MAX_BYTES = 4 * 1024 * 1024;
 
 async function upload(formData: FormData) {
   "use server";
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) redirect("/upload?error=" + encodeURIComponent("Choose a CSV file first."));
-  if (file.size > MAX_BYTES) redirect("/upload?error=" + encodeURIComponent("The file is over 4 MB. Split it and upload each part."));
+  const mb = maxUploadMb();
+  if (file.size > mb * 1_000_000) redirect("/upload?error=" + encodeURIComponent(`The file is over ${mb} MB. Split it and upload each part.`));
   const r = await ownerPost<ImportResult>("/api/owner/invoices/import", { fileName: file.name.slice(0, 200), csv: await file.text() });
   if (!r.ok || !r.data) redirect("/upload?error=" + encodeURIComponent(r.message ?? "The file could not be read."));
   revalidatePath("/", "layout");

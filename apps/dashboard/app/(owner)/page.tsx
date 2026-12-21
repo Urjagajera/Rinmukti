@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Status, Tile } from "@/components/charts";
-import { AmountBars, day, dueText } from "@/components/owner";
+import { AmountBars, contactText, day, dueText } from "@/components/owner";
 import { inr, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { OwnerOverview, Receivable } from "@/lib/ownerTypes";
+import type { OwnerOverview, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 
 export default async function OwnerOverviewPage() {
-  const [o, top] = await Promise.all([
+  const [o, top, { settings }] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
     ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
+    ownerGet<SettingsResponse>("/api/owner/settings"),
   ]);
   const s = o.summary;
   const r = o.reminders;
@@ -40,8 +41,8 @@ export default async function OwnerOverviewPage() {
           value={inr(s.atRisk, { compact: true })}
           note={<Status level={s.atRisk > 0 ? "critical" : "good"}>{`${top.items.length} invoices flagged`}</Status>}
         />
-        <Tile label="Expected in next 30 days" value={inr(s.expectedIn30Days, { compact: true })} note="From each buyer's payment history" />
-        <Tile label="Days to get paid (DSO)" value={s.dso90 === null ? "—" : `${s.dso90.toFixed(0)} days`} note="Last 90 days of sales" />
+        <Tile label={`Expected in next ${s.expectedWithinDays} days`} value={inr(s.expectedSoon, { compact: true })} note="From each buyer's payment history" />
+        <Tile label="Days to get paid (DSO)" value={s.dso === null ? "—" : `${s.dso.toFixed(0)} days`} note={`Last ${s.dsoPeriodDays} days of sales`} />
         <Tile
           label="Received, last 30 days"
           value={inr(o.received.last30Days, { compact: true })}
@@ -60,12 +61,12 @@ export default async function OwnerOverviewPage() {
           {o.pastStatutory.invoices > 0 && (
             <p className="hint" style={{ marginTop: 12 }}>
               {o.pastStatutory.invoices} invoices ({inr(o.pastStatutory.amount)}) are past the MSMED Act 45-day limit: the buyer owes
-              interest under s.16 and you can file on MSME Samadhaan.
+              interest under s.16 and you can file a case on the MSME Online Dispute Resolution (ODR) portal.
             </p>
           )}
         </div>
         <div className="card">
-          <h2>Cash expected, next 4 weeks</h2>
+          <h2>Cash expected, next {o.expectedByWeek.length} weeks</h2>
           <AmountBars
             label="Expected payments by week"
             rows={o.expectedByWeek.map((w, i) => ({ name: i === 0 ? "This week" : `From ${day(w.weekStart)}`, amount: w.amount }))}
@@ -144,8 +145,8 @@ export default async function OwnerOverviewPage() {
             </tbody>
           </table>
           <p className="hint" style={{ marginTop: 8 }}>
-            Reminders go out only 10:00–19:00 IST, at most one a day per buyer, with every due invoice in one message.{" "}
-            <Link href="/activity">See messages</Link>
+            Reminders go out only {contactText(settings.contact)}, with every due invoice in one message.{" "}
+            <Link href="/activity">See messages</Link> · <Link href="/settings">Change the rules</Link>
           </p>
         </div>
       </section>

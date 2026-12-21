@@ -1,7 +1,7 @@
 {
   "name": "rinmukti",
   "private": true,
-  "description": "Rinmukti - smart collections for small businesses (Team Nirman, Build to Lead Challenge 2026-27, Fintech track)",
+  "description": "Rinmukti - smart collections for small businesses (Team Naan Stop, Build to Lead Challenge 2026-27, Fintech track)",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -23,8 +23,10 @@
     "@types/node": "^26.6.11",
     "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.23.1",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "tsx": "^4.23.15"
   }
 }

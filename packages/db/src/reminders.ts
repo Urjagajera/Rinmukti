@@ -13,7 +13,6 @@ import {
   evaluateBuyerReminder,
   istDate,
   messageLanguage,
-  parseInvoiceContactPolicy,
   planReminders,
   renderReminderMessage,
   splitInvoicesForReminder,
@@ -24,6 +23,7 @@ import {
   type RiskBand,
 } from "@rinmukti/core";
 import type { Db } from "./client";
+import { loadSellerSettings } from "./loadSettings";
 import { appendAudit } from "./audit";
 
 // ---------------------------------------------------------------------------------------------
@@ -75,6 +75,7 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
   );
   let cancelled = settled.rows.length;
   let planned = 0;
+  const { schedule } = await loadSellerSettings(tx, sellerId);
 
   const open = await tx.query<{ id: number; due_date: string; late_band: RiskBand; msmed_applies: boolean | null; statutory_due_date: string | null }>(
     `select id, due_date::text, late_band, msmed_applies, statutory_due_date::text
@@ -82,7 +83,7 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
     [sellerId],
   );
   for (const inv of open.rows) {
-    const steps = planReminders(inv.due_date, inv.late_band, inv.msmed_applies ? inv.statutory_due_date : null);
+    const steps = planReminders(inv.due_date, inv.late_band, inv.msmed_applies ? inv.statutory_due_date : null, schedule);
     const keep = steps.map((s) => `${s.tone}:${s.offsetDays}`);
     const gone = await tx.query(
       `update invoice_reminders set status = 'cancelled', decided_at = now()
@@ -147,8 +148,7 @@ export async function dispatchReminders(
   const today = istDate(now);
   const result: DispatchResult = { messagesSent: 0, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], blocked: [] };
 
-  const policyRow = await db.query<{ value: unknown }>("select value from app_settings where key = 'invoice_contact_policy'");
-  const policy = parseInvoiceContactPolicy(policyRow.rows[0]?.value);
+  const policy = (await loadSellerSettings(db, sellerId)).contact;
   const seller = (await db.query<{ legal_name: string }>("select legal_name from sellers where id = $1", [sellerId])).rows[0];
   if (!seller) throw new Error(`seller ${sellerId} not found`);
 

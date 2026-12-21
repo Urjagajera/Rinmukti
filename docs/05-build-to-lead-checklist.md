@@ -10,7 +10,7 @@ The brief asks for four things. Status of each in this repo:
 | Brief asks | Status | Where / what is missing |
 |---|---|---|
 | **Predict which customers are likely to pay late** | Done | `scoreLatePayment`: score with reasons, expected pay date; an invoice already late is never shown as on track (M12). Owner dashboard: Who owes what. |
-| **Automate follow-ups** | Done (M9, M12; mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Runs every 15 minutes in the API server and from the dashboard button. Real WhatsApp/SMS sending needs Meta / DLT accounts. |
+| **Automate follow-ups** | Done (M9, M12; mock outbox) | Plan per invoice, contact rules per buyer, one message per buyer in en/hi/gu, owner tasks, ignored reminders raise the score. Runs on a schedule in the API server (every 15 minutes by default) and from the dashboard button; each business sets its own contact rules and schedule (M14). Real WhatsApp/SMS sending needs Meta / DLT accounts. |
 | **Convenient digital payment options** | Done (M10) | Buyer page from the reminder link: pay all or selected invoices by UPI through the gateway; paid only on confirmation; receipts; excess kept as credit. Needs a public URL for real buyers. |
 | **Shorten the cash cycle** (measure it) | Done (M12) | Cash cycle page: DSO month by month, days paid after due date and on-time share before vs since reminders started, money paid through reminder links. Says "too early" below 10 paid invoices. |
 
@@ -32,11 +32,11 @@ the pitch but do not replace any of the four above.
 | Step | Due | Required | Status |
 |---|---|---|---|
 | Registration + team | **20 Dec 2026, 11:59 pm IST** | College year; **college ID cards of all 3 members in one PDF**; idea title; "What exactly did you build?"; idea documentation and presentation | Not done |
-| Round 1: idea | **21 Dec 2026, 11:59 pm IST** | Project title; "What did you build?"; **project document (PDF)** | Not done. Source material: `docs/04-msme-invoice-collections.md` |
-| Round 2: build sprint | 22-30 Dec (submit by **4 Jan 2027**) | Project title; what you built; **prototype link**; **demo video link** | Needs the gaps in section 1 and a public URL |
+| Round 1: idea | **20 Dec 2026** on Internshala and Reskilll (our earlier note said 21 Dec; confirm on the event page) | Project title; "What did you build?"; **project document (PDF)**; Internshala also lists a short presentation deck | Submitted; **selected for Round 2** (21 Dec 2026) |
+| Round 2: build sprint | **submit by 30 Dec 2026** (team's update of 21 Dec; the event page earlier said 4 Jan 2027) | Project title; what you built; **prototype link**; **demo video link** | Needs the gaps in section 1 and a public URL |
 | Grand finale | submit by **7 Jan 2027**; pitch **9 Jan 2027**, in person, BIMTECH Greater Noida | Same as Round 2 | Plan travel from Gujarat |
 
-Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and can edit until the deadline. Team Nirman (3) fits.
+Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and can edit until the deadline. Team Naan Stop (3) fits.
 
 ## 4. To do
 
@@ -60,6 +60,9 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
    DSO before vs after and "send due reminders now" followed in M12.
 4. ~~**M12 finish:**~~ done. late invoices never "On track", cash-cycle page, reminders on a 15-minute schedule and on
    demand, `owner:demo -- --simulate-payments N` for the demo video.
-5. **Deploy** for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
+5. **Deploy** (steps in `docs/06-go-online.md`) for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
    and record the demo video on the deployed app.
 6. ~~Fix lender wording on the receipt page.~~ Invoice receipts use the seller's name; the loan receipt left with the lender app (M13).
+7. ~~**M14 Settings:**~~ done. Every business rule (contact hours and limits, reminder schedule, late-payment bands,
+   payment link validity, cash views) is set per business on the Settings page, audited, and applied at once. Server
+   values come from environment variables. Only the MSMED Act and s.43B(h) terms stay fixed, because they are the law.

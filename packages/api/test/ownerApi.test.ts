@@ -61,6 +61,13 @@ describe("owner sign-in", () => {
     expect(me).toMatchObject({ code: "TAPI", ownerName: "Demo Owner" });
   });
 
+  it("stops PIN guessing after 10 wrong tries, for that business only", async () => {
+    const guess = (code: string, pin: string) => app.request("/api/owner/login", json({ code, pin }));
+    for (let i = 0; i < 10; i++) expect((await guess("GUESS", "1111")).status).toBe(401);
+    expect((await guess("guess", "1111")).status).toBe(429);
+    expect((await guess("TAPI", "2468")).status).toBe(200);
+  });
+
   it("refuses requests without a valid owner token", async () => {
     expect((await app.request("/api/owner/overview")).status).toBe(401);
     expect((await app.request("/api/owner/overview", { headers: { authorization: "Bearer not-a-token" } })).status).toBe(401);
@@ -134,9 +141,9 @@ describe("cash cycle and reminders now", () => {
     expect(cc.dsoByMonth.map((m) => m.asOf)).toEqual([
       "2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30", ASOF,
     ]);
-    const o = (await (await get("/api/owner/overview")).json()) as { summary: { outstanding: number; dso90: number } };
+    const o = (await (await get("/api/owner/overview")).json()) as { summary: { outstanding: number; dso: number } };
     expect(cc.dsoByMonth.at(-1)!.outstanding).toBeCloseTo(o.summary.outstanding, 2); // today matches the overview
-    expect(cc.dsoByMonth.at(-1)!.dso).toBeCloseTo(o.summary.dso90, 0);
+    expect(cc.dsoByMonth.at(-1)!.dso).toBeCloseTo(o.summary.dso, 0);
     expect(cc.remindersStartedOn).toBe(ASOF);
     expect(cc.before.invoicesPaid).toBeGreaterThan(0);
     expect(cc.before.avgDaysLate).not.toBeNull();
@@ -202,5 +209,35 @@ describe("invoice upload", () => {
     const bad = await post("/api/owner/invoices/import", { fileName: "x.csv", csv: "a,b\n1,2\n" });
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { message: string }).message).toContain("missing required columns");
+  });
+});
+
+describe("settings", () => {
+  it("shows the business rules with the defaults, and saves a change that applies at once", async () => {
+    const s = (await (await get("/api/owner/settings")).json()) as {
+      settings: { contact: { capsPerBuyer: { perWeek: number } } };
+      defaults: { contact: { capsPerBuyer: { perWeek: number } } };
+    };
+    expect(s.settings.contact.capsPerBuyer.perWeek).toBe(s.defaults.contact.capsPerBuyer.perWeek);
+
+    const contact = { hours: { start: "09:00", end: "18:00" }, workingDays: [1, 2, 3, 4, 5], capsPerBuyer: { perDay: 1, perWeek: 2 } };
+    const saved = await post("/api/owner/settings", { contact });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as { changed: string[] }).changed).toEqual(["contact"]);
+    const now = (await (await get("/api/owner/settings")).json()) as { settings: { contact: unknown } };
+    expect(now.settings.contact).toEqual(contact);
+  });
+
+  it("refuses a mistake with the reason", async () => {
+    const r = await post("/api/owner/settings", {
+      collections: {
+        ignoredReminder: { lookbackDays: 60, responseDays: 3 },
+        paymentLinkValidDays: 3,
+        cashView: { expectedWithinDays: 30, dsoPeriodDays: 90, weeksAhead: 4, ageingBucketDays: [30, 15], trendMonths: 6, beforeWindowDays: 90, minComparable: 10 },
+      },
+    });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { message: string }).message).toMatch(/bucket ends must increase/);
+    expect((await app.request("/api/owner/settings")).status).toBe(401);
   });
 });

@@ -56,7 +56,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </p>
                     <p className="hint" style={{ marginTop: 6 }}>
                       {pastLimit
-                        ? `MSMED limit: ${day(t.statutoryDueDate)}. Options: agree a date, offer part payment, or, once that date has passed, file on MSME Samadhaan (s.18); interest under s.16 runs from it.`
+                        ? `MSMED limit: ${day(t.statutoryDueDate)}. Options: agree a date, offer part payment, or, once that date has passed, file a case on the MSME ODR portal; interest under s.16 runs from it.`
                         : "Options: agree a date, offer part payment, or stop supplying on credit until it is paid."}
                     </p>
                   </div>

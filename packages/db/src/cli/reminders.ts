@@ -50,7 +50,7 @@ try {
   }
   const tasks = await getOwnerTasks(db, sellerId);
   if (tasks.length) {
-    console.log(`\nOwner tasks (${tasks.length}): call the buyer, offer TReDS discounting, or prepare an MSME Samadhaan reference`);
+    console.log(`\nOwner tasks (${tasks.length}): call the buyer, offer TReDS discounting, or prepare a case for the MSME ODR portal`);
     for (const t of tasks.slice(0, 10)) {
       console.log(`  ${t.invoiceNumber} ${t.buyerName} ₹${formatInr(t.outstanding)} due ${t.dueDate}` +
         (t.msmedApplies && t.statutoryDueDate ? ` (MSMED due ${t.statutoryDueDate})` : ""));

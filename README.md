@@ -1,6 +1,6 @@
 # Rinmukti
 
-Smart collections for small businesses — Team Naan Stop, 
+Smart collections for small businesses — Team Naan Stop.
 
 MSMEs lose working capital to invoices their customers pay late. Rinmukti predicts which buyers will pay late
 **before** the due date, sends reminders with a UPI link on a schedule that fits each buyer's risk, marks an
@@ -24,6 +24,7 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 | M10 invoice payments: buyer page from the reminder link, gateway-confirmed, receipts | done, tested (mock gateway; Razorpay test mode supported) |
 | M11 owner dashboard: overview, who owes what, tasks, buyers, payments and reminders, CSV upload | done, tested |
 | M12 cash cycle (DSO by month, before vs since reminders), reminders on schedule and on demand, late invoices never "On track" | done, tested |
+| M14 settings: every business rule editable per business on the Settings page; server values from environment variables | done, tested |
 | Deployment | not started |
 
 ## Requirements
@@ -37,7 +38,7 @@ npm test                                   # unit + database tests
 npm run seed:invoices                      # synthetic sales register for one fictional Surat textile MSME
 npm run invoices:intake -- data/generated/invoices_2026-12-17.csv --as-of 2026-12-17
 npm run invoices:queue -- --as-of 2026-12-17          # receivables ranked by late-payment risk, with reasons
-npm run invoices:queue -- --band HIGH --rescore       # after changing app_settings.late_pay_config
+npm run invoices:queue -- --band HIGH --rescore       # rescore now (saving on the Settings page also does this)
 npm run invoices:remind -- --now 2026-12-17T11:00:00+05:30   # plan, check and send due reminders (mock outbox)
 npm run invoices:remind -- --opt-in-whatsapp B021 --opt-out B007
 npm run owner:demo                         # owner dashboard demo data in one step (code TAPI, PIN 2468)
@@ -111,7 +112,7 @@ deliberately invalid `UDYAM-DEMO-...`.
   Older due steps of the same invoice are superseded, so a late-loaded overdue invoice gets one message, not five.
 - **Languages:** English, Hindi and Gujarati (others fall back to English). Native speakers on the team should review
   the wording in `packages/core/src/invoiceReminders.ts` before any real use.
-- **Contact rules per buyer** (configurable in `app_settings.invoice_contact_policy`):
+- **Contact rules per buyer** (each business changes them on the Settings page, see M14):
 
 | Rule | Default | If blocked |
 |---|---|---|
@@ -124,7 +125,7 @@ deliberately invalid `UDYAM-DEMO-...`.
 
 - **Escalation** steps are tasks for the owner (call the buyer, TReDS, MSME Samadhaan), never messages to the buyer.
 - **Feedback:** a message the buyer neither opened nor paid within 3 days counts as an ignored reminder and raises
-  that buyer's late-payment score (last 60 days).
+  that buyer's late-payment score (last 60 days). Both windows are settings.
 - **Outbox:** a mock by default (messages shown by the CLI). Real WhatsApp needs a Meta WhatsApp Business account with
   approved templates; real SMS in India needs DLT-registered templates (TRAI). Every send, deferral and block is in the
   audit log.
@@ -174,8 +175,30 @@ The owner signs in with the business code and a PIN (`/api/owner/*`).
   before × 90); average days paid after the due date and on-time share for the 90 days before the first reminder
   vs since; money paid through reminder links. Below 10 paid invoices since reminders started it says "too early".
   It is a before/after view, not proof of cause.
-- **Reminders run by themselves:** the API server runs them every 15 minutes for every seller whose owner has
+- **Reminders run by themselves:** the API server runs them every 15 minutes (`REMINDERS_INTERVAL_MINUTES`) for every seller whose owner has
   signed up (`REMINDERS_SCHEDULE=off` to stop). The dashboard button **Send due reminders now** runs the same thing.
   Without a WhatsApp/SMS provider the messages are recorded and shown, not delivered.
 - **Late is never "On track":** an unpaid invoice more than 3 days late is at least *Watch*, more than 30 days late
-  *Likely late*, with the reason shown first (`app_settings.late_pay_config.overdueFloor`). The score is unchanged.
+  *Likely late*, with the reason shown first. The score is unchanged. (Defaults; both are settings.)
+
+## M14 Settings: no business rule fixed in code
+Each business sets its own rules on the dashboard **Settings** page. Saving checks the values (a mistake is refused
+with the reason), records the change with before and after in the audit log, then rescores open invoices and replans
+reminders at once. Pages that mention a rule (contact hours, "next 30 days", DSO period) show the live value.
+
+| Section | What it sets | Default |
+|---|---|---|
+| Contact rules | hours (IST), working days, messages per buyer per day and per week | 10:00-19:00, Mon-Sat, 1 a day, 3 a week |
+| Reminder schedule | per band, which reminder goes out on which day from the due date | e.g. *On track*: -3, 0, +5, +15 (owner call) |
+| Late-payment bands | score where *Watch* and *Likely late* start, on-time grace, overdue floor | 30 / 55, 3 days, 3 / 30 days late |
+| Links and cash views | payment link validity, ignored-reminder windows, "expected" window, DSO period, weeks ahead, ageing buckets, cash-cycle months / before period / minimum | 3 days; 3 / 60 days; 30; 90; 4; 15, 30, 60; 6 / 90 / 10 |
+
+Layers: defaults in `packages/core/src/settings.ts` <- `app_settings` (all businesses) <- `seller_settings` (one
+business). Stored values are read leniently (a bad row falls back to the layer below, so reminders never stop).
+Not settings: the MSMED Act terms (45 days, 15 without a written agreement, interest at 3x the RBI bank rate,
+s.15/16/18) and Income Tax s.43B(h). They are the law.
+
+Server values come from environment variables (see `.env.example`): `PORT`, `PUBLIC_BASE_URL`, `AUTH_SECRET`,
+`DATABASE_URL`, `REMINDERS_SCHEDULE`, `REMINDERS_INTERVAL_MINUTES` (default 15), `OWNER_TOKEN_TTL` (default 12h),
+`MAX_UPLOAD_MB` (default 5, read by the API and the dashboard), and the `RAZORPAY_*` keys.
+

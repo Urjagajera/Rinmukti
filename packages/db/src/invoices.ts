@@ -6,7 +6,6 @@ import {
   dso,
   LATE_PAY_RULE_VERSION,
   parseInvoiceCsv,
-  parseLatePayConfig,
   scoreLatePayment,
   statutoryTerms,
   type EnterpriseSize,
@@ -20,6 +19,7 @@ import {
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { planInvoiceReminders } from "./reminders";
+import { loadSellerSettings } from "./loadSettings";
 
 export interface SellerInput {
   code: string;
@@ -198,8 +198,9 @@ interface OpenInvoiceRow {
  * on the invoice and in invoice_scores, then replans reminders. Paid and written-off invoices are never rescored.
  */
 export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string): Promise<number> {
-  const cfgRow = await db.query<{ value: unknown }>("select value from app_settings where key = 'late_pay_config'");
-  const cfg = parseLatePayConfig(cfgRow.rows[0]?.value);
+  const settings = await loadSellerSettings(db, sellerId);
+  const cfg = settings.latePay;
+  const { lookbackDays, responseDays } = settings.collections.ignoredReminder;
   const seller = (await db.query<{ enterprise_size: EnterpriseSize; udyam_number: string | null; is_trader: boolean }>(
     "select enterprise_size::text as enterprise_size, udyam_number, is_trader from sellers where id = $1",
     [sellerId],
@@ -229,13 +230,13 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
     historyByBuyer.set(Number(h.buyer_id), list);
   }
   // A reminder counts as ignored when the buyer neither opened its link nor paid any of its invoices
-  // within 3 days of it being sent. Only the last 60 days count.
+  // within responseDays of it being sent. Only the last lookbackDays count (both are seller settings).
   const ignored = (await db.query<{ buyer_id: number; n: number }>(
     `select m.buyer_id, count(*)::int as n from reminder_messages m
-      where m.seller_id = $1 and m.sent_on > $2::date - 60 and m.sent_on <= $2::date - 3 and m.link_opened_at is null
-        and not exists (select 1 from invoice_payments p where p.invoice_id = any(m.invoice_ids) and p.paid_on <= m.sent_on + 3)
+      where m.seller_id = $1 and m.sent_on > $2::date - $3::int and m.sent_on <= $2::date - $4::int and m.link_opened_at is null
+        and not exists (select 1 from invoice_payments p where p.invoice_id = any(m.invoice_ids) and p.paid_on <= m.sent_on + $4::int)
       group by m.buyer_id`,
-    [sellerId, asOf],
+    [sellerId, asOf, lookbackDays, responseDays],
   )).rows;
   const ignoredByBuyer = new Map(ignored.map((r) => [Number(r.buyer_id), Number(r.n)]));
   const overdueByBuyer = new Map<number, string[]>(); // buyer -> ids of open invoices past due
@@ -302,10 +303,13 @@ export interface ReceivablesSummary {
   overdue: number;
   /** Outstanding on HIGH-band invoices. */
   atRisk: number;
-  /** Outstanding expected to arrive in the next 30 days, by expected pay date. */
-  expectedIn30Days: number;
-  /** Days sales outstanding over the last 90 days of credit sales. */
-  dso90: number;
+  /** Outstanding expected to arrive within expectedWithinDays, by expected pay date. */
+  expectedSoon: number;
+  /** Days sales outstanding over the last dsoPeriodDays of credit sales. */
+  dso: number;
+  /** Seller settings behind the two figures above. */
+  expectedWithinDays: number;
+  dsoPeriodDays: number;
 }
 
 const BAND_ORDER = "case late_band when 'HIGH' then 0 when 'MEDIUM' then 1 else 2 end";
@@ -343,16 +347,17 @@ export async function getReceivables(
     params,
   );
 
+  const { expectedWithinDays, dsoPeriodDays } = (await loadSellerSettings(db, sellerId)).collections.cashView;
   const totals = (await db.query<{ n: number; outstanding: string; overdue: string; at_risk: string; expected30: string; sales90: string }>(
     `select count(*) filter (where status not in ('paid', 'written_off'))::int as n,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off')), 0)::text as outstanding,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and due_date < $2::date), 0)::text as overdue,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and late_band = 'HIGH'), 0)::text as at_risk,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off')
-                     and expected_pay_date <= $2::date + 30), 0)::text as expected30,
-            coalesce(sum(amount) filter (where invoice_date > $2::date - 90 and invoice_date <= $2::date), 0)::text as sales90
+                     and expected_pay_date <= $2::date + $3::int), 0)::text as expected30,
+            coalesce(sum(amount) filter (where invoice_date > $2::date - $4::int and invoice_date <= $2::date), 0)::text as sales90
        from invoices where seller_id = $1`,
-    [sellerId, asOf],
+    [sellerId, asOf, expectedWithinDays, dsoPeriodDays],
   )).rows[0]!;
 
   return {
@@ -378,8 +383,10 @@ export async function getReceivables(
       outstanding: Number(totals.outstanding),
       overdue: Number(totals.overdue),
       atRisk: Number(totals.at_risk),
-      expectedIn30Days: Number(totals.expected30),
-      dso90: dso(Number(totals.outstanding), Number(totals.sales90), 90),
+      expectedSoon: Number(totals.expected30),
+      dso: dso(Number(totals.outstanding), Number(totals.sales90), dsoPeriodDays),
+      expectedWithinDays,
+      dsoPeriodDays,
     },
   };
 }

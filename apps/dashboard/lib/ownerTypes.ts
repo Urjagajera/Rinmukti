@@ -18,8 +18,10 @@ export interface ReceivablesSummary {
   outstanding: number;
   overdue: number;
   atRisk: number;
-  expectedIn30Days: number;
-  dso90: number | null;
+  expectedSoon: number;
+  dso: number | null;
+  expectedWithinDays: number;
+  dsoPeriodDays: number;
 }
 
 export interface OwnerOverview {
@@ -136,6 +138,49 @@ export interface CashCycle {
   since: PeriodStats;
   viaReminderLink: { payments: number; amount: number };
   minComparable: number;
+  dsoPeriodDays: number;
+  beforeWindowDays: number;
+  graceDays: number;
+}
+
+// Settings (same shapes as packages/core/src/settings.ts).
+export type ScheduledTone = "FRIENDLY" | "FIRM" | "ESCALATE";
+export interface ScheduleStep {
+  offsetDays: number;
+  tone: ScheduledTone;
+}
+export interface ContactPolicy {
+  hours: { start: string; end: string };
+  /** 0 = Sunday ... 6 = Saturday */
+  workingDays: number[];
+  capsPerBuyer: { perDay: number; perWeek: number };
+}
+export interface SellerSettings {
+  latePay: {
+    bands: { high: number; medium: number };
+    graceDays: number;
+    overdueFloor: { mediumAfterDays: number; highAfterDays: number };
+    [k: string]: unknown;
+  };
+  contact: ContactPolicy;
+  schedule: Record<Band, ScheduleStep[]>;
+  collections: {
+    ignoredReminder: { lookbackDays: number; responseDays: number };
+    paymentLinkValidDays: number;
+    cashView: {
+      expectedWithinDays: number;
+      dsoPeriodDays: number;
+      weeksAhead: number;
+      ageingBucketDays: number[];
+      trendMonths: number;
+      beforeWindowDays: number;
+      minComparable: number;
+    };
+  };
+}
+export interface SettingsResponse {
+  settings: SellerSettings;
+  defaults: SellerSettings;
 }
 
 export interface ReminderRun {

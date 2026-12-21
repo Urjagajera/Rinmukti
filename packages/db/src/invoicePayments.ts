@@ -14,6 +14,7 @@ import type { Db } from "./client";
 import type { PaymentGateway, WebhookResult } from "./payments";
 import { PaymentError } from "./payments";
 import { planInvoiceReminders } from "./reminders";
+import { loadSellerSettings } from "./loadSettings";
 
 const PAYABLE = ["open", "part_paid", "promise_to_pay"];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -137,7 +138,8 @@ export async function createInvoicePaymentLink(
   }
 
   const referenceId = `RMI${b.id}-${randomBytes(6).toString("hex")}`;
-  const expiresAt = new Date(now.getTime() + 3 * 24 * 60 * 60_000);
+  const validDays = (await loadSellerSettings(db, Number(b.seller_id))).collections.paymentLinkValidDays;
+  const expiresAt = new Date(now.getTime() + validDays * 24 * 60 * 60_000);
   const inserted = await db.query<{ id: number }>(
     `insert into invoice_payment_links (seller_id, buyer_id, invoice_ids, provider, reference_id, amount_paise, expires_at)
      values ($1, $2, $3, $4, $5, $6, $7) returning id`,

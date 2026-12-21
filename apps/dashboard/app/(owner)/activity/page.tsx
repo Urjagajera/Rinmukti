@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { day } from "@/components/owner";
+import { contactText, day } from "@/components/owner";
 import { API_URL } from "@/lib/api";
 import { inr, ist } from "@/lib/format";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
-import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun } from "@/lib/ownerTypes";
+import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
 async function runNow() {
   "use server";
@@ -20,9 +21,10 @@ async function runNow() {
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const [{ payments }, { messages }] = await Promise.all([
+  const [{ payments }, { messages }, { settings }] = await Promise.all([
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
     ownerGet<{ messages: MessageRow[] }>("/api/owner/messages"),
+    ownerGet<SettingsResponse>("/api/owner/settings"),
   ]);
   const receiptBase = (process.env.RINMUKTI_PUBLIC_URL ?? API_URL).replace(/\/$/, "");
   return (
@@ -48,8 +50,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
-        Reminders also run on their own. The button uses the same rules: 10:00–19:00 IST on working days, at most one message a
-        day per buyer, never to a buyer who asked to stop, WhatsApp only with consent.
+        Reminders also run on their own. The button uses the same rules: {contactText(settings.contact)}; never to a buyer who
+        asked to stop, WhatsApp only with consent. <Link href="/settings">Change the rules</Link>
       </p>
       <section className="grid two">
         <div className="card scroll-x">

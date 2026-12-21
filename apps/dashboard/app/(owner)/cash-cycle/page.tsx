@@ -36,7 +36,7 @@ export default async function CashCyclePage() {
             rows={cc.dsoByMonth.map((m, i) => ({ name: monthName(m.asOf, i === cc.dsoByMonth.length - 1), amount: m.dso }))}
           />
           <p className="hint" style={{ marginTop: 12 }}>
-            What buyers owed at each month end ÷ sales in the 90 days before × 90. Lower is better.
+            What buyers owed at each month end ÷ sales in the {cc.dsoPeriodDays} days before × {cc.dsoPeriodDays}. Lower is better.
           </p>
         </div>
 
@@ -50,7 +50,7 @@ export default async function CashCyclePage() {
                 <thead>
                   <tr>
                     <th />
-                    <th className="num">90 days before</th>
+                    <th className="num">{cc.beforeWindowDays} days before</th>
                     <th className="num">Since {day(cc.remindersStartedOn)}</th>
                   </tr>
                 </thead>
@@ -66,7 +66,7 @@ export default async function CashCyclePage() {
                     <td className="num">{daysText(cc.since.avgDaysLate)}</td>
                   </tr>
                   <tr>
-                    <td>Paid on time (within 3 days)</td>
+                    <td>Paid on time (within {cc.graceDays} days of due)</td>
                     <td className="num">{pct(cc.before.paidOnTimeShare)}</td>
                     <td className="num">{pct(cc.since.paidOnTimeShare)}</td>
                   </tr>

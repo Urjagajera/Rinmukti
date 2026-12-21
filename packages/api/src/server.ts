@@ -38,11 +38,25 @@ console.log(
 
 const db = await connect();
 await migrate(db);
-const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl });
+/** A positive number from the environment, or the fallback (with a warning when the value is not usable). */
+function envNumber(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (Number.isFinite(n) && n > 0) return n;
+  console.warn(`${name}=${raw} is not a positive number: using ${fallback}`);
+  return fallback;
+}
+const intervalMinutes = envNumber("REMINDERS_INTERVAL_MINUTES", 15);
+const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
+const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
-// MSME reminders: every 15 minutes, for every seller whose owner has signed up. The contact rules decide
-// what may go out (hours, working days, one message a day per buyer, opt-outs, consent). With no
-// WhatsApp/SMS provider configured, messages are only recorded (shown on the owner dashboard), not delivered.
+const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+
+// MSME reminders: every REMINDERS_INTERVAL_MINUTES, for every seller whose owner has signed up. Each
+// seller's contact rules (Settings page) decide what may go out: hours, working days, limits per buyer,
+// opt-outs, consent. With no WhatsApp/SMS provider configured, messages are only recorded (shown on the
+// owner dashboard), not delivered.
 async function reminderRun() {
   try {
     for (const r of await runScheduledReminders(db, new Date(), memoryOutbox(), publicBaseUrl)) {
@@ -52,7 +66,7 @@ async function reminderRun() {
     console.error("Reminder run failed:", e);
   }
 }
-const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, 15 * 60_000);
+const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, intervalMinutes * 60_000);
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Rinmukti API on http://localhost:${port}`);

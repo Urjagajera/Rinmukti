@@ -29,7 +29,7 @@ try {
   });
   console.log(`Receivables as of ${asOf}`);
   console.log(`  open invoices ${s.openInvoices} | outstanding ₹${formatInr(s.outstanding)} | overdue ₹${formatInr(s.overdue)}`);
-  console.log(`  at risk (HIGH) ₹${formatInr(s.atRisk)} | expected in 30 days ₹${formatInr(s.expectedIn30Days)} | DSO (90 days) ${s.dso90}`);
+  console.log(`  at risk (HIGH) ₹${formatInr(s.atRisk)} | expected in ${s.expectedWithinDays} days ₹${formatInr(s.expectedSoon)} | DSO (${s.dsoPeriodDays} days) ${s.dso}`);
   console.log(`\nTop ${items.length}${values.band ? ` (${values.band.toUpperCase()})` : ""}:`);
   items.forEach((q, i) => {
     const due = q.daysToDue < 0 ? `${-q.daysToDue}d overdue` : q.daysToDue === 0 ? "due today" : `due in ${q.daysToDue}d`;

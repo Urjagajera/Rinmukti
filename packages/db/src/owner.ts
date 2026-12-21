@@ -17,6 +17,7 @@ import { hashPin, verifyPin } from "./pin";
 import { istDate } from "@rinmukti/core";
 import { getReceivables, scoreOpenInvoices, type ReceivablesSummary } from "./invoices";
 import { dispatchReminders, type Outbox } from "./reminders";
+import { loadSellerSettings } from "./loadSettings";
 
 export interface OwnerProfile {
   sellerId: number;
@@ -93,37 +94,43 @@ export interface OwnerOverview {
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-const AGEING = [
-  { bucket: "Not yet due", sql: "due_date >= $2::date" },
-  { bucket: "1–15 days late", sql: "due_date between $2::date - 15 and $2::date - 1" },
-  { bucket: "16–30 days late", sql: "due_date between $2::date - 30 and $2::date - 16" },
-  { bucket: "31–60 days late", sql: "due_date between $2::date - 60 and $2::date - 31" },
-  { bucket: "Over 60 days late", sql: "due_date < $2::date - 60" },
-];
+/** Ageing buckets from the seller's bucket ends, e.g. [15, 30, 60] -> not yet due, 1-15, 16-30, 31-60, over 60. */
+export function ageingBuckets(ends: number[]): Array<{ bucket: string; lo: number; hi: number }> {
+  const out = [{ bucket: "Not yet due", lo: -1_000_000, hi: 0 }];
+  let lo = 1;
+  for (const end of ends) {
+    out.push({ bucket: `${lo}–${end} days late`, lo, hi: end });
+    lo = end + 1;
+  }
+  out.push({ bucket: `Over ${lo - 1} days late`, lo, hi: 1_000_000 });
+  return out;
+}
 
 export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): Promise<OwnerOverview> {
   const { summary } = await getReceivables(db, sellerId, asOf, { limit: 0 });
+  const { cashView } = (await loadSellerSettings(db, sellerId)).collections;
   const open = "seller_id = $1 and status not in ('paid', 'written_off')";
 
+  const buckets = ageingBuckets(cashView.ageingBucketDays);
   const ageing = (await db.query<{ i: number; n: number; amount: string }>(
     `select b.i, count(x.id)::int as n, coalesce(sum(x.amount - x.amount_paid), 0)::text as amount
-       from unnest($3::text[]) with ordinality as b(sql, i)
+       from unnest($3::int[], $4::int[]) with ordinality as b(lo, hi, i)
        left join lateral (
          select id, amount, amount_paid from invoices
-          where ${open} and case b.i ${AGEING.map((a, k) => `when ${k + 1} then ${a.sql}`).join(" ")} end
+          where ${open} and ($2::date - due_date) between b.lo and b.hi
        ) x on true
       group by b.i order by b.i`,
-    [sellerId, asOf, AGEING.map((a) => a.bucket)],
-  )).rows.map((r) => ({ bucket: AGEING[Number(r.i) - 1]!.bucket, invoices: r.n, amount: Number(r.amount) }));
+    [sellerId, asOf, buckets.map((x) => x.lo), buckets.map((x) => x.hi)],
+  )).rows.map((r) => ({ bucket: buckets[Number(r.i) - 1]!.bucket, invoices: r.n, amount: Number(r.amount) }));
 
-  // Four weeks starting today; anything expected later (or with no estimate) is not shown here.
-  const weeks = [0, 1, 2, 3].map((w) => addDays(asOf, w * 7));
+  // weeksAhead weeks starting today; anything expected later (or with no estimate) is not shown here.
+  const weeks = Array.from({ length: cashView.weeksAhead }, (_, w) => addDays(asOf, w * 7));
   const byWeek = (await db.query<{ w: number; amount: string }>(
     `select floor((greatest(expected_pay_date, $2::date) - $2::date) / 7)::int as w,
             sum(amount - amount_paid)::text as amount
-       from invoices where ${open} and expected_pay_date is not null and expected_pay_date < $2::date + 28
+       from invoices where ${open} and expected_pay_date is not null and expected_pay_date < $2::date + $3::int
       group by 1`,
-    [sellerId, asOf],
+    [sellerId, asOf, cashView.weeksAhead * 7],
   )).rows;
   const expectedByWeek = weeks.map((weekStart, w) => ({
     weekStart,
@@ -346,7 +353,7 @@ export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Pr
 // Cash cycle: is the seller getting paid faster? (Build to Lead brief: "shorten the cash cycle")
 
 export interface CashCycle {
-  /** DSO at each month end (and today): what was owed then ÷ sales in the 90 days before × 90. */
+  /** DSO at each month end (and today): what was owed then ÷ sales in the dsoPeriodDays before × dsoPeriodDays. */
   dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
   /** Date of the first reminder sent; null before any reminder went out. */
   remindersStartedOn: string | null;
@@ -357,9 +364,11 @@ export interface CashCycle {
   viaReminderLink: { payments: number; amount: number };
   /** "since" needs this many paid invoices before the comparison means anything. */
   minComparable: number;
+  /** The seller settings these figures used, so the page can say what they mean. */
+  dsoPeriodDays: number;
+  beforeWindowDays: number;
+  graceDays: number;
 }
-
-const MIN_COMPARABLE = 10;
 
 function monthEnds(asOf: string, n: number): string[] {
   const out: string[] = [];
@@ -372,9 +381,12 @@ function monthEnds(asOf: string, n: number): string[] {
   return out;
 }
 
-export async function getCashCycle(db: Db, sellerId: number, asOf: string, months = 6): Promise<CashCycle> {
+export async function getCashCycle(db: Db, sellerId: number, asOf: string): Promise<CashCycle> {
+  const settings = await loadSellerSettings(db, sellerId);
+  const { trendMonths, dsoPeriodDays, beforeWindowDays, minComparable } = settings.collections.cashView;
+  const graceDays = settings.latePay.graceDays;
   const dsoByMonth: CashCycle["dsoByMonth"] = [];
-  for (const d of monthEnds(asOf, months)) {
+  for (const d of monthEnds(asOf, trendMonths)) {
     // What was owed at the end of day d: invoiced by then, minus every payment recorded on or before d.
     // Part payments from the books come without a date (amount_paid above the dated payments): they
     // count as paid from the invoice date, so today's figure matches the overview.
@@ -383,13 +395,13 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string, month
                  - coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = i.id and p.paid_on <= $2::date), 0)
                  - greatest(i.amount_paid - coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = i.id), 0), 0))
                        filter (where i.status <> 'written_off'), 0)::text as outstanding,
-              coalesce(sum(i.amount) filter (where i.invoice_date > $2::date - 90), 0)::text as sales90
+              coalesce(sum(i.amount) filter (where i.invoice_date > $2::date - $3::int), 0)::text as sales90
          from invoices i where i.seller_id = $1 and i.invoice_date <= $2::date`,
-      [sellerId, d],
+      [sellerId, d, dsoPeriodDays],
     )).rows[0]!;
     const sales = Number(r.sales90);
     const outstanding = Math.max(0, Number(r.outstanding));
-    dsoByMonth.push({ asOf: d, outstanding, dso: sales > 0 ? Math.round((outstanding / sales) * 900) / 10 : 0 });
+    dsoByMonth.push({ asOf: d, outstanding, dso: sales > 0 ? Math.round((outstanding / sales) * dsoPeriodDays * 10) / 10 : 0 });
   }
 
   const start = (await db.query<{ d: string | null }>(
@@ -400,11 +412,11 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string, month
   const period = async (from: string | null, to: string | null) => {
     const r = (await db.query<{ n: number; avg: string | null; on_time: number }>(
       `select count(*)::int as n, avg(greatest(paid_on - due_date, 0))::text as avg,
-              count(*) filter (where paid_on <= due_date + 3)::int as on_time
+              count(*) filter (where paid_on <= due_date + $4::int)::int as on_time
          from invoices
         where seller_id = $1 and status = 'paid'
           and ($2::date is null or paid_on >= $2::date) and ($3::date is null or paid_on < $3::date)`,
-      [sellerId, from, to],
+      [sellerId, from, to, graceDays],
     )).rows[0]!;
     return {
       invoicesPaid: r.n,
@@ -413,9 +425,9 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string, month
     };
   };
 
-  // Before: the 90 days before the first reminder (or the last 90 days, if none went out yet).
+  // Before: the beforeWindowDays before the first reminder (or the last ones, if none went out yet).
   const beforeTo = start ?? addDays(asOf, 1);
-  const before = await period(addDays(beforeTo, -90), beforeTo);
+  const before = await period(addDays(beforeTo, -beforeWindowDays), beforeTo);
   const since = start ? await period(start, null) : { invoicesPaid: 0, avgDaysLate: null, paidOnTimeShare: null };
 
   const link = (await db.query<{ n: number; amount: string }>(
@@ -431,7 +443,10 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string, month
     before,
     since,
     viaReminderLink: { payments: link.n, amount: Number(link.amount) / 100 },
-    minComparable: MIN_COMPARABLE,
+    minComparable,
+    dsoPeriodDays,
+    beforeWindowDays,
+    graceDays,
   };
 }
 

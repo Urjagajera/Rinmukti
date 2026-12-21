@@ -1,6 +1,6 @@
 import { Status } from "@/components/charts";
 import { inr } from "@/lib/format";
-import { BAND_LABEL, type Band } from "@/lib/ownerTypes";
+import { BAND_LABEL, type Band, type ContactPolicy } from "@/lib/ownerTypes";
 
 const BAND_LEVEL: Record<Band, "good" | "warning" | "critical"> = { HIGH: "critical", MEDIUM: "warning", LOW: "good" };
 
@@ -100,4 +100,20 @@ export function AmountBars({
       </details>
     </div>
   );
+}
+
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Working days as text: [1..6] -> "Mon–Sat", [1, 3, 5] -> "Mon, Wed, Fri". */
+export function daysText(days: number[]): string {
+  const d = [...new Set(days)].sort((a, b) => a - b);
+  if (d.length === 7) return "every day";
+  const run = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
+  return run ? `${WEEKDAYS[d[0]!]}–${WEEKDAYS[d.at(-1)!]}` : d.map((x) => WEEKDAYS[x]).join(", ");
+}
+
+/** The seller's contact rules in one line, for hints next to reminders. */
+export function contactText(p: ContactPolicy): string {
+  const perDay = p.capsPerBuyer.perDay === 1 ? "one message a day" : `${p.capsPerBuyer.perDay} messages a day`;
+  return `${p.hours.start}–${p.hours.end} IST, ${daysText(p.workingDays)}, at most ${perDay} and ${p.capsPerBuyer.perWeek} a week per buyer`;
 }

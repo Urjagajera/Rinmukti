@@ -18,6 +18,8 @@ async function signIn(formData: FormData) {
   } catch {
     redirect("/login?error=unreachable");
   }
+  if (res.status === 429) redirect("/login?error=wait");
+  if (res.status >= 500) redirect("/login?error=unreachable");
   if (!res.ok) redirect("/login?error=invalid");
   const { token } = (await res.json()) as { token: string };
   (await cookies()).set(OWNER_COOKIE, token, {
@@ -40,6 +42,7 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
           <p className="sub">Get paid on time · for small business owners</p>
         </div>
         {error === "invalid" && <div className="banner critical">Business code or PIN is wrong.</div>}
+        {error === "wait" && <div className="banner critical">Too many wrong PINs. Wait 10 minutes, then try again.</div>}
         {error === "unreachable" && <div className="banner critical">The Rinmukti API is not reachable at {API_URL}.</div>}
         {expired && <div className="banner warning">Your session ended. Please sign in again.</div>}
         <label>

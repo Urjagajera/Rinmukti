@@ -226,7 +226,8 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
 }
 
 // ---------------------------------------------------------------------------------------------
-// Statutory leverage (MSMED Act 2006 s.15-16, Income Tax s.43B(h))
+// Statutory leverage (MSMED Act 2006 s.15-16; Income-tax Act 2025 s.37(2)(g), which replaced s.43B(h) of
+// the 1961 Act from 1 April 2026. Names like section43BhApplies keep the older, better-known number.)
 // ---------------------------------------------------------------------------------------------
 
 export type EnterpriseSize = "MICRO" | "SMALL" | "MEDIUM";
@@ -238,7 +239,7 @@ export interface StatutoryInput {
   agreedDueDate: string | null;
   supplierSize: EnterpriseSize;
   supplierUdyamRegistered: boolean;
-  /** Retail and wholesale traders are outside s.43B(h). */
+  /** Whether the tax rule covers trader suppliers is debated, so we never claim it for them. */
   supplierIsTrader: boolean;
 }
 
@@ -278,7 +279,7 @@ export function statutoryTerms(i: StatutoryInput): StatutoryResult {
   }
 
   const section43BhApplies = !i.supplierIsTrader;
-  if (i.supplierIsTrader) notes.push("Trader suppliers are excluded from s.43B(h)");
+  if (i.supplierIsTrader) notes.push("Trader supplier: the s.37(2)(g) tax rule (earlier s.43B(h)) is not claimed, its application to traders is debated");
   return { msmedApplies, statutoryDueDate, agreementCapped, section43BhApplies, notes };
 }
 
@@ -313,21 +314,35 @@ export interface ReminderStep {
 /**
  * Riskier buyers hear from us earlier and more often; every step carries a UPI link. Each step
  * still goes through the frequency caps and quiet hours of the Compliance Gate before sending.
- * Escalation (MSME Samadhaan complaint, TReDS offer) is suggested to the owner, never automatic.
+ * Escalation (MSME ODR portal case, TReDS offer) is suggested to the owner, never automatic.
  */
-export function planReminders(dueDate: string, band: RiskBand, statutoryDueDate: string | null): ReminderStep[] {
-  const offsets: Record<RiskBand, [number, ReminderTone][]> = {
-    LOW: [[-3, "FRIENDLY"], [0, "FRIENDLY"], [5, "FIRM"], [15, "ESCALATE"]],
-    MEDIUM: [[-5, "FRIENDLY"], [0, "FRIENDLY"], [3, "FIRM"], [10, "FIRM"], [20, "ESCALATE"]],
-    HIGH: [[-7, "FRIENDLY"], [-2, "FRIENDLY"], [0, "FIRM"], [3, "FIRM"], [7, "FIRM"], [14, "ESCALATE"]],
-  };
+/** Default reminder schedule; each seller can change it (settings.ts, reminder_schedule). */
+const DEFAULT_SCHEDULE: Record<RiskBand, Array<{ offsetDays: number; tone: Exclude<ReminderTone, "STATUTORY"> }>> = {
+  LOW: [{ offsetDays: -3, tone: "FRIENDLY" }, { offsetDays: 0, tone: "FRIENDLY" }, { offsetDays: 5, tone: "FIRM" }, { offsetDays: 15, tone: "ESCALATE" }],
+  MEDIUM: [
+    { offsetDays: -5, tone: "FRIENDLY" }, { offsetDays: 0, tone: "FRIENDLY" }, { offsetDays: 3, tone: "FIRM" },
+    { offsetDays: 10, tone: "FIRM" }, { offsetDays: 20, tone: "ESCALATE" },
+  ],
+  HIGH: [
+    { offsetDays: -7, tone: "FRIENDLY" }, { offsetDays: -2, tone: "FRIENDLY" }, { offsetDays: 0, tone: "FIRM" },
+    { offsetDays: 3, tone: "FIRM" }, { offsetDays: 7, tone: "FIRM" }, { offsetDays: 14, tone: "ESCALATE" },
+  ],
+};
+export const DEFAULT_PLAN_SCHEDULE = DEFAULT_SCHEDULE;
+
+export function planReminders(
+  dueDate: string,
+  band: RiskBand,
+  statutoryDueDate: string | null,
+  schedule: Record<RiskBand, Array<{ offsetDays: number; tone: Exclude<ReminderTone, "STATUTORY"> }>> = DEFAULT_SCHEDULE,
+): ReminderStep[] {
   const text: Record<ReminderTone, string> = {
     FRIENDLY: "Gentle reminder with invoice copy and UPI link",
     FIRM: "Payment overdue: UPI link and request for a payment date",
     STATUTORY: "MSMED Act notice: statutory due date passed, interest at 3x bank rate is accruing",
-    ESCALATE: "Suggest to owner: call the buyer, offer TReDS discounting, or prepare an MSME Samadhaan complaint",
+    ESCALATE: "Suggest to owner: call the buyer, offer TReDS discounting, or prepare a case for the MSME ODR portal",
   };
-  const steps: ReminderStep[] = offsets[band].map(([offsetDays, tone]) => ({
+  const steps: ReminderStep[] = schedule[band].map(({ offsetDays, tone }) => ({
     date: addDays(dueDate, offsetDays),
     offsetDays,
     tone,

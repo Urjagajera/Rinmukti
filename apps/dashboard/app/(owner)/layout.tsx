@@ -23,6 +23,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
     { href: "/buyers", label: "Buyers" },
     { href: "/activity", label: "Payments & reminders" },
     { href: "/upload", label: "Upload invoices" },
+    { href: "/settings", label: "Settings" },
   ];
   return (
     <div className="shell">

@@ -87,6 +87,6 @@ describe("receivables queue", () => {
     expect(summary.outstanding).toBeCloseTo(sum(items), 2);
     expect(summary.overdue).toBeCloseTo(sum(items.filter((i) => i.daysToDue < 0)), 2);
     expect(summary.atRisk).toBeCloseTo(sum(items.filter((i) => i.band === "HIGH")), 2);
-    expect(summary.dso90).toBeGreaterThan(0);
+    expect(summary.dso).toBeGreaterThan(0);
   });
 });

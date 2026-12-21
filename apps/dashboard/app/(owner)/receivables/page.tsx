@@ -105,7 +105,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 <td style={{ whiteSpace: "nowrap" }}>{day(i.expectedPayDate)}</td>
                 <td className="hint" style={{ maxWidth: 200 }}>
                   {i.statutoryDueDate ? `MSMED limit ${day(i.statutoryDueDate)}` : "MSMED does not apply"}
-                  {i.s43bhApplies && <div>43B(h): buyer&apos;s tax deduction waits for payment</div>}
+                  {i.s43bhApplies && <div>s.37(2)(g), earlier 43B(h): buyer&apos;s tax deduction waits for payment</div>}
                 </td>
               </tr>
             ))}

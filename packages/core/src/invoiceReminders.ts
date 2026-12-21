@@ -234,7 +234,7 @@ const TEXT: Record<MessageLanguage, {
     payFirm: (u) => `Please pay here: ${u} or reply with the date you will pay.`,
     msmed:
       "Under the MSMED Act 2006 (s.15), a registered micro or small supplier must be paid within 45 days of acceptance; after that, s.16 provides for compound interest at three times the RBI bank rate.",
-    s43bh: "Under Income Tax s.43B(h), a late payment to a micro or small supplier is deductible only in the year it is paid.",
+    s43bh: "Under s.37(2)(g) of the Income-tax Act 2025 (earlier s.43B(h)), a late payment to a micro or small supplier is deductible only in the year it is paid.",
     alreadyPaid: "Already paid? Please ignore this message.",
     stop: "Reply STOP to stop reminders.",
   },
@@ -250,7 +250,7 @@ const TEXT: Record<MessageLanguage, {
     payFirm: (u) => `कृपया यहाँ भुगतान करें: ${u} या भुगतान की तारीख बताएं।`,
     msmed:
       "MSMED अधिनियम 2006 (धारा 15) के अनुसार पंजीकृत सूक्ष्म या लघु आपूर्तिकर्ता को स्वीकृति के 45 दिनों के भीतर भुगतान करना होता है; इसके बाद धारा 16 के तहत RBI बैंक दर के तीन गुना पर चक्रवृद्धि ब्याज देय होता है।",
-    s43bh: "आयकर धारा 43B(h) के तहत सूक्ष्म या लघु आपूर्तिकर्ता को देर से किए गए भुगतान की कटौती केवल भुगतान वाले वर्ष में मिलती है।",
+    s43bh: "आयकर अधिनियम 2025 की धारा 37(2)(g) (पहले धारा 43B(h)) के तहत सूक्ष्म या लघु आपूर्तिकर्ता को देर से किए गए भुगतान की कटौती केवल भुगतान वाले वर्ष में मिलती है।",
     alreadyPaid: "भुगतान कर चुके हैं? तो कृपया इस संदेश को अनदेखा करें।",
     stop: "अनुस्मारक बंद करने के लिए STOP लिखें।",
   },
@@ -266,7 +266,7 @@ const TEXT: Record<MessageLanguage, {
     payFirm: (u) => `કૃપા કરીને અહીં ચુકવણી કરો: ${u} અથવા ચુકવણીની તારીખ જણાવો.`,
     msmed:
       "MSMED અધિનિયમ 2006 (કલમ 15) મુજબ નોંધાયેલ સૂક્ષ્મ અથવા લઘુ સપ્લાયરને સ્વીકૃતિના 45 દિવસમાં ચુકવણી કરવી પડે છે; ત્યાર પછી કલમ 16 હેઠળ RBI બેંક દરના ત્રણ ગણા દરે ચક્રવૃદ્ધિ વ્યાજ લાગુ પડે છે.",
-    s43bh: "આવકવેરા કલમ 43B(h) હેઠળ સૂક્ષ્મ અથવા લઘુ સપ્લાયરને મોડી ચુકવણીની કપાત ફક્ત ચુકવણીના વર્ષમાં મળે છે.",
+    s43bh: "આવકવેરા અધિનિયમ 2025 ની કલમ 37(2)(g) (અગાઉ કલમ 43B(h)) હેઠળ સૂક્ષ્મ અથવા લઘુ સપ્લાયરને મોડી ચુકવણીની કપાત ફક્ત ચુકવણીના વર્ષમાં મળે છે.",
     alreadyPaid: "ચુકવણી થઈ ગઈ હોય તો આ સંદેશ અવગણશો.",
     stop: "રિમાઇન્ડર બંધ કરવા STOP લખો.",
   },
