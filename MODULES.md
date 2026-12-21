@@ -19,5 +19,6 @@
 | M15 | Send on WhatsApp: the owner messages a buyer from their own WhatsApp with the text and payment link already written; consent and opt-out respected | done |
 | M16 | Promise to pay: a buyer who cannot pay today picks a date on the payment page; reminders pause until then; a missed date raises the score and gives the owner a call task | done |
 | M17 | Upload any Excel or Tally file: columns are guessed, the owner checks a preview and corrects them once, the layout is remembered; files without phone, city, buyer code or due date work | done |
+| M18 | Cash warning: from the bank balance, the bills the owner has to pay and when buyers are expected to pay, says when cash runs short, by how much, and which buyers to call to close the gap | in progress |
 
 M1-M7 were built for the lender version. That app is kept at git tag `lender-version`.
