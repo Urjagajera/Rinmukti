@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { API_URL } from "./api";
 
-/** The business owner's session (separate from lender staff sessions). */
+/** The business owner's session. */
 export const OWNER_COOKIE = "rmk_owner";
 
 /** Server-side GET against the owner API with the signed-in owner's token. */

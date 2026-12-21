@@ -183,8 +183,8 @@ export async function createInvoicePaymentLink(
 }
 
 /**
- * Called by the webhook handler, inside its transaction, for a link that is not a loan payment link.
- * Returns null when the link is not an invoice link either.
+ * Called by the webhook handler, inside its transaction, for a paid payment link.
+ * Returns null when the link is not an invoice link.
  */
 export async function postInvoiceGatewayPayment(
   tx: Db,

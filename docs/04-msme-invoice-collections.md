@@ -191,6 +191,6 @@ One fictional textile MSME in Surat, 40 buyers, 6 months of invoices (synthetic,
 
 ## Open decisions for the team
 
-- Same repo on a branch, or a separate package (`packages/invoices`) beside the lender build?
+- ~~Same repo on a branch, or a separate package beside the lender build?~~ Decided: the repo is MSME-only; the lender build is at git tag `lender-version` (M13).
 - Owner UI: extend the Next.js dashboard, or WhatsApp-first?
 - Does entering the same project in HackIndia FIN//NEXT later clash with either event's rules?

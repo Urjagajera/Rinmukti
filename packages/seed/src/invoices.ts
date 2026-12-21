@@ -7,7 +7,7 @@
  *   so nothing can match a real registration.
  */
 import { INVOICE_COLUMNS } from "@rinmukti/core";
-import { rng } from "./portfolio";
+import { rng } from "./rng";
 
 export type InvoiceCsvRow = Record<(typeof INVOICE_COLUMNS)[number], string>;
 

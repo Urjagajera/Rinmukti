@@ -1,17 +1,16 @@
 /**
- * SKETCH - MSME invoice collections ("Smart collections for small businesses" framing).
+ * MSME invoice collections ("Smart collections for small businesses").
  *
- * Here the user is a small business chasing its own B2B customers (buyers), not a lender chasing
- * borrowers. The goal is to act BEFORE the due date, so the score predicts lateness from how the
- * buyer has paid this seller in the past. Same rules as risk.ts: rule-based, every point has a
- * named reason, weights in config.
+ * The user is a small business chasing its own B2B customers (buyers). The goal is to act BEFORE
+ * the due date, so the score predicts lateness from how the buyer has paid this seller in the past.
+ * Rule-based: every point has a named reason, weights in config.
  *
  * Statutory helpers follow the MSMED Act 2006 (s.15 payment deadline, s.16 compound interest) and
  * flag Income Tax s.43B(h). They are estimates for reminders, not legal advice; verify the bank
  * rate and eligibility before relying on a figure.
  */
 
-import type { Reason, RiskBand } from "./risk";
+import type { Reason, RiskBand } from "./common";
 
 export const LATE_PAY_RULE_VERSION = "late-pay-v0-sketch";
 

@@ -22,11 +22,10 @@ the pitch but do not replace any of the four above.
 | Thing | Framing today | Problem |
 |---|---|---|
 | README, package description, M8 docs | Build to Lead | OK |
-| **Dashboard (Next.js)** | MSME owner dashboard at `/` (M11); lender pages moved to `/lender`, not linked | OK |
-| **Agent app (Expo)** | Field agents of a lender | Not part of this brief; leave it out of the demo |
-| Payment receipt pages | Invoice receipts (`/ir/`) name the seller; only the loan receipt (`/r/`, lender flow) has lender wording | OK: the lender flow is not part of the demo |
-| Deck `docs/ppt/*` | QUASAR PS01 template, 5 slides | Wrong event, wrong problem; cannot be reused as is |
-| `pitch-video-script.md` | QUASAR, "debt collections for banks and NBFCs" | Must be rewritten for the new problem |
+| **Dashboard (Next.js)** | MSME owner dashboard only (M11) | OK |
+| Lender app (agent app, manager pages, loan engine) | Moved out of the repo in M13; kept at git tag `lender-version` | OK |
+| Payment receipt pages | Invoice receipts (`/ir/`) name the seller | OK |
+| Deck and video script | QUASAR-era versions moved out with the lender app (tag `lender-version`) | New ones still to be written by the team |
 
 ## 3. Submission format (from the event page)
 
@@ -57,10 +56,10 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
 2. ~~**M10 Invoice payments:**~~ done. UPI QR / payment link per invoice through the existing M5 gateway path; invoice
    paid only on gateway confirmation; part payments; receipt.
 3. ~~**M11 Owner dashboard:**~~ done. receivables with reasons, expected cash per week and 30 days, DSO, owner
-   tasks, buyer contact rules, payments and messages, invoice upload; lender pages moved to `/lender`.
+   tasks, buyer contact rules, payments and messages, invoice upload.
    DSO before vs after and "send due reminders now" followed in M12.
 4. ~~**M12 finish:**~~ done. late invoices never "On track", cash-cycle page, reminders on a 15-minute schedule and on
    demand, `owner:demo -- --simulate-payments N` for the demo video.
 5. **Deploy** for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
    and record the demo video on the deployed app.
-6. ~~Fix lender wording on the receipt page.~~ Invoice receipts already use the seller's name; the loan receipt is lender-only.
+6. ~~Fix lender wording on the receipt page.~~ Invoice receipts use the seller's name; the loan receipt left with the lender app (M13).

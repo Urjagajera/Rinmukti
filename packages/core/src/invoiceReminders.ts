@@ -1,16 +1,15 @@
 /**
  * M9: follow-ups for MSME invoices.
  *
- * The lender Compliance Gate (compliance.ts) encodes RBI recovery rules, which do not apply to a
- * business reminding its own customers. This gate keeps the same shape (every rule checked, every
- * decision explained, timing blocks retried) with rules that fit B2B reminders:
+ * Every rule is checked, every decision explained, and a message blocked only by timing is retried
+ * at the next allowed time. The rules fit a business reminding its own customers:
  * - the buyer is a customer the seller wants to keep, so caps count per BUYER, not per invoice,
  *   and all due invoices go out in one message;
  * - WhatsApp business-initiated messages need the recipient's opt-in;
  * - a buyer who replies STOP gets no more reminders; a disputed invoice is held.
  * Times are India Standard Time.
  */
-import { formatInr } from "./risk";
+import { formatInr } from "./common";
 import type { ReminderTone } from "./invoices";
 
 export type ReminderChannel = "WHATSAPP" | "SMS" | "EMAIL";

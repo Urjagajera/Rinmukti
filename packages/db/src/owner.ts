@@ -12,7 +12,8 @@
  */
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
-import { hashPin, NotFoundError, RuleError, verifyPin } from "./field";
+import { NotFoundError, RuleError } from "./errors";
+import { hashPin, verifyPin } from "./pin";
 import { istDate } from "@rinmukti/core";
 import { getReceivables, scoreOpenInvoices, type ReceivablesSummary } from "./invoices";
 import { dispatchReminders, type Outbox } from "./reminders";

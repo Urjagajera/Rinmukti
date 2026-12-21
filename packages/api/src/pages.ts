@@ -1,4 +1,4 @@
-import type { BuyerPageView, InvoiceReceiptView, ReceiptView } from "@rinmukti/db";
+import type { BuyerPageView, InvoiceReceiptView } from "@rinmukti/db";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -10,7 +10,7 @@ function page(title: string, body: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>
-  /* Light theme for borrower-facing pages (receipts, checkout), whatever the phone's dark-mode setting. */
+  /* Light theme for buyer-facing pages (payment page, receipts, checkout), whatever the phone's dark-mode setting. */
   :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--text:#17202a;--muted:#5d6d7e;--line:#d5dbe1;--brand:#0b5d57;--ok:#1e8449;--warn:#b9770e}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
   main{max-width:440px;margin:0 auto;padding:24px 16px}
@@ -29,13 +29,13 @@ function page(title: string, body: string) {
 </style></head><body><main>${body}</main></body></html>`;
 }
 
-export function mockCheckoutPage(p: { linkId: string; amountPaise: number; status: string; message?: string; kind?: "loan" | "invoice" }) {
+export function mockCheckoutPage(p: { linkId: string; amountPaise: number; status: string; message?: string }) {
   const paid = p.status === "paid";
   return page(
     "Test checkout",
     `<div class="card">
       <span class="badge warn">TEST MODE · no real money</span>
-      <h1 style="margin-top:12px">${p.kind === "invoice" ? "Invoice payment" : "Rinmukti loan repayment"}</h1>
+      <h1 style="margin-top:12px">Invoice payment</h1>
       <div class="amount">${rupees(p.amountPaise)}</div>
       <div class="muted">Payment link ${esc(p.linkId)} · status <b>${esc(p.status)}</b></div>
       ${paid ? "" : `<form method="post" action="/pay/mock/${esc(p.linkId)}/pay"><button>Pay ${rupees(p.amountPaise)} (simulated UPI)</button></form>`}
@@ -46,27 +46,6 @@ export function mockCheckoutPage(p: { linkId: string; amountPaise: number; statu
       <form method="post" action="/pay/mock/${esc(p.linkId)}/replay?mode=same"><button class="secondary">Resend the same event</button></form>
       <form method="post" action="/pay/mock/${esc(p.linkId)}/replay?mode=new-event-id"><button class="secondary">Same payment, new event id</button></form>
     </div>` : ""}`,
-  );
-}
-
-export function receiptPage(r: ReceiptView) {
-  return page(
-    `Receipt ${r.receiptNo}`,
-    `<div class="card">
-      <span class="badge ok">PAYMENT CONFIRMED</span>
-      <h1 style="margin-top:12px">Payment receipt</h1>
-      <div class="muted">Confirmed by the payment gateway</div>
-      <div class="amount">${rupees(r.amountPaise)}</div>
-      <dl>
-        <dt>Receipt no.</dt><dd>${esc(r.receiptNo)}</dd>
-        <dt>Borrower</dt><dd>${esc(r.borrowerName)}</dd>
-        <dt>Loan account</dt><dd>${esc(r.loanAccountMasked)}</dd>
-        <dt>Paid at</dt><dd>${esc(ist(r.paidAt))}</dd>
-        <dt>Method</dt><dd>${esc(r.method ?? "—")}</dd>
-        <dt>Gateway ref.</dt><dd>${esc(r.providerPaymentId)}</dd>
-      </dl>
-    </div>
-    <p class="muted">Keep this receipt. For any question about this payment, contact your lender's grievance officer.</p>`,
   );
 }
 

@@ -1,11 +1,11 @@
 /**
- * Invoice CSV intake for the MSME framing: the seller's sales register (Tally / Excel export).
- * Same guarantees as the lender intake: every row validated, in-file repeats rejected with a reason.
+ * Invoice CSV intake: the seller's sales register (Tally / Excel export).
+ * Every row validated; in-file repeats rejected with a reason.
  * Settled history rows (paid_on set) are what the late-payment score learns each buyer's habits from.
  */
 import Papa from "papaparse";
 import { z } from "zod";
-import { LANGUAGES, normaliseAccountNumber, type RejectedRow } from "./intake";
+import { LANGUAGES, normaliseInvoiceNumber, type RejectedRow } from "./common";
 
 export const INVOICE_COLUMNS = [
   "invoice_number",
@@ -29,9 +29,6 @@ export const INVOICE_COLUMNS = [
 
 /** Columns that may be left out of the file entirely. */
 const OPTIONAL_COLUMNS = new Set(["buyer_gstin", "buyer_contact", "buyer_email", "acceptance_date", "agreed_due_date", "amount_paid", "paid_on", "disputed"]);
-
-/** Invoice numbers like "INV/2026-27/0042" and "inv 2026-27 0042" are the same invoice. */
-export const normaliseInvoiceNumber = normaliseAccountNumber;
 
 const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD")
   .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)), "invalid date");

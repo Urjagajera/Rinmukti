@@ -1,12 +1,12 @@
 /**
- * Agent API server for development and demos.
- *   npm run api            (listens on all interfaces, port 8787, so a phone on the same Wi-Fi can reach it)
+ * Rinmukti API server: owner dashboard API, buyer payment pages, gateway webhooks, scheduled reminders.
+ *   npm run api            (listens on all interfaces, port 8787, so a phone on the same Wi-Fi can open a payment link)
  * Uses DATABASE_URL when set, otherwise the local database in .local-db/.
  */
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { checkPromises, connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledReminders } from "@rinmukti/db";
+import { connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledReminders } from "@rinmukti/db";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -17,7 +17,7 @@ let secret = process.env.AUTH_SECRET;
 if (!secret) {
   if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET must be set in production");
   secret = randomBytes(32).toString("hex");
-  console.log("AUTH_SECRET not set: using a random secret for this run (agents sign in again after a restart).");
+  console.log("AUTH_SECRET not set: using a random secret for this run (owners sign in again after a restart).");
 }
 
 const lanIps = Object.values(networkInterfaces())
@@ -40,18 +40,6 @@ const db = await connect();
 await migrate(db);
 const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl });
 
-// Settle promises to pay: kept ones close, missed ones (date + grace passed) raise escalations.
-async function promiseCheck() {
-  try {
-    const r = await checkPromises(db);
-    if (r.kept || r.broken) console.log(`Promise check: ${r.kept} kept, ${r.broken} missed, ${r.escalations} escalations raised`);
-  } catch (e) {
-    console.error("Promise check failed:", e);
-  }
-}
-await promiseCheck();
-const promiseTimer = setInterval(promiseCheck, 10 * 60_000);
-
 // MSME reminders: every 15 minutes, for every seller whose owner has signed up. The contact rules decide
 // what may go out (hours, working days, one message a day per buyer, opt-outs, consent). With no
 // WhatsApp/SMS provider configured, messages are only recorded (shown on the owner dashboard), not delivered.
@@ -67,7 +55,7 @@ async function reminderRun() {
 const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, 15 * 60_000);
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
-  console.log(`Agent API on http://localhost:${port}`);
+  console.log(`Rinmukti API on http://localhost:${port}`);
   for (const ip of lanIps) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
 });
 
@@ -79,7 +67,6 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     if (stopping) return;
     stopping = true;
     console.log("Stopping: closing the database…");
-    clearInterval(promiseTimer);
     if (reminderTimer) clearInterval(reminderTimer);
     server.close();
     db.close()

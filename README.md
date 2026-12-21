@@ -7,17 +7,17 @@ MSMEs lose working capital to invoices their customers pay late. Rinmukti predic
 invoice paid only when the payment gateway confirms it, and uses the MSMED Act (45-day limit, interest at 3x the
 bank rate) and Income Tax s.43B(h) as polite leverage. The owner sees their cash cycle (DSO) shrink.
 
-Rinmukti started as a loan-recovery platform for banks and NBFCs (M1-M7 below). Its engine carries over:
-no-duplicate intake, explainable scoring, the Compliance Gate (quiet hours, frequency caps), gateway-confirmed
-payments, promise-to-pay and disputes, and the hash-chained audit log. M8 onward builds the MSME invoice layer.
+Rinmukti started as a loan-recovery platform for banks and NBFCs (modules M1-M7). That version is kept at git tag
+`lender-version`; this branch is MSME-only. What carried over: no-duplicate intake, explainable scoring, contact
+rules with quiet hours and caps, gateway-confirmed payments and the hash-chained audit log.
 
 Build plan: [MODULES.md](MODULES.md) · MSME design: [docs/04-msme-invoice-collections.md](docs/04-msme-invoice-collections.md) ·
-Planning docs: [docs/](docs)
+Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead-checklist.md)
 
 ## Status
 | Part | State |
 |---|---|
-| Lender engine (M1-M7) | done, tested |
+| Lender version (M1-M7) | moved out; kept at git tag `lender-version` (M13) |
 | MSME late-payment score, statutory terms, reminder plan, DSO (`packages/core/src/invoices.ts`) | done, tested |
 | M8 invoice data model, synthetic MSME data, invoice intake, receivables queue | done, tested |
 | M9 automated follow-ups: reminder plan, contact rules, one message per buyer, owner tasks | done, tested (mock outbox) |
@@ -34,14 +34,6 @@ Planning docs: [docs/](docs)
 ```bash
 npm install
 npm test                                   # unit + database tests
-npm run seed:generate                      # writes synthetic CSVs to data/generated/
-npm run intake -- data/generated/portfolio_2026-11-28.csv
-npm run queue                              # ranked work queue with reasons
-npm run queue -- --channel field --branch AHM01 --limit 20
-npm run queue -- --rescore                 # rescore all open cases (e.g. after a config change)
-npm run gate:demo                          # Compliance Gate story on a throwaway database
-
-# MSME invoice collections (M8)
 npm run seed:invoices                      # synthetic sales register for one fictional Surat textile MSME
 npm run invoices:intake -- data/generated/invoices_2026-12-17.csv --as-of 2026-12-17
 npm run invoices:queue -- --as-of 2026-12-17          # receivables ranked by late-payment risk, with reasons
@@ -58,163 +50,41 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 ## Layout
 | Path | What |
 |---|---|
-| `supabase/migrations/` | Postgres schema (Supabase-compatible) |
-| `packages/core` | Domain rules: SMA buckets, default rule, CSV validation |
-| `packages/db` | Database access, migrations, case intake |
-| `packages/seed` | Synthetic Gujarat loan portfolio generator (all people and numbers fictional) |
-| `packages/api` | Agent HTTP API (Hono): sign-in, worklist, gated contacts, check-ins, notes |
-| `apps/agent` | Field agent mobile app (Expo / React Native) |
-| `apps/dashboard` | MSME owner dashboard at `/` (M11); the older lender pages under `/lender` (Next.js) |
-| `demo/agents.json` | Test sign-ins for the local demo |
+| `supabase/migrations/` | Postgres schema (Supabase-compatible): base schema, then M8-M11 |
+| `packages/core` | Rules without a database: late-payment score, MSMED terms, CSV validation, reminder rules and messages |
+| `packages/db` | Database access, migrations, intake, scoring, reminders, payments, owner views |
+| `packages/seed` | Synthetic sales register for one fictional Surat textile MSME (all businesses and numbers fictional) |
+| `packages/api` | HTTP API (Hono): owner API, buyer payment pages, gateway webhooks, scheduled reminders |
+| `apps/dashboard` | MSME owner dashboard (Next.js) |
 
-## M1 guarantees (case intake)
-- Exactly one case per loan account — enforced in code and by a unique constraint.
-- Account numbers normalised (`ln-0010 0001` = `LN00100001`), so format variants never create duplicates.
-- Invalid rows and repeats inside a file are rejected with a reason and stored for review.
-- Re-uploading a file creates nothing new and is flagged as a repeat.
-- Older snapshots never overwrite newer data.
-- Intake never marks a case paid or closed, and never changes one that is — only a confirmed payment may.
-- Whole file applies in one transaction.
-
-## M2 risk score, channel and work queue
-- **Risk score (0-100)**, rule-based and fully explained: every point comes from a named reason
-  (days past due by RBI bucket, missed EMIs, time since last payment, early delinquency; broken promises and
-  borrower sentiment are wired in for later modules). Bands: HIGH >= 60, MEDIUM >= 35.
-- **Channel:** HIGH risk goes to field agents. SMA-2 and NPA accounts always go to the field (policy, configurable).
-  LOW goes to digital self-cure. MEDIUM goes to the field when overdue is at least Rs 25,000, otherwise digital first.
-- **Priority** = risk + urgency (about to roll into SMA-1/SMA-2, or within 5 days of NPA) + exposure (overdue amount,
-  log scale, max 15). The queue is sorted by priority.
-- Weights, bands and thresholds live in `app_settings.risk_config`, so they change without a code change.
-- Every scoring run is stored in `case_scores` with inputs and reasons (audit trail and data for the learning loop).
-- Intake scores every new or updated case in the same transaction; paid and closed cases are never rescored.
-
-## M3 Compliance Gate and audit log
-Every call, visit, SMS, WhatsApp and email goes through `requestContact()` first. All rules are checked, every
-failure is reported with its source, and the attempt is stored with an audit entry, allowed or not.
-
-| Rule | Source |
-|---|---|
-| Contact only 08:00-19:00 IST, unless the borrower expressly asked for another time | RBI recovery conduct directions, eff. 1 Jan 2027 |
-| Honour the borrower's preferred time | RBI |
-| Meet at the borrower's chosen place; home/work visit only after 2 successive no-shows | RBI |
-| Agency details sent to the borrower before contact, at least 24h before the first visit | RBI |
-| Only the assigned, active agent; agency agents need an IIBF certificate (existing agents until 31 Dec 2027) | RBI |
-| No contact during bereavement, medical emergency, marriage etc. | RBI |
-| Dues discussed only with borrower or guarantor | RBI |
-| Frequency caps per channel (default calls 2/day 7/week; messages and visits 1/day 3/week) | Lender policy (RBI sets no number) |
-| Hold on disputed cases; no contact on paid/closed cases | Lender policy |
-| State packs: visits in Karnataka and Tamil Nadu need manager approval | Lender policy responding to state laws |
-
-When a block is only about timing, the gate returns the next permitted time (e.g. 19:05 -> 08:00 next day).
-
-The audit log is append-only (the database rejects UPDATE and DELETE) and hash-chained: each entry's SHA-256
-covers its content and the previous hash. `verifyAuditLog()` finds the first changed, inserted or missing entry.
-Intake batches, assignments, preferences, pauses, meetings, agency notices and every gate decision are logged.
-
-Before quoting rules in the deck, check the NBFC directions' own paragraph numbers (see docs/03-reference-sheet.md).
-
-## M4 Agent app
-### Run it on your phone (free, no accounts)
-1. Install **Expo Go** from the Play Store. The phone and laptop must be on the same Wi-Fi.
-2. On the laptop, in two terminals:
-   ```bash
-   npm run demo:setup                     # once: demo portfolio, 3 test agents, assignments
-   npm run api                            # agent API on port 8787
-   ```
-   ```bash
-   npm run agent                          # Expo dev server; scan the QR code with Expo Go
-   ```
-3. Sign in with a code and PIN from `demo/agents.json`.
-
-The app finds the API on the laptop that runs Expo. If Windows asks, allow Node.js on private networks,
-otherwise the phone can't reach port 8787. To point at another server set `EXPO_PUBLIC_API_URL`.
-To test check-ins from where you are: `npm run demo:setup -- --near <your lat>,<your lng>` moves each agent's
-top 3 borrowers next to you.
-
-### What it does
-- Worklist ranked by priority with reasons; borrower phone masked (last 4 digits only).
-- Visit check-in goes through the Compliance Gate and records GPS with a **visit confidence** score:
-  fake-GPS flag (Android), distance from the address, impossible travel between check-ins, GPS accuracy,
-  phone clock running ahead. Low confidence goes to manager review.
-- Calls go through the gate first; the number is revealed only when the call is allowed.
-- Borrower notes typed or recorded (Gujarati, Hindi, Marathi, English), time-stamped. Speech-to-text
-  is added with the Borrower Voice module; recorded audio is kept with status "pending" until then.
-- **Offline:** the worklist and a copy of each case's compliance data are saved on the phone. Without
-  signal the phone applies the same rules (shared `@rinmukti/core` code) and queues the action. Every
-  action has a client-generated id, so a queued action that is sent twice is recorded once. If the
-  server's re-check disagrees with the phone, the visit is kept and flagged for manager review.
-
-## M5 Payments: paid only when the gateway confirms
-- The agent enters an amount and shows a **payment QR** on the case screen; the borrower pays on their own phone.
-- A case becomes `paid` **only** from a signature-verified gateway event. No screen or API in the app can mark it paid.
+## Payments: paid only when the gateway confirms
+- An invoice becomes paid **only** from a signature-verified gateway event. No screen or API can mark it paid.
 - Gateways deliver webhooks at least once, so:
   - each event id is processed once (a repeat gets `duplicate_event`);
   - each gateway payment id is posted once, even inside a different event (`duplicate_payment`);
   - forged events (bad signature) are rejected and cannot block the real event later.
-- Part payments are recorded; the case turns `paid` when confirmed payments cover the overdue amount.
-- Every confirmed payment gets an instant receipt (`RNM-<year>-<number>`) at an unguessable public link `/r/<token>`.
-- Once paid, the Compliance Gate stops all contact and intake leaves the case alone.
-
-### Gateways
-- **Mock (default, free):** checkout page at `/pay/mock/<link>` sends Razorpay-shaped signed events through the
-  same code path. Its "Resend the same event" and "Same payment, new event id" buttons show duplicate protection live.
+- **Mock gateway (default, free):** checkout page at `/pay/mock/<link>` sends Razorpay-shaped signed events through
+  the same code path. Its "Resend the same event" and "Same payment, new event id" buttons show duplicate
+  protection live.
 - **Razorpay test mode:** set the three `RAZORPAY_*` values in `.env` (see `.env.example`). Razorpay cannot send
-  webhooks to localhost and blocks ngrok, so the server needs a public https URL (e.g. a free zrok tunnel or a
-  deployment) registered as `<URL>/webhooks/razorpay` in the Razorpay test dashboard. Test mode allows 30 links.
+  webhooks to localhost, so the server needs a public https URL registered as `<URL>/webhooks/razorpay` in the
+  Razorpay test dashboard.
 
-## M6 Manager dashboard
-### Run it
-```bash
-npm run demo:setup -- --simulate-activity   # once: demo data, agents, managers, a week of activity
-npm run api                                  # terminal 1
-npm run dashboard                            # terminal 2, then open http://localhost:3000
-```
-Manager sign-ins are in `demo/agents.json` (Level-2 Ahmedabad, Level-1 Gujarat, Executive).
-The dashboard reads everything through the API (`RINMUKTI_API_URL`, default `http://localhost:8787`), so one process
-owns the database.
-
-### Roles (PS "Simple Permissions")
-| Role | Sees |
-|---|---|
-| Level-2 manager | Own branch only: overview, queue, field map, reviews, case audit trails. Phones masked. |
-| Level-1 manager | All branches, with a branch filter; full audit log. |
-| Executive | Aggregates only (overview, agent board). Borrower-level pages explain that they are not available. |
-
-### What it shows
-- **Collection rate** = confirmed collections / (confirmed collections + amount still overdue on open cases).
-  Only gateway-confirmed payments count as collected.
-- **Ageing** by RBI bucket (SMA-0, SMA-1, SMA-2, NPA), with a table view.
-- **Cost per recovery** = estimated contact spend in 30 days / cases fully recovered in 30 days. Unit costs are
-  **assumptions** in `app_settings.cost_model` (visit Rs 250, call Rs 5, ...); replace them with real costs.
-- **Field activity map** (OpenStreetMap) coloured by visit confidence, with a labelled legend.
-- **Agent leaderboard** ranked only by gateway-confirmed collections; equal amounts share a rank; no confirmed money, no rank.
-- **Compliance Gate** blocks in the last 7 days, by rule.
-- **Visit reviews**: accept or reject flagged visits with a note (logged; one decision per visit).
-- **Work queue** with reasons and **reassignment** to an agent in the same branch (logged).
-- **Audit trail** per case, with live hash-chain verification.
-
-## M7 Promise to pay, escalation and disputes
-- Agents record a **promise to pay** (amount + date within 30 days) from the case screen; a new promise replaces the open one.
-- Promises count only **gateway-confirmed** money. A promise is **kept** the moment a confirmed payment covers it; after
-  the promised date + 1 grace day it becomes **broken** (or partly kept) and raises an **escalation** with a next action:
-  - first miss: back to the agent (a digital-track case moves to a field visit and stays there);
-  - two misses in 90 days: to the branch manager.
-- Broken promises raise the case's **risk score** (the factor was already in the formula).
-- **Disputes** (already paid, amount wrong, not my loan, conduct complaint, other) are routed by reason: conduct complaints
-  and denied loans go to the Level-1 manager, the rest to the branch manager. Recovery contact is on hold while a dispute is open.
-- Dashboard: **Escalations** page (close with a note; disputes need an outcome) and a **promises kept** figure on the overview.
-- The API checks promises at start-up and every 10 minutes; every step is in the audit log.
+## Audit log
+Every change that matters (intake batches, reminders, contact-rule changes, owner tasks, confirmed payments) is
+written to an append-only, hash-chained audit log: each entry's hash covers the previous one, and the database
+refuses updates and deletes.
 
 ## M8 MSME invoice collections: intake, late-payment score, receivables queue
 Design and reasoning: [docs/04-msme-invoice-collections.md](docs/04-msme-invoice-collections.md).
 
 **Model:** sellers (the MSME) -> buyers (its customers) -> invoices -> invoice payments; every score run stored in
-`invoice_scores`. Separate from the lender tables; shares the audit log and `app_settings`.
+`invoice_scores`; shares the audit log and `app_settings` with the base schema.
 
 **Intake guarantees** (same as M1): one invoice per seller and invoice number (`INV/2026-27/0042` = `inv 2026-27 0042`);
 invalid rows and in-file repeats rejected with a reason and stored; an invoice already paid or written off is never
 changed; the amount paid never goes down; settled history is recorded once as a `books_import` payment (anything new
-must come from the gateway, the M5 rule); every open invoice is rescored in the same transaction.
+must come from the gateway); every open invoice is rescored in the same transaction.
 
 **Late-payment score (0-100):** from the buyer's own history with this seller: average days late, share paid late,
 worsening trend, this invoice already overdue, other overdue invoices, unusually large invoice, past disputes,
@@ -264,9 +134,9 @@ The link in every reminder opens a page on the API server (`/b/<token>`, unguess
 the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
 and **Pay all** or **Pay selected**. Opening the page counts as a response to the latest reminder (M9).
 
-- **Paid only on gateway confirmation** (the M5 rule): the buttons create a payment link at the gateway (Razorpay test
+- **Paid only on gateway confirmation** (see Payments above): the buttons create a payment link at the gateway (Razorpay test
   mode with the `RAZORPAY_*` keys, otherwise the free mock checkout) and send the buyer there. Nothing else can mark an
-  invoice paid. The same webhook endpoint and checks as M5 apply: signature verified, each event processed once, each
+  invoice paid. The webhook checks under Payments apply: signature verified, each event processed once, each
   gateway payment posted once.
 - **Same choice, same link:** asking again for the same invoices and amount reuses the link while it is valid.
 - **Allocation:** the payment goes to the chosen invoices, oldest due date first, never more than each still owes.
@@ -285,7 +155,7 @@ npm run owner:demo        # demo seller TAPI, owner PIN 2468, 40 fictional buyer
 npm run api               # terminal 1
 npm run dashboard         # terminal 2, then open http://localhost:3000 and sign in with TAPI / 2468
 ```
-The owner signs in with the business code and a PIN (`/api/owner/*`, a token separate from lender staff).
+The owner signs in with the business code and a PIN (`/api/owner/*`).
 
 - **Overview:** what buyers owe, already late, likely to be late, expected in the next 30 days, DSO, money received
   in the last 30 days (books entries and gateway-confirmed payments only); how late the money is (ageing); cash
@@ -309,6 +179,3 @@ The owner signs in with the business code and a PIN (`/api/owner/*`, a token sep
   Without a WhatsApp/SMS provider the messages are recorded and shown, not delivered.
 - **Late is never "On track":** an unpaid invoice more than 3 days late is at least *Watch*, more than 30 days late
   *Likely late*, with the reason shown first (`app_settings.late_pay_config.overdueFloor`). The score is unchanged.
-
-The lender pages from M6 still work under `/lender` (sign-in at `/lender/login`) and are not linked from the
-owner dashboard.

@@ -61,9 +61,9 @@ describe("owner sign-in", () => {
     expect(me).toMatchObject({ code: "TAPI", ownerName: "Demo Owner" });
   });
 
-  it("refuses requests without an owner token, and owner tokens on staff endpoints", async () => {
+  it("refuses requests without a valid owner token", async () => {
     expect((await app.request("/api/owner/overview")).status).toBe(401);
-    expect((await app.request("/api/manager/me", { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await app.request("/api/owner/overview", { headers: { authorization: "Bearer not-a-token" } })).status).toBe(401);
   });
 });
 

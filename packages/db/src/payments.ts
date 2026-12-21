@@ -1,16 +1,14 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { appendAudit } from "./audit";
 import type { Db } from "./client";
-import { checkPromisesTx } from "./promises";
 import { postInvoiceGatewayPayment } from "./invoicePayments";
 
 /**
- * Payments follow one rule from the PS: a case is never paid or closed until the payment gateway
- * confirms. Nothing in the app can mark a payment as made; only a signature-verified gateway event can.
+ * Payments follow one rule: an invoice is never marked paid until the payment gateway confirms.
+ * Nothing in the app can mark a payment as made; only a signature-verified gateway event can.
  *
  * Razorpay delivers webhooks at least once and possibly out of order, so:
  * - each event id is processed once (gateway_events unique key);
- * - each gateway payment id is posted once (payments unique key), even if it arrives in two events.
+ * - each gateway payment id is posted once (invoice_gateway_payments unique key), even if it arrives in two events.
  */
 
 export interface CreateLinkRequest {
@@ -52,7 +50,7 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
             ...(req.customer.email ? { email: req.customer.email } : {}),
           },
           expire_by: Math.floor(req.expireBy.getTime() / 1000),
-          // We send the link ourselves through the Compliance Gate, so Razorpay must not message the borrower.
+          // We send the link ourselves, under the buyer's contact rules, so Razorpay must not message the buyer.
           notify: { sms: false, email: false },
           reminder_enable: false,
           notes: req.notes,
@@ -92,113 +90,7 @@ function signatureMatches(rawBody: string, signature: string | undefined, secret
   return timingSafeEqual(expected, Buffer.from(signature, "hex"));
 }
 
-// ---------- payment links ----------
-
 export class PaymentError extends Error {}
-
-export interface PaymentLinkView {
-  id: number;
-  caseId: number;
-  provider: string;
-  shortUrl: string | null;
-  amountPaise: number;
-  amountPaidPaise: number;
-  status: string;
-  createdAt: string;
-  expiresAt: string;
-}
-
-export async function createPaymentLink(
-  db: Db,
-  gateway: PaymentGateway,
-  input: { caseId: number; amountPaise: number; actor: string; validMinutes?: number },
-): Promise<PaymentLinkView> {
-  if (!Number.isInteger(input.amountPaise) || input.amountPaise < 100) throw new PaymentError("amount must be at least ₹1");
-  const c = await db.query<Record<string, unknown>>(
-    `select c.status::text as status, la.account_number, la.overdue_amount::text as overdue, la.outstanding_principal::text as principal,
-            b.full_name, b.phone, b.email
-       from cases c join loan_accounts la on la.id = c.loan_account_id join borrowers b on b.id = la.borrower_id
-      where c.id = $1`,
-    [input.caseId],
-  );
-  const row = c.rows[0];
-  if (!row) throw new PaymentError(`case ${input.caseId} not found`);
-  if (row.status === "paid" || row.status === "closed") throw new PaymentError(`case is already ${row.status}`);
-  const maxPaise = Math.round((Number(row.overdue) + Number(row.principal)) * 100);
-  if (input.amountPaise > maxPaise) throw new PaymentError("amount is more than the total due on this loan");
-
-  const referenceId = `RNM${input.caseId}-${randomBytes(5).toString("hex")}`; // <= 40 chars, unique
-  // Razorpay needs expire_by at least 15 minutes ahead; default 3 days.
-  const expiresAt = new Date(Date.now() + Math.max(20, input.validMinutes ?? 3 * 24 * 60) * 60_000);
-  const inserted = await db.query<{ id: number }>(
-    `insert into payment_links (case_id, provider, reference_id, amount_paise, created_by, expires_at)
-     values ($1, $2, $3, $4, $5, $6) returning id`,
-    [input.caseId, gateway.name, referenceId, input.amountPaise, input.actor, expiresAt.toISOString()],
-  );
-  const linkId = Number(inserted.rows[0]!.id);
-
-  // The gateway call happens outside any transaction; if it fails the link stays without a URL and is cancelled.
-  let created: { providerLinkId: string; shortUrl: string };
-  try {
-    const contact = String(row.phone);
-    created = await gateway.createLink({
-      referenceId,
-      amountPaise: input.amountPaise,
-      description: `EMI repayment for loan ${String(row.account_number)}`,
-      customer: {
-        name: String(row.full_name),
-        // Demo data uses deliberately invalid numbers (+910...), which a real gateway would reject.
-        ...(/^\+91[6-9]\d{9}$/.test(contact) ? { contact } : {}),
-        ...(row.email ? { email: String(row.email) } : {}),
-      },
-      expireBy: expiresAt,
-      notes: { case_id: String(input.caseId), loan_account: String(row.account_number) },
-    });
-  } catch (e) {
-    await db.query("update payment_links set status = 'cancelled', updated_at = now() where id = $1", [linkId]);
-    throw e;
-  }
-
-  return db.transaction(async (tx) => {
-    const r = await tx.query<Record<string, unknown>>(
-      `update payment_links set provider_link_id = $2, short_url = $3, updated_at = now() where id = $1
-       returning id, case_id, provider, short_url, amount_paise::text, amount_paid_paise::text, status::text, created_at, expires_at`,
-      [linkId, created.providerLinkId, created.shortUrl],
-    );
-    await appendAudit(tx, {
-      actor: input.actor,
-      action: "payment_link.created",
-      entityType: "case",
-      entityId: input.caseId,
-      payload: { paymentLinkId: linkId, provider: gateway.name, providerLinkId: created.providerLinkId, amountPaise: input.amountPaise },
-    });
-    return toLinkView(r.rows[0]!);
-  });
-}
-
-function toLinkView(r: Record<string, unknown>): PaymentLinkView {
-  const iso = (v: unknown) => (v instanceof Date ? v : new Date(String(v))).toISOString();
-  return {
-    id: Number(r.id),
-    caseId: Number(r.case_id),
-    provider: String(r.provider),
-    shortUrl: r.short_url === null ? null : String(r.short_url),
-    amountPaise: Number(r.amount_paise),
-    amountPaidPaise: Number(r.amount_paid_paise),
-    status: String(r.status),
-    createdAt: iso(r.created_at),
-    expiresAt: iso(r.expires_at),
-  };
-}
-
-export async function getPaymentLinks(db: Db, caseId: number): Promise<PaymentLinkView[]> {
-  const r = await db.query<Record<string, unknown>>(
-    `select id, case_id, provider, short_url, amount_paise::text, amount_paid_paise::text, status::text, created_at, expires_at
-       from payment_links where case_id = $1 and provider_link_id is not null order by created_at desc`,
-    [caseId],
-  );
-  return r.rows.map(toLinkView);
-}
 
 // ---------- webhooks: the only way a payment is confirmed ----------
 
@@ -206,11 +98,9 @@ export interface WebhookResult {
   httpStatus: 200 | 400;
   outcome: "processed" | "duplicate_event" | "duplicate_payment" | "ignored" | "rejected";
   detail: string;
-  caseId?: number;
   receiptToken?: string;
-  /** Public path of the receipt page: /r/<token> for a loan payment, /ir/<token> for invoices. */
+  /** Public path of the receipt page: /ir/<token>. */
   receiptPath?: string;
-  casePaid?: boolean;
 }
 
 interface RazorpayEvent {
@@ -266,78 +156,13 @@ export async function handleGatewayWebhook(
     if (pay.status !== "captured" || (pay.currency && pay.currency !== "INR")) {
       return finish({ httpStatus: 200, outcome: "ignored", detail: `payment ${pay.id} not captured in INR` });
     }
-    const link = await tx.query<Record<string, unknown>>(
-      "select id, case_id, amount_paise::text as amount from payment_links where provider = $1 and provider_link_id = $2 for update",
-      [gateway.name, linkEntity.id],
+    const invoice = await postInvoiceGatewayPayment(
+      tx, gateway.name, linkEntity.id, { id: pay.id, amount: pay.amount, method: pay.method, createdAt: pay.created_at },
+      gatewayEventId, eventId,
     );
-    const l = link.rows[0];
-    if (!l) {
-      // Not a loan link: it may be an MSME invoice link (M10), which follows the same rules.
-      const invoice = await postInvoiceGatewayPayment(
-        tx, gateway.name, linkEntity.id, { id: pay.id, amount: pay.amount, method: pay.method, createdAt: pay.created_at },
-        gatewayEventId, eventId,
-      );
-      return finish(invoice ?? { httpStatus: 200, outcome: "ignored", detail: `unknown payment link ${linkEntity.id}` });
-    }
-    const caseId = Number(l.case_id);
-
-    const paidAt = pay.created_at ? new Date(pay.created_at * 1000) : new Date();
-    const inserted = await tx.query<{ id: number }>(
-      `insert into payments (case_id, payment_link_id, provider, provider_payment_id, amount_paise, method, paid_at, gateway_event_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (provider, provider_payment_id) do nothing returning id`,
-      [caseId, l.id, gateway.name, pay.id, pay.amount, pay.method ?? null, paidAt.toISOString(), gatewayEventId],
-    );
-    if (!inserted.rows[0]) {
-      return finish({ httpStatus: 200, outcome: "duplicate_payment", detail: `payment ${pay.id} already posted`, caseId });
-    }
-    const paymentId = Number(inserted.rows[0].id);
-
-    // Link status from what was actually confirmed.
-    const linkPaid = await tx.query<{ paid: string }>(
-      "select coalesce(sum(amount_paise), 0)::text as paid from payments where payment_link_id = $1",
-      [l.id],
-    );
-    const paidPaise = Number(linkPaid.rows[0]!.paid);
-    await tx.query(
-      `update payment_links set amount_paid_paise = $2, status = $3, updated_at = now() where id = $1`,
-      [l.id, paidPaise, paidPaise >= Number(l.amount) ? "paid" : "partially_paid"],
-    );
-
-    const receiptNo = `RNM-${istYear(paidAt)}-${String(paymentId).padStart(6, "0")}`;
-    const token = randomBytes(16).toString("hex");
-    await tx.query("insert into receipts (payment_id, receipt_no, token) values ($1, $2, $3)", [paymentId, receiptNo, token]);
-
-    // The case is paid when confirmed payments since it opened cover the overdue amount.
-    const due = await tx.query<{ overdue: string; paid: string; status: string }>(
-      `select (la.overdue_amount * 100)::bigint::text as overdue, c.status::text as status,
-              (select coalesce(sum(p.amount_paise), 0) from payments p where p.case_id = c.id and p.paid_at >= c.opened_at - interval '1 day')::text as paid
-         from cases c join loan_accounts la on la.id = c.loan_account_id where c.id = $1 for update of c`,
-      [caseId],
-    );
-    const d = due.rows[0]!;
-    const casePaid = Number(d.paid) >= Number(d.overdue) && d.status !== "paid" && d.status !== "closed";
-    if (casePaid) {
-      await tx.query("update cases set status = 'paid', updated_at = now(), version = version + 1 where id = $1", [caseId]);
-    }
-
-    // A confirmed payment may settle an open promise to pay straight away.
-    await checkPromisesTx(tx, new Date(), caseId);
-
-    await appendAudit(tx, {
-      actor: `gateway:${gateway.name}`,
-      action: "payment.confirmed",
-      entityType: "case",
-      entityId: caseId,
-      payload: {
-        paymentId, providerPaymentId: pay.id, amountPaise: pay.amount, method: pay.method ?? null,
-        paymentLinkId: Number(l.id), eventId, receiptNo, casePaid,
-      },
-    });
-    return finish({ httpStatus: 200, outcome: "processed", detail: `payment ${pay.id} posted, receipt ${receiptNo}`, caseId, receiptToken: token, receiptPath: `/r/${token}`, casePaid });
+    return finish(invoice ?? { httpStatus: 200, outcome: "ignored", detail: `unknown payment link ${linkEntity.id}` });
   });
 }
-
-const istYear = (d: Date) => new Date(d.getTime() + 330 * 60_000).getUTCFullYear();
 
 /**
  * Mock checkout: builds the same event Razorpay would send for a paid link, signs it with the
@@ -370,68 +195,12 @@ export async function simulateMockPayment(db: Db, gateway: PaymentGateway, provi
   return { result, rawBody, headers };
 }
 
-/** Amount and status of a mock link, whether it is a loan link (M5) or an invoice link (M10). */
+/** Amount and status of a mock invoice payment link. */
 export async function mockLinkState(db: Db, providerLinkId: string) {
-  const r = await db.query<{ amount: string; status: string; kind: "loan" | "invoice" }>(
-    `select amount_paise::text as amount, status::text as status, 'loan' as kind from payment_links
-      where provider = 'mock' and provider_link_id = $1
-     union all
-     select amount_paise::text, status::text, 'invoice' from invoice_payment_links
+  const r = await db.query<{ amount: string; status: string }>(
+    `select amount_paise::text as amount, status::text as status from invoice_payment_links
       where provider = 'mock' and provider_link_id = $1`,
     [providerLinkId],
   );
   return r.rows[0] ?? null;
-}
-
-// ---------- receipts ----------
-
-export interface ReceiptView {
-  receiptNo: string;
-  issuedAt: string;
-  amountPaise: number;
-  method: string | null;
-  providerPaymentId: string;
-  paidAt: string;
-  borrowerName: string;
-  loanAccountMasked: string;
-}
-
-export async function getReceipt(db: Db, token: string): Promise<ReceiptView | null> {
-  if (!/^[0-9a-f]{32}$/.test(token)) return null;
-  const r = await db.query<Record<string, unknown>>(
-    `select r.receipt_no, r.issued_at, p.amount_paise::text as amount, p.method, p.provider_payment_id, p.paid_at,
-            b.full_name, la.account_number
-       from receipts r join payments p on p.id = r.payment_id join cases c on c.id = p.case_id
-       join loan_accounts la on la.id = c.loan_account_id join borrowers b on b.id = la.borrower_id
-      where r.token = $1`,
-    [token],
-  );
-  const x = r.rows[0];
-  if (!x) return null;
-  const iso = (v: unknown) => (v instanceof Date ? v : new Date(String(v))).toISOString();
-  const acct = String(x.account_number);
-  return {
-    receiptNo: String(x.receipt_no),
-    issuedAt: iso(x.issued_at),
-    amountPaise: Number(x.amount),
-    method: x.method === null ? null : String(x.method),
-    providerPaymentId: String(x.provider_payment_id),
-    paidAt: iso(x.paid_at),
-    borrowerName: String(x.full_name),
-    loanAccountMasked: `••••${acct.slice(-4)}`,
-  };
-}
-
-export async function getCaseReceipts(db: Db, caseId: number) {
-  const r = await db.query<{ receipt_no: string; token: string; amount: string; paid_at: unknown }>(
-    `select r.receipt_no, r.token, p.amount_paise::text as amount, p.paid_at
-       from receipts r join payments p on p.id = r.payment_id where p.case_id = $1 order by p.paid_at desc`,
-    [caseId],
-  );
-  return r.rows.map((x) => ({
-    receiptNo: x.receipt_no,
-    token: x.token,
-    amountPaise: Number(x.amount),
-    paidAt: (x.paid_at instanceof Date ? x.paid_at : new Date(String(x.paid_at))).toISOString(),
-  }));
 }

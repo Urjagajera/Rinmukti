@@ -1,4 +1,4 @@
-// Kept out of @rinmukti/core because it needs node:crypto; core must also run in the mobile app.
+// Kept out of @rinmukti/core because it needs node:crypto; core stays free of Node-only modules.
 import { createHash } from "node:crypto";
 
 /**
@@ -12,9 +12,9 @@ export const GENESIS_HASH = "0".repeat(64);
 export interface AuditEntryContent {
   seq: number;
   at: string; // ISO timestamp, milliseconds, UTC
-  actor: string; // e.g. "system", "agent:12", "manager:3"
-  action: string; // e.g. "contact.blocked", "intake.batch"
-  entityType: string; // e.g. "case"
+  actor: string; // e.g. "system", "owner:TAPI", "gateway:razorpay"
+  action: string; // e.g. "owner_task.done", "invoice_payment.confirmed"
+  entityType: string; // e.g. "invoice"
   entityId: string;
   payload: unknown;
 }

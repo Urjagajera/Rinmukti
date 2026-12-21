@@ -7,7 +7,6 @@ data/generated/
 dist/
 coverage/
 .next/
-.expo/
 *.log
 .local-db-corrupted-*/
 # Office lock files (created while a document is open)

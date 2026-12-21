@@ -1,6 +1,6 @@
 -- M8: MSME invoice collections (Build to Lead framing).
 -- The seller is the MSME using Rinmukti; buyers are its business customers. One case per invoice.
--- Separate from the lender tables (loan_accounts, cases); shared: audit_log, app_settings.
+-- Shared with the base schema: audit_log, app_settings.
 
 create type enterprise_size as enum ('MICRO', 'SMALL', 'MEDIUM');
 create type invoice_status as enum ('open', 'part_paid', 'promise_to_pay', 'disputed', 'paid', 'written_off');

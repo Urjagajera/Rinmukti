@@ -63,7 +63,7 @@ export interface InvoiceIntakeResult {
 }
 
 /**
- * Loads a seller's sales register. Guarantees (same as lender intake, M1):
+ * Loads a seller's sales register. Guarantees:
  * - one invoice per (seller, invoice number); re-uploads update, never duplicate;
  * - invalid rows and in-file repeats are rejected with a reason and stored for review;
  * - an invoice already paid or written off in Rinmukti is never changed by intake;
