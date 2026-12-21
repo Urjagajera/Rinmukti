@@ -1,7 +1,12 @@
+import { createHash } from "node:crypto";
 import type { Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { DEFAULT_SELLER_SETTINGS, istDate } from "@rinmukti/core";
+import {
+  DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport,
+  parseLoosePhone, parseTable, type ImportField,
+} from "@rinmukti/core";
+import { mayHideCredits, readTable } from "./readTable";
 import {
   completeOwnerTask,
   getCashCycle,
@@ -15,7 +20,10 @@ import {
   getOwnerTasks,
   getTaskWhatsAppOffers,
   getReceivables,
-  ingestInvoiceCsv,
+  importInvoices,
+  loadImportLayout,
+  previewImport,
+  saveImportLayout,
   loadSellerSettings,
   RuleError,
   saveSellerSettings,
@@ -31,13 +39,19 @@ const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().re
 const bandQ = z.enum(["HIGH", "MEDIUM", "LOW"]).optional();
 const buyerCode = z.string().regex(/^[A-Za-z0-9_-]{1,30}$/);
 const contactBody = z
-  .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional() })
-  .refine((b) => b.optedOut !== undefined || b.whatsappOptIn !== undefined, "nothing to change");
+  .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(), language: z.enum(LANGUAGES).optional() })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
 const taskBody = z.object({ note: z.string().min(3).max(1000) });
-const importBody = (maxChars: number) => z.object({
+const importBody = (maxBytes: number) => z.object({
   fileName: z.string().min(1).max(200),
-  csv: z.string().min(1).max(maxChars, "file is too large"),
+  /** The file itself, base64. */
+  data: z.base64().min(1).max(Math.ceil(maxBytes / 3) * 4, "file is too large"),
+  sheet: z.string().max(100).optional(),
+  mapping: z.partialRecord(z.enum(IMPORT_FIELDS as [ImportField, ...ImportField[]]), z.number().int().min(0).max(199)).optional(),
+  options: z.object({ creditDays: z.number().int().min(0).max(365).nullish(), language: z.enum(LANGUAGES).optional() }).optional(),
 });
+/** Shown first on the upload page; the rest are under "More columns". */
+const MAIN_FIELDS: ImportField[] = ["invoice_number", "buyer_name", "invoice_date", "due_date", "amount", "amount_pending", "amount_paid", "paid_on", "buyer_phone", "buyer_city"];
 const idParam = z.coerce.number().int().positive();
 
 /** Wrong PINs allowed per business code before a short wait, so a 4-digit PIN cannot be guessed online. */
@@ -118,6 +132,11 @@ export function registerOwnerRoutes(
   o.post("/api/owner/buyers/:code/contact", async (c) => {
     const body = contactBody.parse(await c.req.json());
     const me = c.get("owner");
+    if (body.phone !== undefined) {
+      const phone = parseLoosePhone(body.phone);
+      if (!phone) return c.json({ error: "invalid_phone", message: "Enter a 10-digit phone number." }, 400);
+      body.phone = phone;
+    }
     try {
       await setBuyerContactPreference(db, me.sellerId, buyerCode.parse(c.req.param("code")), body, actor(me), now());
     } catch (e) {
@@ -172,12 +191,63 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/messages", async (c) => c.json({ messages: await getOwnerMessages(db, c.get("owner").sellerId) }));
 
-  o.post("/api/owner/invoices/import", async (c) => {
-    const body = upload.parse(await c.req.json());
+  /** Opens the file and settles which sheet, columns and options apply: chosen now, else remembered, else guessed. */
+  async function openImport(sellerId: number, raw: unknown) {
+    const body = upload.parse(raw);
+    const buf = Buffer.from(body.data, "base64");
+    const sheets = await readTable(buf);
+    const found = sheets.map((s) => ({ ...s, header: findHeader(s.rows) }));
+    const sheet = found.find((s) => s.name === body.sheet) ?? found.reduce((a, b) => (b.header.matched > a.header.matched ? b : a));
+    const headers = sheet.rows[sheet.header.index]!;
+    const layout = body.mapping ? null : await loadImportLayout(db, sellerId, headers);
+    const mapping = body.mapping ?? layout?.mapping ?? guessMapping(headers);
+    const options = body.options ?? layout?.options ?? {};
+    const missing = missingForImport(mapping, options);
+    const parsed = missing.length ? null : parseTable(sheet.rows, sheet.header.index, mapping, options);
+    return { body, buf, sheets, sheet, headers, remembered: !!layout, mapping, options, missing, parsed };
+  }
+
+  /** What an import of this file would do. Saves nothing. */
+  o.post("/api/owner/invoices/preview", async (c) => {
+    const { sellerId } = c.get("owner");
     try {
-      return c.json(await ingestInvoiceCsv(db, c.get("owner").sellerId, body.fileName, body.csv, today()));
+      const f = await openImport(sellerId, await c.req.json());
+      const body = f.sheet.rows.slice(f.sheet.header.index + 1);
+      const width = Math.max(f.headers.length, ...body.map((r) => r.length));
+      return c.json({
+        sheets: f.sheets.map((s) => s.name),
+        sheet: f.sheet.name,
+        columns: Array.from({ length: width }, (_, index) => ({
+          index,
+          name: f.headers[index]?.trim() || `Column ${index + 1}`,
+          sample: (body.find((r) => r[index])?.[index] ?? "").slice(0, 24),
+        })).filter((x) => f.headers[x.index]?.trim() || x.sample),
+        fields: IMPORT_FIELDS.map((key) => ({ key, label: importFieldLabel(key), main: MAIN_FIELDS.includes(key) })),
+        mapping: f.mapping,
+        options: f.options,
+        remembered: f.remembered,
+        missing: f.missing,
+        mayHideCredits: mayHideCredits(f.buf),
+        badPhones: f.parsed?.badPhones ?? 0,
+        preview: f.parsed ? await previewImport(db, sellerId, f.parsed) : null,
+      });
     } catch (e) {
-      if (e instanceof Error && e.message.startsWith("CSV is missing")) return c.json({ error: "bad_file", message: e.message }, 400);
+      if (e instanceof RuleError) return c.json({ error: "bad_file", message: e.message }, 400);
+      throw e;
+    }
+  });
+
+  o.post("/api/owner/invoices/import", async (c) => {
+    const me = c.get("owner");
+    try {
+      const f = await openImport(me.sellerId, await c.req.json());
+      if (!f.parsed) return c.json({ error: "missing_columns", message: `Still needed: ${f.missing.join(", ")}.` }, 400);
+      const file = { name: f.body.fileName, sha256: createHash("sha256").update(f.buf).digest("hex") };
+      const result = await importInvoices(db, me.sellerId, file, f.parsed, today(), actor(me));
+      await saveImportLayout(db, me.sellerId, f.headers, f.mapping, f.options);
+      return c.json(result);
+    } catch (e) {
+      if (e instanceof RuleError) return c.json({ error: "bad_file", message: e.message }, 400);
       throw e;
     }
   });

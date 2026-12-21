@@ -56,7 +56,7 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
 2. ~~**M10 Invoice payments:**~~ done. UPI QR / payment link per invoice through the existing M5 gateway path; invoice
    paid only on gateway confirmation; part payments; receipt.
 3. ~~**M11 Owner dashboard:**~~ done. receivables with reasons, expected cash per week and 30 days, DSO, owner
-   tasks, buyer contact rules, payments and messages, invoice upload.
+   tasks, buyer contact rules, payments and messages, upload of any Excel or Tally export with a check before saving (M17).
    DSO before vs after and "send due reminders now" followed in M12.
 4. ~~**M12 finish:**~~ done. late invoices never "On track", cash-cycle page, reminders on a 15-minute schedule and on
    demand, `owner:demo -- --simulate-payments N` for the demo video.

@@ -201,8 +201,8 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
 export interface OwnerBuyerRow {
   buyerCode: string;
   name: string;
-  city: string;
-  phone: string;
+  city: string | null;
+  phone: string | null;
   language: string;
   openInvoices: number;
   outstanding: number;
@@ -217,7 +217,7 @@ export interface OwnerBuyerRow {
 
 export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Promise<OwnerBuyerRow[]> {
   const r = await db.query<{
-    buyer_code: string; name: string; city: string; phone: string; preferred_language: string; n: number;
+    buyer_code: string; name: string; city: string | null; phone: string | null; preferred_language: string; n: number;
     outstanding: string; overdue: string; worst: number | null; oldest: string | null; whatsapp_opt_in: boolean;
     opted_out: boolean; last_msg: string | null; paid90: string;
   }>(
@@ -468,6 +468,8 @@ export interface ReminderRunSummary {
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;
+  /** Buyers who could not be messaged because no phone number is saved. */
+  waitingForPhone: number;
   nextAllowedAt: string | null;
   blocked: number;
 }
@@ -481,6 +483,7 @@ export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox
     invoicesCovered: r.invoicesCovered,
     ownerTasks: r.ownerTasks,
     waiting: r.deferred.length,
+    waitingForPhone: r.waitingForPhone,
     nextAllowedAt: r.deferred.map((d) => d.nextAllowedAt).filter((x): x is string => !!x).sort()[0] ?? null,
     blocked: r.blocked.length,
   };

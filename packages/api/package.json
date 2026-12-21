@@ -12,8 +12,11 @@
     "@hono/node-server": "^2.1.11",
     "@rinmukti/core": "^0.1.0",
     "@rinmukti/db": "^0.1.0",
+    "fflate": "0.8.4",
     "hono": "^4.13.23",
     "jose": "^6.2.18",
+    "papaparse": "^5.7.2",
+    "read-excel-file": "9.3.25",
     "zod": "^4.6.7"
   }
 }

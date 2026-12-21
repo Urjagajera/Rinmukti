@@ -7,6 +7,7 @@ export * from "./auditChain";
 export * from "./pin";
 export * from "./payments";
 export * from "./invoices";
+export * from "./invoiceImport";
 export * from "./reminders";
 export * from "./promises";
 export * from "./invoicePayments";

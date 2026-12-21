@@ -9,7 +9,7 @@ import {
   scoreLatePayment,
   statutoryTerms,
   type EnterpriseSize,
-  type InvoiceRow,
+  type ImportRow,
   type LatePayInput,
   type PaidInvoice,
   type Reason,
@@ -80,9 +80,23 @@ export async function ingestInvoiceCsv(
   csvText: string,
   asOf: string,
 ): Promise<InvoiceIntakeResult> {
-  const parsed = parseInvoiceCsv(csvText);
-  const sha = createHash("sha256").update(csvText).digest("hex");
+  const sha256 = createHash("sha256").update(csvText).digest("hex");
+  return ingestParsed(db, sellerId, { name: fileName, sha256 }, parseInvoiceCsv(csvText), asOf);
+}
 
+type SavableRow = ImportRow & { buyer_code: string };
+
+/** Saves rows already read and checked; the guarantees listed on ingestInvoiceCsv live here. */
+export async function ingestParsed(
+  db: Db,
+  sellerId: number,
+  file: { name: string; sha256: string },
+  parsed: { rows: SavableRow[]; rejected: RejectedRow[]; totalRows: number },
+  asOf: string,
+  actor = "system:invoice-intake",
+): Promise<InvoiceIntakeResult> {
+  const fileName = file.name;
+  const sha = file.sha256;
   return db.transaction(async (tx) => {
     const prev = await tx.query<{ id: number }>(
       "select id from invoice_intake_batches where seller_id = $1 and file_sha256 = $2 order by id limit 1",
@@ -115,7 +129,7 @@ export async function ingestInvoiceCsv(
       );
     }
     await appendAudit(tx, {
-      actor: "system:invoice-intake",
+      actor,
       action: "invoice_intake.batch",
       entityType: "invoice_intake_batch",
       entityId: batchId,
@@ -132,29 +146,42 @@ export async function ingestInvoiceCsv(
   });
 }
 
-async function upsertInvoice(tx: Db, sellerId: number, r: InvoiceRow): Promise<"created" | "updated" | { skipped: string }> {
-  const existing = await tx.query<{ status: string }>(
-    "select status::text as status from invoices where seller_id = $1 and invoice_number = $2 for update",
+async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"created" | "updated" | { skipped: string }> {
+  const existing = await tx.query<{ status: string; amount: string; invoice_date: string; buyer_code: string }>(
+    "select i.status::text as status, i.amount::text, i.invoice_date::text, b.buyer_code from invoices i join buyers b on b.id = i.buyer_id where i.seller_id = $1 and i.invoice_number = $2 for update of i",
     [sellerId, r.invoice_number],
   );
   const current = existing.rows[0]?.status;
   if (current === "paid" || current === "written_off") {
     return { skipped: `invoice already ${current.replace("_", " ")}; not changed by intake` };
   }
+  const saved = existing.rows[0];
+  // Bill numbers often restart every April: never overwrite one buyer's bill with another's.
+  if (saved && saved.buyer_code !== r.buyer_code && saved.invoice_date !== r.invoice_date) {
+    return { skipped: `this bill number is already used for another buyer's bill of ${saved.invoice_date}` };
+  }
+  // The file has only what is still owed: keep the bill total, and count the difference as paid.
+  let { amount, amount_paid } = r;
+  if (r.pendingOnly && saved) {
+    amount = Math.max(Number(saved.amount), r.amount);
+    amount_paid = Math.round((amount - r.amount) * 100) / 100;
+  }
 
   const buyer = await tx.query<{ id: number }>(
     `insert into buyers (seller_id, buyer_code, name, gstin, contact_name, phone, email, preferred_language, city)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     on conflict (seller_id, buyer_code) do update set name = excluded.name, gstin = excluded.gstin,
-       contact_name = excluded.contact_name, phone = excluded.phone, email = excluded.email,
-       preferred_language = excluded.preferred_language, city = excluded.city, updated_at = now()
+     values ($1, $2, $3, $4, $5, $6, $7, coalesce($8::text, $10::text, 'gu'), $9)
+     -- A blank in the file never erases what is saved.
+     on conflict (seller_id, buyer_code) do update set name = excluded.name, gstin = coalesce(excluded.gstin, buyers.gstin),
+       contact_name = coalesce(excluded.contact_name, buyers.contact_name), phone = coalesce(excluded.phone, buyers.phone),
+       email = coalesce(excluded.email, buyers.email), preferred_language = coalesce($8::text, buyers.preferred_language),
+       city = coalesce(excluded.city, buyers.city), updated_at = now()
      returning id`,
-    [sellerId, r.buyer_code, r.buyer_name, r.buyer_gstin ?? null, r.buyer_contact ?? null, r.buyer_phone,
-     r.buyer_email ?? null, r.buyer_language, r.buyer_city],
+    [sellerId, r.buyer_code, r.buyer_name, r.buyer_gstin ?? null, r.buyer_contact ?? null, r.buyer_phone ?? null,
+     r.buyer_email ?? null, r.buyer_language ?? null, r.buyer_city ?? null, r.newBuyerLanguage ?? null],
   );
 
   // Status from the row; a promise or dispute recorded in Rinmukti stays until it is resolved.
-  const rowStatus = r.paid_on ? "paid" : r.amount_paid > 0 ? "part_paid" : "open";
+  const rowStatus = r.paid_on ? "paid" : amount_paid > 0 ? "part_paid" : "open";
   const inv = await tx.query<{ id: number; inserted: boolean }>(
     `insert into invoices (seller_id, buyer_id, invoice_number, invoice_date, acceptance_date, agreed_due_date,
        due_date, amount, amount_paid, paid_on, disputed_in_past, status)
@@ -171,14 +198,14 @@ async function upsertInvoice(tx: Db, sellerId: number, r: InvoiceRow): Promise<"
        updated_at = now()
      returning id, (xmax = 0) as inserted`,
     [sellerId, buyer.rows[0]!.id, r.invoice_number, r.invoice_date, r.acceptance_date, r.agreed_due_date ?? null,
-     r.due_date, r.amount, r.amount_paid, r.paid_on ?? null, r.disputed, rowStatus],
+     r.due_date, amount, amount_paid, r.paid_on ?? null, r.disputed, rowStatus],
   );
   const id = Number(inv.rows[0]!.id);
   if (r.paid_on) {
     await tx.query(
       `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on)
        values ($1, 'books_import', $2, $3, $4) on conflict (source, external_ref) do nothing`,
-      [id, `books:${r.invoice_number}`, r.amount, r.paid_on],
+      [id, `books:${sellerId}:${r.invoice_number}`, r.amount, r.paid_on],
     );
   }
   return inv.rows[0]!.inserted ? "created" : "updated";

@@ -3,3 +3,4 @@ export * from "./invoices";
 export * from "./invoiceIntake";
 export * from "./invoiceReminders";
 export * from "./settings";
+export * from "./tableImport";

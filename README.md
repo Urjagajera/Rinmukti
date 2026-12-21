@@ -146,6 +146,19 @@ A buyer who cannot pay today picks a date on the payment page, for the bills the
 - **Limits, set by the owner:** at most 15 days ahead and 2 dates per invoice by default. A bill not due by the chosen date
   is left out, so nobody can miss a promise before the bill is due. Disputed bills cannot be promised.
 
+## M17 Upload any Excel or Tally file
+The owner uploads the file their books already give them (.xlsx or .csv, up to 10,000 rows).
+- **Read:** title lines and totals are skipped, columns are matched by name, and Indian dates (1-Apr-26) and amounts
+  (1,23,456.00 Dr) are understood. The owner corrects any column, and the choice is remembered for the next file.
+- **Check before saving:** number of bills, total still to collect (to compare with the books), first rows, rows left out
+  with the reason, and open bills that the file does not mention.
+- **Missing details are fine:** without a due date the owner gives the days of credit; without a code, buyers are matched
+  by name; without a phone, bills are saved and reminders wait until the owner adds a number under Buyers.
+- **Money safety:** a pending-only report never counts a payment twice; credit (Cr) rows, bills split over item rows and
+  a bill number reused for another buyer are left out, not guessed; blanks never erase saved details.
+- Not supported: old `.xls` files and files with a password (the page says how to save them as .xlsx). The Excel sample in
+  the tests is made by us in the style of a Tally report, not exported from Tally.
+
 ## M10 Invoice payments
 The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
 the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
@@ -184,7 +197,7 @@ The owner signs in with the business code and a PIN (`/api/owner/*`).
 - **Buyers:** what each owes and is late on, worst risk, paid in 90 days, last reminder; the owner can stop
   reminders or record WhatsApp consent (audited).
 - **Payments & reminders:** money in with receipts for gateway payments, and the messages buyers received.
-- **Upload invoices:** a books export (CSV); bad rows are listed and left out, re-uploads never count twice.
+- **Upload invoices:** any Excel or CSV export (see M17); bad rows are listed and left out, re-uploads never count twice.
 
 ## M12 Cash cycle, reminders on schedule
 - **Cash cycle page:** DSO at each month end for 6 months and today (what was owed then ÷ sales in the 90 days

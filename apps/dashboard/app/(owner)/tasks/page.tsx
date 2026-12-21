@@ -49,8 +49,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </h2>
                     <p className="sub">
                       {inr(t.outstanding)} owed · due {day(t.dueDate)} · phone{" "}
-                      <a href={`tel:${t.buyerPhone}`} style={{ whiteSpace: "nowrap" }}>
-                        {t.buyerPhone}
+                      <a href={t.buyerPhone ? `tel:${t.buyerPhone}` : "/buyers"} style={{ whiteSpace: "nowrap" }}>
+                        {t.buyerPhone ?? "not saved, add it"}
                       </a>{" "}
                       · <Link href={`/receivables?buyer=${encodeURIComponent(t.buyerCode)}`}>all their invoices</Link>
                     </p>
@@ -76,8 +76,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                         <p className="hint" style={{ marginTop: 10 }}>
                           {t.whatsapp.blocked === "opted_out"
                             ? "This buyer asked to stop messages, so WhatsApp is not offered. A call is still possible."
-                            : "No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under "}
-                          {t.whatsapp.blocked === "no_consent" && <Link href="/buyers">Buyers</Link>}
+                            : t.whatsapp.blocked === "no_phone"
+                              ? "No WhatsApp button: this buyer has no phone number yet. Add it under "
+                              : "No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under "}
+                          {t.whatsapp.blocked !== "opted_out" && <Link href="/buyers">Buyers</Link>}
                         </p>
                       )
                     )}

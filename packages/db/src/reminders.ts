@@ -118,6 +118,8 @@ export interface DispatchResult {
   ownerTasks: number;
   /** Buyers whose message waits for a permitted time (stays planned). */
   deferred: Array<{ buyerId: number; nextAllowedAt: string | null; blockedBy: string[] }>;
+  /** Buyers with neither phone nor email: their reminders stay planned until the owner adds one. */
+  waitingForPhone: number;
   /** Reminders stopped for good, with the reason. */
   blocked: Array<{ reminderId: number; invoiceId: number; rule: string; detail: string }>;
 }
@@ -146,7 +148,7 @@ export async function dispatchReminders(
   opts: { baseUrl: string },
 ): Promise<DispatchResult> {
   const today = istDate(now);
-  const result: DispatchResult = { messagesSent: 0, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], blocked: [] };
+  const result: DispatchResult = { messagesSent: 0, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], waitingForPhone: 0, blocked: [] };
 
   const policy = (await loadSellerSettings(db, sellerId)).contact;
   const seller = (await db.query<{ legal_name: string }>("select legal_name from sellers where id = $1", [sellerId])).rows[0];
@@ -200,7 +202,7 @@ export async function dispatchReminders(
   for (const [buyerId, steps] of buyerSteps) {
     await db.transaction(async (tx) => {
       const buyer = (await tx.query<{
-        name: string; contact_name: string | null; phone: string; email: string | null; preferred_language: string;
+        name: string; contact_name: string | null; phone: string | null; email: string | null; preferred_language: string;
         whatsapp_opt_in: boolean; opted_out: boolean; pay_token: string | null;
       }>(
         `select name, contact_name, phone, email, preferred_language, whatsapp_opt_in,
@@ -208,6 +210,12 @@ export async function dispatchReminders(
            from buyers where id = $1 for update`,
         [buyerId],
       )).rows[0]!;
+
+      if (!buyer.phone && !buyer.email) {
+        // Nowhere to send: stays planned until the owner adds a phone number.
+        result.waitingForPhone++;
+        return;
+      }
 
       const { sendable, held } = splitInvoicesForReminder(steps.map((s) => ({ ...s, id: Number(s.id) })));
       for (const h of held) {
@@ -270,7 +278,7 @@ export async function dispatchReminders(
           s43bh: pastStatutory.some((s) => s.s43bh_applies),
         },
       });
-      const to = channel === "EMAIL" ? buyer.email! : buyer.phone;
+      const to = channel === "EMAIL" ? buyer.email! : buyer.phone!;
       const sent = await outbox.send({ channel, to, body });
       const invoiceIds = sendable.map((s) => Number(s.invoice_id));
       const msg = await tx.query<{ id: number }>(
@@ -323,7 +331,7 @@ export async function setBuyerContactPreference(
   db: Db,
   sellerId: number,
   buyerCode: string,
-  pref: { optedOut?: boolean; whatsappOptIn?: boolean },
+  pref: { optedOut?: boolean; whatsappOptIn?: boolean; phone?: string; language?: string },
   actor: string,
   at = new Date(),
 ): Promise<void> {
@@ -331,9 +339,10 @@ export async function setBuyerContactPreference(
     const r = await tx.query<{ id: number }>(
       `update buyers set
          opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,
-         whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in), updated_at = now()
+         whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in),
+         phone = coalesce($6::text, phone), preferred_language = coalesce($7::text, preferred_language), updated_at = now()
        where seller_id = $1 and buyer_code = $2 returning id`,
-      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at],
+      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at, pref.phone ?? null, pref.language ?? null],
     );
     if (!r.rows[0]) throw new Error(`unknown buyer ${buyerCode}`);
     await appendAudit(tx, {
@@ -341,7 +350,7 @@ export async function setBuyerContactPreference(
       action: "buyer.contact_preference",
       entityType: "buyer",
       entityId: Number(r.rows[0].id),
-      payload: pref,
+      payload: { ...pref, ...(pref.phone ? { phone: "changed" } : {}) }, // no phone numbers in the log
       at,
     });
   });
@@ -363,7 +372,8 @@ export interface OwnerTask {
   reminderId: number;
   invoiceNumber: string;
   buyerName: string;
-  buyerPhone: string;
+  /** Null until the owner adds one. */
+  buyerPhone: string | null;
   outstanding: number;
   dueDate: string;
   statutoryDueDate: string | null;
@@ -379,7 +389,7 @@ export interface OwnerTask {
 /** Escalations waiting for the seller, for open invoices only. Hidden while a promised date is still ahead. */
 export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask[]> {
   const r = await db.query<{
-    id: number; invoice_number: string; name: string; phone: string; outstanding: string; due_date: string;
+    id: number; invoice_number: string; name: string; phone: string | null; outstanding: string; due_date: string;
     statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
     planned_for: string; buyer_code: string; missed: string | null;
   }>(
@@ -408,7 +418,7 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
 }
 
 /** Why the owner cannot message this buyer on WhatsApp, or the ready link. */
-export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_consent" | "nothing_overdue" };
+export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" };
 
 /**
  * wa.me links with the message already written, per buyer code, for buyers with an open owner task.
@@ -422,7 +432,7 @@ export async function getTaskWhatsAppOffers(
   baseUrl: string,
 ): Promise<Map<string, WhatsAppOffer>> {
   const rows = (await db.query<{
-    buyer_id: number; buyer_code: string; name: string; contact_name: string | null; phone: string; preferred_language: string;
+    buyer_id: number; buyer_code: string; name: string; contact_name: string | null; phone: string | null; preferred_language: string;
     whatsapp_opt_in: boolean; opted_out: boolean; pay_token: string | null; legal_name: string; invoice_number: string | null;
     outstanding: string; due_date: string; statutory_due_date: string | null; msmed_applies: boolean; s43bh_applies: boolean;
   }>(
@@ -447,6 +457,7 @@ export async function getTaskWhatsAppOffers(
   for (const [code, list] of byBuyer) {
     const b = list[0]!;
     if (b.opted_out) { offers.set(code, { blocked: "opted_out" }); continue; }
+    if (!b.phone) { offers.set(code, { blocked: "no_phone" }); continue; }
     if (!b.whatsapp_opt_in) { offers.set(code, { blocked: "no_consent" }); continue; }
     const invoices = list.filter((r) => r.invoice_number !== null);
     if (invoices.length === 0) { offers.set(code, { blocked: "nothing_overdue" }); continue; }

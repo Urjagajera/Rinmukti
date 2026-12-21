@@ -58,8 +58,8 @@ export interface Receivable {
 export interface BuyerRow {
   buyerCode: string;
   name: string;
-  city: string;
-  phone: string;
+  city: string | null;
+  phone: string | null;
   language: string;
   openInvoices: number;
   outstanding: number;
@@ -77,7 +77,7 @@ export interface OwnerTask {
   invoiceNumber: string;
   buyerName: string;
   buyerCode: string;
-  buyerPhone: string;
+  buyerPhone: string | null;
   outstanding: number;
   dueDate: string;
   statutoryDueDate: string | null;
@@ -87,7 +87,7 @@ export interface OwnerTask {
   /** Date the buyer last promised and missed for this invoice. */
   missedPromise: string | null;
   /** Link that opens WhatsApp with the message written, or why it is not offered. */
-  whatsapp: { url: string } | { blocked: "opted_out" | "no_consent" | "nothing_overdue" };
+  whatsapp: { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" };
 }
 
 export interface PaymentRow {
@@ -120,6 +120,35 @@ export interface ImportResult {
   rejected: Array<{ rowNumber: number; reason: string }>;
   scored: number;
   duplicateOfBatchId: number | null;
+}
+
+export interface ImportChoice {
+  sheet: string;
+  mapping: Record<string, number>;
+  options: { creditDays?: number | null; language?: string };
+}
+
+/** What the upload page shows before anything is saved. */
+export interface ImportCheck extends ImportChoice {
+  sheets: string[];
+  columns: Array<{ index: number; name: string; sample: string }>;
+  fields: Array<{ key: string; label: string; main: boolean }>;
+  remembered: boolean;
+  missing: string[];
+  mayHideCredits: boolean;
+  badPhones: number;
+  preview: {
+    ready: number;
+    pendingTotal: number;
+    newBills: number;
+    knownBills: number;
+    alreadyPaid: number;
+    newBuyers: number;
+    buyersWithoutPhone: string[];
+    openNotInFile: { count: number; amount: number };
+    rejected: Array<{ rowNumber: number; reason: string }>;
+    sample: Array<{ invoiceNumber: string; buyerName: string; invoiceDate: string; dueDate: string; amount: number; pending: number }>;
+  } | null;
 }
 
 export const BAND_LABEL: Record<Band, string> = { HIGH: "Likely late", MEDIUM: "Watch", LOW: "On track" };
@@ -195,6 +224,7 @@ export interface ReminderRun {
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;
+  waitingForPhone: number;
   nextAllowedAt: string | null;
   blocked: number;
 }

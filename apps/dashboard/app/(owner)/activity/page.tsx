@@ -15,6 +15,7 @@ async function runNow() {
   const d = r.data;
   const q = new URLSearchParams({ sent: String(d.messagesSent), covered: String(d.invoicesCovered), waiting: String(d.waiting) });
   if (d.nextAllowedAt) q.set("next", d.nextAllowedAt);
+  if (d.waitingForPhone) q.set("nophone", String(d.waitingForPhone));
   if (d.ownerTasks) q.set("tasks", String(d.ownerTasks));
   redirect(`/activity?${q}`);
 }
@@ -46,6 +47,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             : "No message went out: nothing was due, or every buyer with a due reminder was already messaged today."}
           {Number(sp.waiting) > 0 &&
             ` ${sp.waiting} buyers wait for allowed hours${sp.next ? ` (next at ${ist(sp.next)} IST)` : ""}.`}
+          {sp.nophone && <> {sp.nophone} buyers have no phone number: <Link href="/buyers">add it</Link>.</>}
           {sp.tasks && ` ${sp.tasks} new tasks for you.`}
         </div>
       )}

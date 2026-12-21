@@ -201,14 +201,14 @@ describe("owner tasks", () => {
 
 describe("invoice upload", () => {
   it("imports a books export, reports bad rows, and refuses a file without the columns", async () => {
-    const dirty = await post("/api/owner/invoices/import", { fileName: "dirty.csv", csv: invoicesToCsv(data.dirty) });
+    const dirty = await post("/api/owner/invoices/import", { fileName: "dirty.csv", data: Buffer.from(invoicesToCsv(data.dirty)).toString("base64") });
     expect(dirty.status).toBe(200);
     const r = (await dirty.json()) as { rejected: unknown[]; totalRows: number };
     expect(r.totalRows).toBe(data.dirty.length);
     expect(r.rejected.length).toBeGreaterThan(0);
-    const bad = await post("/api/owner/invoices/import", { fileName: "x.csv", csv: "a,b\n1,2\n" });
+    const bad = await post("/api/owner/invoices/import", { fileName: "x.csv", data: Buffer.from("a,b\n1,2\n").toString("base64") });
     expect(bad.status).toBe(400);
-    expect(((await bad.json()) as { message: string }).message).toContain("missing required columns");
+    expect(((await bad.json()) as { message: string }).message).toContain("Still needed: Bill number");
   });
 });
 

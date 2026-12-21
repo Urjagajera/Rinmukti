@@ -11,7 +11,10 @@ async function setContact(formData: FormData) {
   const code = String(formData.get("code") ?? "");
   const field = String(formData.get("field"));
   const value = formData.get("value") === "true";
-  const body = field === "optedOut" ? { optedOut: value } : { whatsappOptIn: value };
+  const body =
+    field === "phone" ? { phone: String(formData.get("phone") ?? "") }
+    : field === "optedOut" ? { optedOut: value }
+    : { whatsappOptIn: value };
   const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/contact`, body);
   revalidatePath("/buyers");
   redirect(r.ok ? `/buyers?saved=${encodeURIComponent(code)}` : `/buyers?error=${encodeURIComponent(r.message ?? "Not saved")}`);
@@ -41,7 +44,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           <p className="sub">Most overdue first. Contact rules apply to every reminder from the next run.</p>
         </div>
       </div>
-      {sp.saved && <div className="banner good">Contact rules for {sp.saved} saved. The change is in the audit log.</div>}
+      {sp.saved && <div className="banner good">{sp.saved}: saved. The change is in the audit log.</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
       <div className="card scroll-x">
         <table>
@@ -63,8 +66,20 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                 <td>
                   <Link href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`}>{b.name}</Link>
                   <div className="hint">
-                    {b.buyerCode} · {b.city} · {LANG_LABEL[b.language] ?? b.language}
+                    {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>
+                  <details open={!b.phone}>
+                    <summary className="hint">{b.phone ?? "No phone: reminders are waiting"}</summary>
+                    <form action={setContact} style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                      <input type="hidden" name="code" value={b.buyerCode} />
+                      <input type="hidden" name="field" value="phone" />
+                      <input
+                        name="phone" type="tel" required maxLength={20} defaultValue={b.phone ?? ""} placeholder="10-digit number"
+                        aria-label={`Phone number of ${b.name}`} style={{ width: 150, padding: "4px 8px" }}
+                      />
+                      <button type="submit" className="ghost" style={{ padding: "2px 8px", fontSize: 12 }}>Save</button>
+                    </form>
+                  </details>
                 </td>
                 <td className="num">
                   {inr(b.outstanding)}

@@ -49,7 +49,7 @@ export interface BuyerPageView {
 
 async function buyerByToken(db: Db, token: string) {
   if (!TOKEN_RE.test(token)) return null;
-  const r = await db.query<{ id: number; seller_id: number; name: string; contact_name: string | null; phone: string; email: string | null; legal_name: string }>(
+  const r = await db.query<{ id: number; seller_id: number; name: string; contact_name: string | null; phone: string | null; email: string | null; legal_name: string }>(
     `select b.id, b.seller_id, b.name, b.contact_name, b.phone, b.email, s.legal_name
        from buyers b join sellers s on s.id = b.seller_id where b.pay_token = $1`,
     [token],
@@ -175,7 +175,7 @@ export async function createInvoicePaymentLink(
       customer: {
         name: b.name,
         // Demo data uses deliberately invalid numbers (+910...), which a real gateway would reject.
-        ...(/^\+91[6-9]\d{9}$/.test(b.phone) ? { contact: b.phone } : {}),
+        ...(/^\+91[6-9]\d{9}$/.test(b.phone ?? "") ? { contact: b.phone! } : {}),
         ...(b.email ? { email: b.email } : {}),
       },
       expireBy: expiresAt,

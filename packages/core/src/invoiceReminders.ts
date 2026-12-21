@@ -153,7 +153,7 @@ function nextAllowed(
 
 /** Picks the channel: WhatsApp with opt-in, else SMS. Email only when that is all there is. */
 export function chooseChannel(ctx: { whatsappOptIn: boolean; hasPhone: boolean; hasEmail: boolean }): ReminderChannel {
-  if (ctx.whatsappOptIn) return "WHATSAPP";
+  if (ctx.whatsappOptIn && ctx.hasPhone) return "WHATSAPP";
   if (ctx.hasPhone) return "SMS";
   return "EMAIL";
 }
