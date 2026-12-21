@@ -1,7 +1,6 @@
 # Rinmukti
 
-Smart collections for small businesses — Team Nirman, **Build to Lead Challenge 2026-27** (BIMTECH),
-Fintech & Digital Payments track.
+Smart collections for small businesses — Team Naan Stop, 
 
 MSMEs lose working capital to invoices their customers pay late. Rinmukti predicts which buyers will pay late
 **before** the due date, sends reminders with a UPI link on a schedule that fits each buyer's risk, marks an
