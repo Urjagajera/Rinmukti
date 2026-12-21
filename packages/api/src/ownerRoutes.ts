@@ -1,14 +1,19 @@
 import { createHash } from "node:crypto";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
   DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport,
-  parseLoosePhone, parseTable, type ImportField,
+  parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  addOutgoing,
   completeOwnerTask,
+  getCashView,
+  markOutgoingPaid,
+  removeOutgoing,
+  saveCashBalance,
   getCashCycle,
   memoryOutbox,
   runRemindersFor,
@@ -41,6 +46,19 @@ const buyerCode = z.string().regex(/^[A-Za-z0-9_-]{1,30}$/);
 const contactBody = z
   .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(), language: z.enum(LANGUAGES).optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
+/** Typed as people write it, such as 1,25,000 or ₹ 500. */
+const amountText = z.string().max(40).transform((s, ctx) => {
+  const n = parseLooseAmount(s);
+  if (n === null) ctx.addIssue({ code: "custom", message: "Enter an amount, for example 1,25,000." });
+  return n ?? 0;
+});
+const balanceBody = z.object({ balance: amountText });
+const outgoingBody = z.object({
+  name: z.string().trim().min(1, "Say what the payment is for.").max(80),
+  amount: amountText,
+  firstDue: z.string().max(10),
+  repeats: z.enum(["once", "weekly", "monthly"]),
+});
 const taskBody = z.object({ note: z.string().min(3).max(1000) });
 const importBody = (maxBytes: number) => z.object({
   fileName: z.string().min(1).max(200),
@@ -159,6 +177,29 @@ export function registerOwnerRoutes(
     await completeOwnerTask(db, me.sellerId, idParam.parse(c.req.param("id")), body.note, actor(me), now());
     return c.json({ ok: true });
   });
+
+  /** Will the owner run short of cash, when, and whom to call. */
+  o.get("/api/owner/cash", async (c) => c.json(await getCashView(db, c.get("owner").sellerId, today())));
+
+  /** Runs a change to the owner's cash figures; a typing mistake comes back as one sentence. */
+  const cashChange = async (c: Context<Env>, change: (me: OwnerProfile) => Promise<void>) => {
+    try {
+      await change(c.get("owner"));
+      return c.json({ ok: true });
+    } catch (e) {
+      if (e instanceof z.ZodError) return c.json({ error: "invalid", message: e.issues[0]!.message }, 400);
+      if (e instanceof RuleError) return c.json({ error: "invalid", message: e.message }, 400);
+      throw e;
+    }
+  };
+  o.post("/api/owner/cash/balance", (c) => cashChange(c, async (me) =>
+    saveCashBalance(db, me.sellerId, balanceBody.parse(await c.req.json()).balance, today(), actor(me), now())));
+  o.post("/api/owner/cash/outgoings", (c) => cashChange(c, async (me) =>
+    addOutgoing(db, me.sellerId, outgoingBody.parse(await c.req.json()), today(), actor(me), now())));
+  o.post("/api/owner/cash/outgoings/:id/paid", (c) => cashChange(c, (me) =>
+    markOutgoingPaid(db, me.sellerId, idParam.parse(c.req.param("id")), today(), actor(me), now())));
+  o.post("/api/owner/cash/outgoings/:id/remove", (c) => cashChange(c, (me) =>
+    removeOutgoing(db, me.sellerId, idParam.parse(c.req.param("id")), actor(me), now())));
 
   o.get("/api/owner/cash-cycle", async (c) => c.json(await getCashCycle(db, c.get("owner").sellerId, today())));
 

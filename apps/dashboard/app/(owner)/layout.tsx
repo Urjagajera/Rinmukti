@@ -18,6 +18,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   const links = [
     { href: "/", label: "Overview" },
     { href: "/receivables", label: "Who owes what" },
+    { href: "/cash", label: "Cash ahead" },
     { href: "/cash-cycle", label: "Cash cycle" },
     { href: "/tasks", label: o.openTasks ? `Your tasks (${o.openTasks})` : "Your tasks" },
     { href: "/buyers", label: "Buyers" },

@@ -1,5 +1,6 @@
 /** ₹ with Indian grouping; lakh/crore shorthand for large headline figures. */
-export function inr(n: number, opts: { compact?: boolean } = {}) {
+export function inr(n: number, opts: { compact?: boolean } = {}): string {
+  if (Math.round(n) < 0) return `-${inr(-n, opts)}`;
   if (opts.compact) {
     if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`;
     if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)} L`;

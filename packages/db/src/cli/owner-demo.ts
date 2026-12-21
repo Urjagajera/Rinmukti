@@ -12,12 +12,14 @@
  *                           Fictional demo payments only; they are dated today.
  */
 import { parseArgs } from "node:util";
+import { addDays } from "@rinmukti/core";
 import { DEMO_SELLER, generateInvoices, invoicesToCsv } from "@rinmukti/seed";
 import { connect } from "../client";
 import { migrate } from "../migrate";
 import { ingestInvoiceCsv, upsertSeller } from "../invoices";
 import { dispatchReminders, memoryOutbox } from "../reminders";
 import { setOwnerPin } from "../owner";
+import { addOutgoing, getCashView, saveCashBalance } from "../cash";
 import { createInvoicePaymentLink } from "../invoicePayments";
 import { mockGateway, simulateMockPayment } from "../payments";
 
@@ -50,6 +52,18 @@ try {
   const at = new Date(`${asOf}T11:00:00+05:30`);
   const d = await dispatchReminders(db, sellerId, at, memoryOutbox(), { baseUrl: values["base-url"]! });
   console.log(`Reminders at 11:00 IST: ${d.messagesSent} messages, ${d.invoicesCovered} invoices, ${d.ownerTasks} owner tasks`);
+
+  // A made-up bank balance and bills, so the cash warning has something to show. Only when none are saved.
+  const cash = await getCashView(db, sellerId, asOf);
+  if (!cash.balance && cash.outgoings.length === 0) {
+    const actor = "demo";
+    await addOutgoing(db, sellerId, { name: "Wages", amount: 120_000, firstDue: addDays(asOf, 5), repeats: "weekly" }, asOf, actor, at);
+    await addOutgoing(db, sellerId, { name: "Yarn supplier", amount: 1_800_000, firstDue: addDays(asOf, 7), repeats: "once" }, asOf, actor, at);
+    await saveCashBalance(db, sellerId, 450_000, asOf, actor, at);
+    const f = (await getCashView(db, sellerId, asOf)).forecast!;
+    console.log(`Cash warning: ${f.level}${f.expected.shortOn ? `, short from ${f.expected.shortOn} by ${f.expected.gap}` : ""}`);
+  }
+
   const payers = Number(values["simulate-payments"]);
   if (payers > 0) {
     const gateway = mockGateway({ publicBaseUrl: values["base-url"]! });

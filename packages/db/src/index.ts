@@ -13,3 +13,4 @@ export * from "./promises";
 export * from "./invoicePayments";
 export * from "./owner";
 export * from "./settings";
+export * from "./cash";

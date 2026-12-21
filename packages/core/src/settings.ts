@@ -80,6 +80,15 @@ export interface CollectionsSettings {
     /** How many times they may choose a date for the same invoice. */
     maxPerInvoice: number;
   };
+  /** "Will I run short of cash?" */
+  cashWarning: {
+    /** Look this many weeks ahead. */
+    weeksAhead: number;
+    /** Warn when the balance would go below this amount, in rupees. */
+    keepAtLeast: number;
+    /** Ask the owner for a fresh bank balance after this many days. */
+    askBalanceAfterDays: number;
+  };
   cashView: {
     /** "Expected soon" on the overview: money expected within N days. */
     expectedWithinDays: number;
@@ -102,6 +111,7 @@ export const DEFAULT_COLLECTIONS_SETTINGS: CollectionsSettings = {
   ignoredReminder: { lookbackDays: 60, responseDays: 3 },
   paymentLinkValidDays: 3,
   promise: { maxDaysAhead: 15, maxPerInvoice: 2 },
+  cashWarning: { weeksAhead: 6, keepAtLeast: 0, askBalanceAfterDays: 7 },
   cashView: {
     expectedWithinDays: 30,
     dsoPeriodDays: 90,
@@ -118,6 +128,7 @@ const collectionsSchema = z.object({
   ignoredReminder: z.object({ lookbackDays: int(7, 365), responseDays: int(1, 30) }),
   paymentLinkValidDays: int(1, 30),
   promise: z.object({ maxDaysAhead: int(1, 60), maxPerInvoice: int(1, 10) }),
+  cashWarning: z.object({ weeksAhead: int(1, 26), keepAtLeast: int(0, 1_000_000_000), askBalanceAfterDays: int(1, 60) }),
   cashView: z.object({
     expectedWithinDays: int(7, 180),
     dsoPeriodDays: int(30, 365),
@@ -144,6 +155,8 @@ export function parseCollectionsSettings(value: unknown): CollectionsSettings {
   const ir = (v.ignoredReminder ?? {}) as Record<string, unknown>;
   const cv = (v.cashView ?? {}) as Record<string, unknown>;
   const pr = (v.promise ?? {}) as Record<string, unknown>;
+  const cw = (v.cashWarning ?? {}) as Record<string, unknown>;
+  const ws = collectionsSchema.shape.cashWarning.shape;
   const cs = collectionsSchema.shape.cashView.shape;
   return {
     ignoredReminder: {
@@ -154,6 +167,11 @@ export function parseCollectionsSettings(value: unknown): CollectionsSettings {
     promise: {
       maxDaysAhead: pick(int(1, 60), pr.maxDaysAhead, d.promise.maxDaysAhead),
       maxPerInvoice: pick(int(1, 10), pr.maxPerInvoice, d.promise.maxPerInvoice),
+    },
+    cashWarning: {
+      weeksAhead: pick(ws.weeksAhead, cw.weeksAhead, d.cashWarning.weeksAhead),
+      keepAtLeast: pick(ws.keepAtLeast, cw.keepAtLeast, d.cashWarning.keepAtLeast),
+      askBalanceAfterDays: pick(ws.askBalanceAfterDays, cw.askBalanceAfterDays, d.cashWarning.askBalanceAfterDays),
     },
     cashView: {
       expectedWithinDays: pick(cs.expectedWithinDays, cv.expectedWithinDays, d.cashView.expectedWithinDays),

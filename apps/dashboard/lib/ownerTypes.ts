@@ -203,6 +203,7 @@ export interface SellerSettings {
     ignoredReminder: { lookbackDays: number; responseDays: number };
     paymentLinkValidDays: number;
     promise: { maxDaysAhead: number; maxPerInvoice: number };
+    cashWarning: { weeksAhead: number; keepAtLeast: number; askBalanceAfterDays: number };
     cashView: {
       expectedWithinDays: number;
       dsoPeriodDays: number;
@@ -227,4 +228,31 @@ export interface ReminderRun {
   waitingForPhone: number;
   nextAllowedAt: string | null;
   blocked: number;
+}
+
+export interface CashCase {
+  shortOn: string | null;
+  lowest: number;
+  lowestOn: string;
+  gap: number;
+}
+
+export interface CashForecast {
+  today: string;
+  until: string;
+  startBalance: number;
+  keepAtLeast: number;
+  days: Array<{ date: string; expected: number; careful: number }>;
+  weeks: Array<{ from: string; to: string; comingIn: number; comingInCareful: number; goingOut: number; endExpected: number; endCareful: number }>;
+  expected: CashCase;
+  careful: CashCase;
+  level: "short" | "at_risk" | "ok";
+  notCounted: { bills: number; amount: number };
+  call: { by: string; buyers: Array<{ buyerCode: string; buyerName: string; amount: number; bills: number }>; total: number; enough: boolean } | null;
+}
+
+export interface CashView {
+  balance: { amount: number; asOf: string; age: number; askAgain: boolean } | null;
+  outgoings: Array<{ id: number; name: string; amount: number; repeats: "once" | "weekly" | "monthly"; nextDue: string }>;
+  forecast: CashForecast | null;
 }

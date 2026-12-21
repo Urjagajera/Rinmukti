@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Status, Tile } from "@/components/charts";
-import { AmountBars, contactText, day, dueText } from "@/components/owner";
+import { AmountBars, CashHeadline, contactText, day, dueText } from "@/components/owner";
 import { inr, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { OwnerOverview, Receivable, SettingsResponse } from "@/lib/ownerTypes";
+import type { CashView, OwnerOverview, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 
 export default async function OwnerOverviewPage() {
-  const [o, top, { settings }] = await Promise.all([
+  const [o, top, { settings }, cash] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
     ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
     ownerGet<SettingsResponse>("/api/owner/settings"),
+    ownerGet<CashView>("/api/owner/cash"),
   ]);
   const s = o.summary;
   const r = o.reminders;
@@ -23,6 +24,22 @@ export default async function OwnerOverviewPage() {
           <p className="sub">As of {day(o.asOf)} · money in counts only books entries and gateway-confirmed payments</p>
         </div>
       </div>
+
+      {cash.forecast && cash.forecast.level !== "ok" && (
+        <CashHeadline f={cash.forecast}>
+          <Link href="/cash">See who to call</Link>
+        </CashHeadline>
+      )}
+      {!cash.forecast && (
+        <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
+          Want a warning before cash runs short? <Link href="/cash">Enter your bank balance and payments</Link>
+        </p>
+      )}
+      {cash.balance?.askAgain && (
+        <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
+          Your bank balance is {cash.balance.age} days old. <Link href="/cash">Update it</Link>
+        </p>
+      )}
 
       {o.openTasks > 0 && (
         <div className="banner warning">

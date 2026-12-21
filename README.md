@@ -159,6 +159,18 @@ The owner uploads the file their books already give them (.xlsx or .csv, up to 1
 - Not supported: old `.xls` files and files with a password (the page says how to save them as .xlsx). The Excel sample in
   the tests is made by us in the style of a Tally report, not exported from Tally.
 
+## M18 Cash ahead: will I run short?
+The owner types the money in the bank and lists what they have to pay (once, weekly or monthly).
+- **Two cases, day by day:** buyers pay when their record or promise suggests; and the same, but buyers likely to be late
+  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the overview.
+- **Whom to call:** the fewest, largest buyers whose due bills would cover the gap in time. Bills not yet due, disputed or
+  already promised are not listed. If nothing is enough, the page says so.
+- **Not hopeful on purpose:** a late bill whose expected date has passed is not counted as coming in, and neither are
+  disputed bills or buyers without a record.
+- **Between balances:** payments received later are added and the owner's own payments are taken off on their dates; after
+  7 days the owner is asked for a fresh balance. Weeks ahead (6), amount to keep (0) and the 7 days are settings.
+- Not connected to a bank: the owner types the balance. It is an estimate, not financial advice.
+
 ## M10 Invoice payments
 The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
 the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
