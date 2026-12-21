@@ -6,6 +6,7 @@ import {
   dispatchReminders,
   fromPglite,
   getOwnerTasks,
+  getTaskWhatsAppOffers,
   ingestInvoiceCsv,
   memoryOutbox,
   migrate,
@@ -94,6 +95,38 @@ describe("dispatch", () => {
     const tasks = await getOwnerTasks(db, sellerId);
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((t) => t.outstanding > 0 && t.dueDate < ASOF)).toBe(true);
+  });
+});
+
+describe("send on WhatsApp", () => {
+  it("writes the buyer's overdue invoices and link, and respects consent, stop and disputes", async () => {
+    const b = (await db.query<{ id: number; buyer_code: string; phone: string }>(
+      `select b.id, b.buyer_code, b.phone from buyers b join invoices i on i.buyer_id = b.id
+        where i.status = 'open' and i.due_date < $1::date group by b.id having count(*) >= 2 order by b.id limit 1`, [ASOF])).rows[0]!;
+    await db.query("update buyers set preferred_language = 'en', whatsapp_opt_in = true, opted_out_at = null where id = $1", [b.id]);
+    const inv = (await db.query<{ id: number; invoice_number: string }>(
+      "select id, invoice_number from invoices where buyer_id = $1 and status = 'open' and due_date < $2::date order by id", [b.id, ASOF])).rows;
+    await db.query(
+      `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for, status, decided_at)
+       values ($1, 99, 'ESCALATE', $2, 'owner_action', now())`, [inv[0]!.id, ASOF]);
+    await db.query("update invoices set status = 'disputed' where id = $1", [inv[1]!.id]);
+
+    const offer = async () => (await getTaskWhatsAppOffers(db, sellerId, ASOF, base.baseUrl)).get(b.buyer_code)!;
+    const o = await offer();
+    if (!("url" in o)) throw new Error("expected a link");
+    const url = new URL(o.url);
+    expect(url.origin + url.pathname).toBe(`https://wa.me/${b.phone.slice(1)}`);
+    const text = url.searchParams.get("text")!;
+    expect(text).toContain(inv[0]!.invoice_number);
+    expect(text).not.toContain(inv[1]!.invoice_number);
+    expect(text).toMatch(/https:\/\/demo\.example\.com\/b\/[\w-]{16}/);
+    expect(await offer()).toEqual(o); // the same payment link every time
+    expect(await n("reminder_messages where buyer_id = $1", [b.id])).toBe(0); // never recorded as sent
+
+    await setBuyerContactPreference(db, sellerId, b.buyer_code, { whatsappOptIn: false }, "test");
+    expect(await offer()).toEqual({ blocked: "no_consent" });
+    await setBuyerContactPreference(db, sellerId, b.buyer_code, { optedOut: true }, "test");
+    expect(await offer()).toEqual({ blocked: "opted_out" });
   });
 });
 

@@ -82,6 +82,8 @@ export interface OwnerTask {
   msmedApplies: boolean;
   createdOn: string;
   plannedFor: string;
+  /** Link that opens WhatsApp with the message written, or why it is not offered. */
+  whatsapp: { url: string } | { blocked: "opted_out" | "no_consent" | "nothing_overdue" };
 }
 
 export interface PaymentRow {

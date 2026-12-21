@@ -400,3 +400,72 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
     buyerCode: x.buyer_code,
   }));
 }
+
+/** Why the owner cannot message this buyer on WhatsApp, or the ready link. */
+export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_consent" | "nothing_overdue" };
+
+/**
+ * wa.me links with the message already written, per buyer code, for buyers with an open owner task.
+ * The owner sends it from their own WhatsApp, so nothing is recorded as sent here. Same limits as
+ * automatic messages on consent, opt-out and disputed invoices.
+ */
+export async function getTaskWhatsAppOffers(
+  db: Db,
+  sellerId: number,
+  asOf: string,
+  baseUrl: string,
+): Promise<Map<string, WhatsAppOffer>> {
+  const rows = (await db.query<{
+    buyer_id: number; buyer_code: string; name: string; contact_name: string | null; phone: string; preferred_language: string;
+    whatsapp_opt_in: boolean; opted_out: boolean; pay_token: string | null; legal_name: string; invoice_number: string | null;
+    outstanding: string; due_date: string; statutory_due_date: string | null; msmed_applies: boolean; s43bh_applies: boolean;
+  }>(
+    `select b.id as buyer_id, b.buyer_code, b.name, b.contact_name, b.phone, b.preferred_language, b.whatsapp_opt_in,
+            b.opted_out_at is not null as opted_out, b.pay_token, s.legal_name, i.invoice_number,
+            (i.amount - i.amount_paid)::text as outstanding, i.due_date::text, i.statutory_due_date::text,
+            i.msmed_applies, i.s43bh_applies
+       from buyers b join sellers s on s.id = b.seller_id
+       left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off', 'disputed') and i.due_date < $2::date
+      where b.seller_id = $1
+        and exists (select 1 from invoice_reminders r join invoices t on t.id = r.invoice_id
+                     where t.buyer_id = b.id and r.status = 'owner_action' and r.owner_done_at is null
+                       and t.status not in ('paid', 'written_off'))
+      order by b.id, i.due_date, i.id`,
+    [sellerId, asOf],
+  )).rows;
+
+  const byBuyer = new Map<string, typeof rows>();
+  for (const r of rows) byBuyer.set(r.buyer_code, [...(byBuyer.get(r.buyer_code) ?? []), r]);
+
+  const offers = new Map<string, WhatsAppOffer>();
+  for (const [code, list] of byBuyer) {
+    const b = list[0]!;
+    if (b.opted_out) { offers.set(code, { blocked: "opted_out" }); continue; }
+    if (!b.whatsapp_opt_in) { offers.set(code, { blocked: "no_consent" }); continue; }
+    const invoices = list.filter((r) => r.invoice_number !== null);
+    if (invoices.length === 0) { offers.set(code, { blocked: "nothing_overdue" }); continue; }
+
+    let token = b.pay_token;
+    if (!token) {
+      // Keeps a token another request may have set in the meantime.
+      token = (await db.query<{ pay_token: string }>(
+        "update buyers set pay_token = coalesce(pay_token, $2) where id = $1 returning pay_token",
+        [b.buyer_id, randomBytes(12).toString("base64url")],
+      )).rows[0]!.pay_token;
+    }
+    const pastStatutory = invoices.filter((r) => r.statutory_due_date !== null && r.statutory_due_date < asOf);
+    const body = renderReminderMessage({
+      language: b.preferred_language,
+      tone: pastStatutory.length ? "STATUTORY" : "FIRM",
+      contactName: b.contact_name,
+      buyerName: b.name,
+      sellerName: b.legal_name,
+      asOf,
+      invoices: invoices.map((r) => ({ number: r.invoice_number!, outstanding: Number(r.outstanding), dueDate: r.due_date })),
+      payUrl: `${baseUrl.replace(/\/$/, "")}/b/${token}`,
+      statutory: { msmed: pastStatutory.some((r) => r.msmed_applies), s43bh: pastStatutory.some((r) => r.s43bh_applies) },
+    });
+    offers.set(code, { url: `https://wa.me/${b.phone.replace(/\D/g, "")}?text=${encodeURIComponent(body)}` });
+  }
+  return offers;
+}

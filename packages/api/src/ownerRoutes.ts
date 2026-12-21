@@ -13,6 +13,7 @@ import {
   getOwnerOverview,
   getOwnerPayments,
   getOwnerTasks,
+  getTaskWhatsAppOffers,
   getReceivables,
   ingestInvoiceCsv,
   loadSellerSettings,
@@ -126,7 +127,12 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/tasks", async (c) => c.json({ tasks: await getOwnerTasks(db, c.get("owner").sellerId) }));
+  o.get("/api/owner/tasks", async (c) => {
+    const { sellerId } = c.get("owner");
+    const tasks = await getOwnerTasks(db, sellerId);
+    const offers = await getTaskWhatsAppOffers(db, sellerId, today(), opts.publicBaseUrl);
+    return c.json({ tasks: tasks.map((t) => ({ ...t, whatsapp: offers.get(t.buyerCode) ?? { blocked: "nothing_overdue" } })) });
+  });
 
   o.post("/api/owner/tasks/:id/done", async (c) => {
     const body = taskBody.parse(await c.req.json());

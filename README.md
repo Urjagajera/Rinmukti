@@ -130,6 +130,12 @@ deliberately invalid `UDYAM-DEMO-...`.
   approved templates; real SMS in India needs DLT-registered templates (TRAI). Every send, deferral and block is in the
   audit log.
 
+## M15 Send on WhatsApp
+On **Your tasks**, the owner can open WhatsApp with the message already written in the buyer's language: every overdue
+invoice, the total and the payment link. The owner presses send from their own number, so no Meta account is needed, and
+Rinmukti does not record the message as sent. The button appears only if the buyer agreed to WhatsApp and has not asked
+to stop; disputed invoices are left out.
+
 ## M10 Invoice payments
 The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
 the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
