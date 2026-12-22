@@ -1,3 +1,4 @@
+import { recoveryPdf } from "./recoveryPdf";
 import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
@@ -9,6 +10,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  recoveryFile, recoveryQueue,
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
@@ -139,6 +141,26 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.get("/api/owner/recovery", async c => {
+    const seller = c.get("owner").sellerId;
+    const bills = await recoveryQueue(db, seller);
+    const requested = c.req.query("invoice");
+    const id = requested === undefined ? bills[0]?.id : Number(requested);
+    const file = id && bills.some(b => b.id === id) ? await recoveryFile(db, seller, id, today()) : null;
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ bills, file });
+  });
+  o.get("/api/owner/recovery/:id/pdf", async c => {
+    const id = idParam.parse(c.req.param("id"));
+    const file = await recoveryFile(db, c.get("owner").sellerId, id, today());
+    return c.body(new Uint8Array(await recoveryPdf(file)), 200, {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="recovery-${id}.pdf"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
 
   const maxProof = opts.maxUploadBytes ?? 5_000_000;
   o.get("/api/owner/disputes", async c => c.json({

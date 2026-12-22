@@ -6,9 +6,13 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "devDependencies": {
-    "@rinmukti/seed": "^0.1.0"
+    "@rinmukti/seed": "^0.1.0",
+    "@types/pdfkit": "^0.17.7"
   },
   "dependencies": {
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "@fontsource/noto-sans-gujarati": "^5.3.1",
     "@hono/node-server": "^2.1.11",
     "@rinmukti/core": "^0.1.0",
     "@rinmukti/db": "^0.1.0",
@@ -16,6 +20,7 @@
     "hono": "^4.13.23",
     "jose": "^6.2.18",
     "papaparse": "^5.7.2",
+    "pdfkit": "^0.21.0",
     "read-excel-file": "9.3.25",
     "zod": "^4.6.7"
   }

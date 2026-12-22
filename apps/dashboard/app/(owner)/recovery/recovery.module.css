@@ -1,0 +1,66 @@
+.stack,
+.event,
+.choose label {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.stack p {
+  margin: 5px 0;
+}
+.row,
+.choose,
+.stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+}
+.choose {
+  align-items: end;
+}
+.choose label {
+  flex: 1 1 270px;
+  gap: 6px;
+}
+.choose select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.stats {
+  padding: 18px;
+  background: var(--hover);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.stats strong {
+  display: block;
+  font-size: clamp(18px, 2.2vw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+.stats div:first-child {
+  color: var(--late-ink);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.event {
+  gap: 4px;
+  border-top: 1px solid var(--grid);
+  padding: 14px 0;
+}
+.event small {
+  color: var(--text-2);
+}
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -19,3 +19,4 @@ export * from "./installments";
 export * from "./whatsapp";
 export * from "./disputes";
 export * from "./credit";
+export * from "./recovery";

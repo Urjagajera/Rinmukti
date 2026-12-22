@@ -318,3 +318,15 @@ Open **Cash** and enter your current balance if prompted. Under **What if buyers
 - Expand **Expected receipts** to see the invoice and source of each amount. An active promise takes precedence over an estimate. An approved installment schedule replaces the single promise. Payments recorded since approval reduce the earliest unpaid installment first.
 - Disputed bills and past estimates are excluded. If an active plan has a missed installment or its total no longer matches the outstanding balance, the forecast leaves the whole plan out pending reconciliation.
 - Receipts recorded in the past 30 days are shown for context. The projection starts with the existing Cash balance carried forward to today. It only includes known bills and scheduled expenses.
+
+## M26 Recovery assistant
+
+Run `npm ci` from the repository root for PDFKit and the bundled Noto fonts. Restart the API and dashboard. No migration or external PDF service is required.
+
+1. Open **Bills → Recovery file** on an unpaid invoice, or go to **More → Recovery assistant**, choose an invoice and select **Review bill**. The oldest due date appears first.
+2. Check the outstanding balance, payment dates, reminders, promises, installment plans and dispute history. The suggested next step uses the recorded status and missed commitments. An open dispute takes priority.
+3. Add proof under **Disputes & delivery**, then reopen the bill. **Download draft PDF** reads a fresh snapshot. Verify the amounts and evidence references before sharing. Keep downloaded copies private.
+
+The export covers one unpaid invoice for the signed-in business. Paid and written-off invoices are excluded. Times use IST. Payment dates are shown without an invented time. Contact attempts are recorded separately from proof of delivery. Simulated activity, estimates and drafts are labelled. The PDF includes evidence IDs, filenames and SHA-256 checksums. Download original attachments separately from the dashboard. The export omits message bodies and payment links.
+
+Generating a file does not contact the buyer, change collection status or file a claim. Test access isolation and evidence handling with `npm test -- disputes.test.ts`.

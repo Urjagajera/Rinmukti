@@ -166,6 +166,12 @@ it("cancels voice scheduling and installment promises without marking them broke
   const plan = await proposePlan(db, token, invoice, ["2026-12-20", "2026-12-25"], ["", ""], now);
   await reviewPlan(db, seller, plan.id, true, "", now);
   expect((await report()).status).toBe(303);
+  const { file } = (await (await get("recovery?invoice=" + invoice)).json()) as {
+    file: import("@rinmukti/db").RecoveryFile;
+  };
+  expect(file.advice).toContain("hold");
+  expect(file.events.map(e => e.kind)).not.toContain("Simulated call");
+  expect(file.events.find(e => e.kind === "Installment plan")?.detail).toMatch(/cancelled.*2026-12-20 INR.*2026-12-25 INR/);
   expect((await one("select state from voice_calls")).state).toBe("cancelled");
   expect((await one("select status from installment_plans")).status).toBe("cancelled");
   expect((await one("select status from invoice_promises")).status).toBe("cancelled");
@@ -179,4 +185,59 @@ it("preserves a confirmed payment received through an earlier link while a dispu
   expect(await state()).toBe("paid");
   expect((await review(true)).status).toBe(200);
   expect(await state()).toBe("paid");
+});
+
+it("limits recovery previews and downloads to the owning seller and invoice", async () => {
+  const pdf = `recovery/${invoice}/pdf`;
+  expect((await get(pdf, "")).status).toBe(401);
+  expect((await get(pdf, foreign)).status).toBe(404);
+  expect(await (await get("recovery?invoice=" + invoice, foreign)).json()).toEqual({ bills: [], file: null });
+  await db.query("update invoices set amount=10000,amount_paid=125.25 where id=$1", [invoice]);
+  await db.query(
+    `insert into invoice_payments(invoice_id,amount,source,paid_on,external_ref)
+    values ($1,125.25,'books_import','2026-12-14','secret-ref')`,
+    [invoice],
+  );
+  await db.query(
+    `insert into reminder_messages(seller_id,buyer_id,channel,tone,language,body,invoice_ids,provider,sent_at,sent_on,checks)
+    values ($1,$2,'SMS','FIRM','en','secret-url',$3,'mock',$4,'2026-12-17','{}')`,
+    [seller, buyer, [invoice, other], now],
+  );
+  await db.query(
+    `insert into invoice_promises(seller_id,buyer_id,invoice_id,promised_on,status,made_at,decided_at)
+    values ($1,$2,$3,'2026-12-16','broken','2026-12-14',$4)`,
+    [seller, buyer, invoice, now],
+  );
+  const data = Buffer.from("%PDF-1.4\n% fixture\n%%EOF").toString("base64");
+  for (const id of [invoice, other])
+    expect(
+      (
+        await post("proof", {
+          invoice: id,
+          kind: "Transport receipt",
+          name: id === invoice ? "truck.pdf" : "other.pdf",
+          data,
+        })
+      ).status,
+    ).toBe(200);
+  const preview = (await (await get("recovery?invoice=" + invoice)).json()) as {
+    file: import("@rinmukti/db").RecoveryFile;
+  };
+  expect(preview.file.invoice.balance).toBe("9874.75");
+  expect(preview.file.events.map((e) => e.kind)).toEqual(["Payment", "Promise", "Promise update", "Reminder"]);
+  expect(preview.file.advice).toContain("missed commitment");
+  expect(preview.file.proof.map((p) => p.filename)).toEqual(["truck.pdf"]);
+  expect(JSON.stringify(preview)).not.toMatch(/secret-|other\.pdf|m23-demo-buyer/);
+  await report();
+  expect((await get("recovery?invoice=" + invoice)).status).toBe(200);
+  const response = await get(pdf);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.headers.get("content-type")).toBe("application/pdf");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  expect(bytes.toString("ascii", 0, 5)).toBe("%PDF-");
+  expect(bytes.toString("ascii").trimEnd().endsWith("%%EOF")).toBe(true);
+  expect(await state()).toBe("disputed");
+  await db.query("update invoices set status='paid',amount_paid=amount,paid_on='2026-12-17' where id=$1", [invoice]);
+  expect((await get(pdf)).status).toBe(404);
 });

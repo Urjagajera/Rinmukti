@@ -79,6 +79,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
               <tr key={i.invoiceId}>
                 <td>
                   {i.invoiceNumber}
+                  <div><Link href={`/recovery?invoice=${i.invoiceId}`}>Recovery file</Link></div>
                   <div className="hint">{i.promisedOn ? `Promised by ${day(i.promisedOn)}` : (STATUS_LABEL[i.status] ?? i.status)}</div>
                 </td>
                 <td>
