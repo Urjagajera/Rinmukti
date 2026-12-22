@@ -1,0 +1,63 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 22px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.stack p {
+  white-space: pre-wrap;
+  margin: 4px 0;
+}
+.stack :is(input, textarea, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--axis);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  border-radius: 8px;
+  padding: 9px;
+  margin-top: 5px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.report {
+  background: var(--hover);
+  padding: 14px;
+  border-radius: 10px;
+}
+.grid summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.attach {
+  border-block: 1px solid var(--grid);
+}
+.attach[open] {
+  padding-bottom: 12px;
+}
+.file {
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: 100%;
+  }
+}

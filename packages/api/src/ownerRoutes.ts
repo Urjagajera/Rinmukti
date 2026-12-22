@@ -1,3 +1,4 @@
+import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
@@ -8,6 +9,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
   listPlans, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
@@ -136,6 +138,34 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  const maxProof = opts.maxUploadBytes ?? 5_000_000;
+  o.get("/api/owner/disputes", async c => c.json({
+    ...await disputeDesk(db, c.get("owner").sellerId), proofKinds, maxProof,
+  }));
+  o.post("/api/owner/disputes/:id/review", async c => {
+    const body = z.object({ resolve: z.boolean(), response: z.string().trim().min(3).max(1000) }).parse(await c.req.json());
+    await reviewDispute(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.resolve, body.response, now());
+    return c.json({ok: true});
+  });
+  o.post("/api/owner/proof", bodyLimit({ maxSize: Math.ceil(maxProof / 3) * 4 + 4096 }), async c => {
+    const body = z.object({
+      invoice: idParam, kind: z.enum(proofKinds), name: z.string().trim().min(1).max(255),
+      data: z.base64().min(1).max(Math.ceil(maxProof / 3) * 4),
+    }).parse(await c.req.json());
+    const bytes = Buffer.from(body.data, "base64");
+    if (bytes.length > maxProof) throw new RuleError("File exceeds the upload limit.");
+    return c.json(await attachProof(db, c.get("owner").sellerId, body.invoice, body.kind, body.name, bytes, now()));
+  });
+  o.get("/api/owner/proof/:id", async c => {
+    const id = idParam.parse(c.req.param("id"));
+    const file = await readProof(db, c.get("owner").sellerId, id);
+    const ext = file.mime === "application/pdf" ? "pdf" : file.mime === "image/png" ? "png" : "jpg";
+    return new Response(new Uint8Array(file.content), { headers: {
+      "Content-Type": file.mime, "Content-Disposition": `attachment; filename="delivery-${id}.${ext}"`,
+      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    }});
+  });
 
   o.get("/api/owner/whatsapp", async c => {
     const invoice = idParam.optional().parse(c.req.query("invoice"));

@@ -23,6 +23,9 @@ export default async function OwnerOverviewPage() {
   return (
     <>
       <h1 className="sr-only">Today</h1>
+      {o.openDisputes > 0 && <div className="banner"><Link href="/disputes">
+        Review {o.openDisputes} open {o.openDisputes === 1 ? "dispute" : "disputes"} →
+      </Link> Collections are paused for these bills.</div>}
       <TodayLine o={o} />
 
       {f && f.level !== "ok" && <CashPanel f={f} href="/cash" />}
@@ -130,7 +133,7 @@ export default async function OwnerOverviewPage() {
                   <tr key={i.invoiceId}>
                     <td>
                       {i.buyerName}
-                      <div className="hint">{i.invoiceNumber}</div>
+                      <div className="hint">{i.invoiceNumber} {i.status === "disputed" && <Link href="/disputes">On hold</Link>}</div>
                     </td>
                     <td className="num">{inr(i.outstanding)}</td>
                     <td style={{ whiteSpace: "nowrap" }}>

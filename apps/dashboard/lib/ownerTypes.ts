@@ -32,6 +32,7 @@ export interface OwnerOverview {
   pastStatutory: { invoices: number; amount: number };
   received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
+  openDisputes: number;
   openTasks: number;
   promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
 }

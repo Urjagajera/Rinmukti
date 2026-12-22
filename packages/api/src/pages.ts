@@ -1,4 +1,5 @@
 import { addDays } from "@rinmukti/core";
+import { disputeReasons } from "@rinmukti/db";
 import type { BuyerPageView, InvoiceReceiptView } from "@rinmukti/db";
 
 const esc = (s: string) =>
@@ -21,7 +22,7 @@ function page(title: string, body: string) {
   table{width:100%;border-collapse:collapse;font-size:14px}td{padding:10px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
   .err{color:#b03a2e}
-  input[type=number],select,input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
+  textarea,input[type=number],select,input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
   .field{display:block;margin-top:12px}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
   button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
@@ -100,6 +101,7 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
       <button class="secondary">Pay selected invoices</button>` : ""}
       <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
     </form>` : ""}
+    ${disputeCards(token, v)}
     ${installmentCards(token, v, today)}
     ${promisable.length ? `<form method="post" action="/b/${esc(token)}/promise" class="card">
       <h1>${promised.length ? "Change the date" : "Can't pay today?"}</h1>
@@ -177,4 +179,29 @@ function installmentCards(token: string, v: BuyerPageView, today: string) {
     </div>`).join("")}
     <p class="muted">The seller must approve your request. The original invoice due date stays the same.</p>
     <button>Send for approval</button></form></details>`;
+}
+
+function disputeCards(token: string, v: BuyerPageView) {
+  const eligible = v.invoices.filter(i => i.status !== "disputed");
+  return `<section id="disputes">
+    ${v.disputes.map(d => `<div class="card" style="overflow-wrap:anywhere">
+      <div class="muted">${esc(d.bill)} · Dispute #${d.id}</div>
+      <h1>${d.closed ? "Resolved" : "Under review"}</h1>
+      <strong>${esc(d.reason)}</strong><p>${esc(d.details)}</p>
+      ${d.response ? `<b>Seller response</b><p>${esc(d.response)}</p>` : ""}
+      ${d.closed ? "" : '<p class="muted">Reminders for this invoice are paused. Return here for updates.</p>'}
+    </div>`).join("")}
+    ${eligible.length ? `<details class="card"><summary style="cursor:pointer"><b>Report a problem</b></summary>
+      <form method="post" action="/b/${esc(token)}/dispute">
+        <label class="field">Invoice<select name="invoice" required><option value="">Choose a bill</option>
+          ${eligible.map(i => `<option value="${i.id}">${esc(i.number)} · ${rupees(i.outstandingPaise)}</option>`).join("")}
+        </select></label>
+        <label class="field">Reason<select name="reason" required><option value="">Choose a reason</option>
+          ${disputeReasons.map(reason => `<option>${esc(reason)}</option>`).join("")}
+        </select></label>
+        <label class="field">What happened?<textarea name="details" rows="3" minlength="3" maxlength="1000" required></textarea></label>
+        <p class="muted">Only this bill will be paused. Existing payment promises, installment plans and scheduled calls for it will be cancelled. The balance stays unchanged.</p>
+        <button>Submit dispute</button>
+      </form></details>` : ""}
+  </section>`;
 }

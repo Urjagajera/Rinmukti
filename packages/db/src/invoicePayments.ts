@@ -13,6 +13,7 @@ import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import type { PaymentGateway, WebhookResult } from "./payments";
 import { PaymentError } from "./payments";
+import { buyerDisputes } from "./disputes";
 import { listPlans } from "./installments";
 import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
@@ -38,6 +39,7 @@ export interface BuyerInvoiceView {
 }
 
 export interface BuyerPageView {
+  disputes: Awaited<ReturnType<typeof buyerDisputes>>;
   plans: Awaited<ReturnType<typeof listPlans>>;
   sellerName: string;
   buyerName: string;
@@ -103,6 +105,7 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
     [b.id],
   );
   return {
+    disputes: await buyerDisputes(db, Number(b.id)),
     plans,
     sellerName: b.legal_name,
     buyerName: b.name,

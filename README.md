@@ -288,3 +288,14 @@ This is an owner-only simulator. No Meta account, API key or phone is needed. No
 5. Test **STOP** last. This clears WhatsApp consent and stops reminders across channels for the buyer. The owner can manage contact preferences under **Buyers**.
 
 The API uses a local text classifier shared with Voice, plus explicit commands and confirmation rules. The authenticated owner simulates both sides. Incoming event IDs prevent duplicate processing. This does not expose a public webhook, schedule additional outbound reminders or deliver replies to a live WhatsApp account.
+
+## M23 Disputes and proof of delivery
+
+Restart the API to apply the migration. Use the local TAPI demo with fictional documents.
+
+1. Open a buyer link from **More → Payments and reminders** in another tab. Choose **Report a problem**, select one invoice, give a reason and describe the issue. A WhatsApp dispute suggestion also points to this page. A chat classification alone does not place a hold.
+2. The owner sees the review count on **Today**. Open **More → Disputes & delivery** to review the buyer's report. The affected bill is excluded from reminder messages, collection calls, new payment links and active promises. Other bills remain eligible.
+3. Attach a delivery challan, signed acknowledgement, transport receipt or photo. The delivery records panel also accepts proof before a dispute exists. Upload PDF, JPEG or PNG within the configured upload limit (default 5 MB). Files are stored in the database and downloaded through authenticated owner routes. They are private to the business. File types are checked by header, without malware scanning.
+4. **Reply and keep paused** posts the latest update on the buyer page. **Resolve dispute** closes the review and releases any unpaid balance for normal follow-up. Refresh the original buyer page to see the response. Neither action changes the amount owed, issues a refund or marks a bill paid.
+
+A dispute cancels scheduled voice calls, pending or active installment agreements and active promises on that invoice. These do not automatically restart after resolution. Existing external payment links are not revoked. Confirmed payments are still recorded. Avoid including sensitive information in buyer-facing responses.

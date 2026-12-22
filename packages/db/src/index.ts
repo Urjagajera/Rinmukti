@@ -17,3 +17,4 @@ export * from "./cash";
 export * from "./voice";
 export * from "./installments";
 export * from "./whatsapp";
+export * from "./disputes";

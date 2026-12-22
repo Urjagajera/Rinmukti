@@ -8,6 +8,7 @@ import {
   getBuyerPage,
   getInvoiceReceipt,
   handleGatewayWebhook,
+  reportDispute,
   proposePlan,
   makePromise,
   mockLinkState,
@@ -94,6 +95,20 @@ export function createApp(opts: ApiOptions) {
       if (!v) return c.html(notFoundPage("Payment page"), 404);
       const msg = e.message === "nothing to pay" ? "Choose at least one invoice to pay." : e.message;
       return c.html(buyerPage(token, v, istDate(now()), msg), 400);
+    }
+  });
+
+  app.post("/b/:token/dispute", async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody();
+    const page = await getBuyerPage(db, token, now());
+    if (!page) return c.html(notFoundPage("Payment page"), 404);
+    try {
+      await reportDispute(db, token, Number(form.invoice), String(form.reason ?? ""), String(form.details ?? ""), now());
+      return c.redirect(`/b/${encodeURIComponent(token)}#disputes`, 303);
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e;
+      return c.html(buyerPage(token, page, istDate(now()), e.message), 400);
     }
   });
 

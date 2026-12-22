@@ -90,6 +90,7 @@ export interface OwnerOverview {
   pastStatutory: { invoices: number; amount: number };
   received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
+  openDisputes: number;
   openTasks: number;
   /** Promised payment dates: still ahead, and how the ones decided in the last 30 days went (per invoice). */
   promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
@@ -129,7 +130,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
   const byWeek = (await db.query<{ w: number; amount: string }>(
     `select floor((greatest(expected_pay_date, $2::date) - $2::date) / 7)::int as w,
             sum(amount - amount_paid)::text as amount
-       from invoices where ${open} and due_date >= $2::date
+       from invoices where ${open} and status <> 'disputed' and due_date >= $2::date
         and expected_pay_date is not null and expected_pay_date < $2::date + $3::int
       group by 1`,
     [sellerId, asOf, cashView.weeksAhead * 7],
@@ -172,7 +173,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
   const tasks = (await db.query<{ n: number }>(
     `select count(*)::int as n from invoice_reminders r join invoices i on i.id = r.invoice_id
       where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null
-        and i.status not in ('paid', 'written_off', 'promise_to_pay')`,
+        and i.status not in ('paid', 'written_off', 'promise_to_pay', 'disputed')`,
     [sellerId],
   )).rows[0]!.n;
 
@@ -193,6 +194,10 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     pastStatutory: { invoices: stat.n, amount: Number(stat.amount) },
     received: { last30Days: Number(received.total), viaGateway30Days: Number(received.gateway), payments30Days: received.n },
     reminders: { messages7Days: rem.sent, linkOpened7Days: rem.opened, paidWithin7Days: rem.paid, buyersOptedOut: optedOut },
+    openDisputes: (await db.query<{ n: number }>(
+      "select count(*)::int n from invoice_disputes d join invoices i on i.id=d.invoice_id where i.seller_id=$1 and d.resolved_at is null",
+      [sellerId],
+    )).rows[0]!.n,
     openTasks: tasks,
     promises: { invoices: pr.n, amount: Number(pr.amount), kept30Days: pr.kept, broken30Days: pr.broken },
   };

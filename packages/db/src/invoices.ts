@@ -156,6 +156,12 @@ async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"
     return { skipped: `invoice already ${current.replace("_", " ")}; not changed by intake` };
   }
   const saved = existing.rows[0];
+  if (saved && saved.buyer_code !== r.buyer_code && (current === "disputed" || (await tx.query(
+    `select 1 from invoices i join invoice_disputes d on d.invoice_id=i.id
+      where i.seller_id=$1 and i.invoice_number=$2 and d.resolved_at is null`, [sellerId, r.invoice_number],
+  )).rows.length)) {
+    return { skipped: "Resolve the open dispute before changing the buyer." };
+  }
   // Bill numbers often restart every April: never overwrite one buyer's bill with another's.
   if (saved && saved.buyer_code !== r.buyer_code && saved.invoice_date !== r.invoice_date) {
     return { skipped: `this bill number is already used for another buyer's bill of ${saved.invoice_date}` };
@@ -404,7 +410,7 @@ export async function getReceivables(
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and due_date < $2::date), 0)::text as overdue,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and late_band = 'HIGH'), 0)::text as at_risk,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off')
-                     and expected_pay_date <= $2::date + $3::int), 0)::text as expected30,
+                     and status <> 'disputed' and expected_pay_date <= $2::date + $3::int), 0)::text as expected30,
             coalesce(sum(amount) filter (where invoice_date > $2::date - $4::int and invoice_date <= $2::date), 0)::text as sales90
        from invoices where seller_id = $1`,
     [sellerId, asOf, expectedWithinDays, dsoPeriodDays],

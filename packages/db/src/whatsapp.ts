@@ -188,6 +188,10 @@ export async function whatsappTurn(db: Db, seller: number, input: Input, now: Da
       }
     } else {
       waiting = true;
+      if (intent === "dispute") {
+        await getToken();
+        link = true;
+      }
       reply = intent === "paid_claim" || intent === "dispute" || intent === "callback" ? words[intent] : words.human;
     }
     const row = (
