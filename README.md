@@ -254,3 +254,13 @@ Server values come from environment variables (see `.env.example`): `PORT`, `PUB
 `DATABASE_URL`, `REMINDERS_SCHEDULE`, `REMINDERS_INTERVAL_MINUTES` (default 15), `OWNER_TOKEN_TTL` (default 12h),
 `MAX_UPLOAD_MB` (default 5, read by the API and the dashboard), and the `RAZORPAY_*` keys.
 
+
+## M20 Voice agent
+
+Start the API and dashboard as above. The API applies the voice migration on startup. Sign in and open **More → Voice agent** or **Calls → Open voice agent**.
+
+1. Pick English, Hindi or Gujarati under Practice call. Play the introduction, simulate verification and try “Call me tomorrow”, “बिल गलत है” or “કાલે પૈસા આપીશ”. Use fictional replies. Speech recognition may use a browser vendor service. Typed replies and written prompts work without speech support.
+2. Choose a bill with a phone number and confirm voice permission for that buyer. Schedule two or three days before the due date or choose a future custom time in IST. For a quick test choose the next minute during working hours, wait until it passes and press **Check due calls**. The normal reminder timer checks the same queue.
+3. Review the simulated attempt. The local example-based classifier suggests an outcome for owner review. Confirm a callback time to queue another attempt. Stop blocks further voice simulations for that buyer. Other outcomes are notes only and never settle payments, create promises or open disputes.
+
+No telephony provider is connected. A scheduled run records a simulated attempt without starting browser audio. Voice checks recent messages and simulated calls against the seller’s contact limits. Simulations do not consume the real messaging allowance. The history stores reviewed outcomes, not raw speech or transcripts.

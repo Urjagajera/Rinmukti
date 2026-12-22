@@ -30,7 +30,7 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 
 | Module | Scope | Target (Dec) | Owner / PR | Status |
 |---|---|---|---|---|
-| M20 | Multilingual voice agent and scheduled calls | 22 | Open | Planned |
+| M20 | [Multilingual voice agent](README.md#m20-voice-agent) and scheduled calls | 22 | Browser prototype | In progress |
 | M21 | Extend M16 promises with negotiation and installments | 23 | Open | Planned |
 | M22 | Two-way WhatsApp agent | 24 | Open | Planned |
 | M23 | Disputes and proof of delivery | 25 | Open | Planned |

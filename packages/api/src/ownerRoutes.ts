@@ -8,6 +8,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
   getCashView,
@@ -133,6 +134,24 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.get("/api/owner/voice", async c => c.json(await voiceDesk(db,c.get("owner").sellerId)));
+  o.post("/api/owner/voice", async c => {
+    const seller = c.get("owner").sellerId;
+    const body = z.discriminatedUnion("action", [
+      z.object({action:z.literal("run")}),
+      z.object({action:z.literal("schedule"), invoice:idParam, language:z.enum(["en","hi","gu"]),
+        days:z.union([z.literal(2),z.literal(3),z.null()]), date:z.iso.date().optional(),
+        time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), consent:z.literal(true)}),
+      z.object({action:z.literal("finish"), id:idParam,
+        outcome:z.enum(["callback","stop","paid_claim","dispute","promise","human","no_answer","cancel"]),
+        callback:z.string().max(16).optional()}),
+    ]).parse(await c.req.json());
+    if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now()));
+    if (body.action==="run") await dispatchVoice(db,seller,now());
+    else await finishVoice(db,seller,body,now());
+    return c.json({ok:true});
+  });
 
   o.get("/api/owner/me", (c) => c.json(c.get("owner")));
 

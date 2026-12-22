@@ -11,6 +11,7 @@
  * Money in is only what was recorded from the books or confirmed by the gateway (M10).
  */
 import type { Db } from "./client";
+import { dispatchVoice } from "./voice";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
@@ -478,6 +479,7 @@ export interface ReminderRunSummary {
 /** Fresh scores, then every due step through the contact rules. Messages go to the given outbox. */
 export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string): Promise<ReminderRunSummary> {
   await db.transaction((tx) => scoreOpenInvoices(tx, sellerId, istDate(at)));
+  await dispatchVoice(db, sellerId, at);
   const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl });
   return {
     messagesSent: r.messagesSent,

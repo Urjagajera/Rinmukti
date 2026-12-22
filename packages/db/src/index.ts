@@ -14,3 +14,4 @@ export * from "./invoicePayments";
 export * from "./owner";
 export * from "./settings";
 export * from "./cash";
+export * from "./voice";

@@ -90,7 +90,7 @@ const TIMING: InvoiceRuleId[] = ["BUSINESS_HOURS", "WORKING_DAY", "FREQUENCY_CAP
 
 /** Buyer-level rules for sending one reminder message on a channel at a time. */
 export function evaluateBuyerReminder(
-  channel: ReminderChannel,
+  channel: ReminderChannel | "VOICE",
   at: Date,
   ctx: BuyerContactContext,
   policy: InvoiceContactPolicy = DEFAULT_INVOICE_CONTACT_POLICY,
@@ -133,7 +133,7 @@ export function evaluateBuyerReminder(
 }
 
 function nextAllowed(
-  channel: ReminderChannel,
+  channel: ReminderChannel | "VOICE",
   at: Date,
   ctx: BuyerContactContext,
   policy: InvoiceContactPolicy,

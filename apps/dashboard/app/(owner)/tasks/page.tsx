@@ -23,6 +23,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="topbar">
         <div>
           <h1>Calls</h1>
+          <Link href="/voice">Open voice agent →</Link>
           <p className="sub">
             Reminders have done their part on these bills. They need a call or a decision from you.
           </p>
