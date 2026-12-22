@@ -7,3 +7,4 @@ export * from "./tableImport";
 export * from "./cashForecast";
 export { predictContact } from "./contactIntent";
 export * from "./whatsapp";
+export * from "./credit";

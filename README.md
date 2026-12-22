@@ -299,3 +299,13 @@ Restart the API to apply the migration. Use the local TAPI demo with fictional d
 4. **Reply and keep paused** posts the latest update on the buyer page. **Resolve dispute** closes the review and releases any unpaid balance for normal follow-up. Refresh the original buyer page to see the response. Neither action changes the amount owed, issues a refund or marks a bill paid.
 
 A dispute cancels scheduled voice calls, pending or active installment agreements and active promises on that invoice. These do not automatically restart after resolution. Existing external payment links are not revoked. Confirmed payments are still recorded. Avoid including sensitive information in buyer-facing responses.
+
+## M24 Buyer credit intelligence
+
+Restart the API to apply the credit limit migration. In **Buyers**, select **Check credit** for a buyer or open **More → Buyer credit**. Filter for early warnings, over-limit accounts or limited history. Enter a new order such as ₹5,00,000 and compare exposure before and after the suggested advance. The preview does not create orders, change invoices or contact anyone.
+
+- The score uses up to six most recently paid bills in the past 180 days for this seller. It excludes bills with a dispute history. Fewer than three qualifying bills gives **Limited history** with no score or suggested limit.
+- From 100, subtract 50 times the fraction paid late (rounded), up to 30 points for days overdue on the oldest undisputed open bill, and 10 per distinct missed promise date in 90 days (maximum 20). Missed installments use M21's broken promise records.
+- Scores of 80 or more suggest the median qualifying bill size. Scores from 60 to 79 suggest half. Lower scores, an undisputed bill at least 30 days late, or two or more missed dates suggest zero. Warnings also flag a seven-day rise in average payment delays across the latest two groups of three bills.
+- Set an optional owner limit in rupees, including zero for advance only. Removing it restores the suggestion. Changes are seller-scoped and audited. All calculations use paise. Available credit is the nonnegative difference between the working limit and total outstanding, including amounts under dispute. The suggested advance is the part of the order above available credit.
+- These are prototype rules for owner review. They have not been calibrated against future payment outcomes. Rinmukti does not approve or block orders.

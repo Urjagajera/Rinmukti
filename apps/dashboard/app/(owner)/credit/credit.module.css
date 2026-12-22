@@ -1,0 +1,132 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 22px;
+}
+.stack,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.side {
+  position: sticky;
+  top: 76px;
+  gap: 10px;
+}
+.list {
+  overflow: auto;
+  max-height: calc(100dvh - 225px);
+}
+.list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-bottom-color: var(--grid);
+  text-align: left;
+  padding: 12px;
+}
+.list button:hover {
+  background: var(--hover);
+}
+.list button[aria-pressed="true"] {
+  background: var(--come-tint);
+  border-color: var(--come);
+  color: var(--come-ink);
+}
+.list span {
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+.grid input,
+.grid select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  padding: 9px 12px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+}
+.stack input {
+  margin-top: 5px;
+}
+.stack form .row {
+  margin-top: 10px;
+}
+.row,
+.factor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.factor {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border-bottom: 1px solid var(--grid);
+  padding: 6px 0;
+}
+.score,
+.stats strong {
+  display: block;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 12px;
+  font-size: 0.93rem;
+  color: var(--text-2);
+}
+.notice,
+.result {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.notice {
+  border-left: 4px solid var(--warning);
+}
+.result {
+  background: var(--come-tint);
+  color: var(--come-ink);
+}
+.result .row {
+  padding: 4px 0;
+}
+.grid summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.stack p {
+  margin: 8px 0;
+}
+@media (max-width: 740px) {
+  .grid {
+    grid-template-columns: 100%;
+  }
+  .side {
+    position: static;
+  }
+  .list {
+    max-height: 170px;
+  }
+  .stats strong {
+    font-size: 1.1rem;
+  }
+}

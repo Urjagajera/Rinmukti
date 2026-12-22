@@ -89,7 +89,7 @@ a { color: inherit; }
 .more > summary { list-style: none; }
 .more > summary::-webkit-details-marker { display: none; }
 .more > summary::after { content: ""; display: inline-block; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 2px 3px 7px; }
-.more-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 250px; background: var(--surface); border: 1px solid var(--axis); border-radius: var(--radius); padding: 8px; display: grid; }
+.more-panel { max-height: 75dvh; overflow-y: auto; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 250px; background: var(--surface); border: 1px solid var(--axis); border-radius: var(--radius); padding: 8px; display: grid; }
 .top nav .more-panel a { padding: 8px 10px; border: 0; border-radius: 8px; }
 .top nav .more-panel a:hover, .top nav .more-panel a[aria-current="page"] { background: var(--hover); }
 .more-panel .who { border-top: 1px solid var(--grid); margin-top: 8px; padding: 10px; font-size: 13px; color: var(--text-2); }

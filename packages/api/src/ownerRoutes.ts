@@ -9,6 +9,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
   listPlans, reviewPlan,
@@ -216,6 +217,16 @@ export function registerOwnerRoutes(
     const buyer = c.req.query("buyer") ? buyerCode.parse(c.req.query("buyer")) : undefined;
     const r = await getReceivables(db, c.get("owner").sellerId, today(), { band, buyerCode: buyer, limit: 500 });
     return c.json(r);
+  });
+
+  o.get("/api/owner/credit", async c => {
+    const asOf = today();
+    return c.json({ asOf, buyers: await buyerCredit(db, c.get("owner").sellerId, asOf) });
+  });
+  o.post("/api/owner/credit/:code", async c => {
+    const body = z.object({ limitPaise: z.number().int().nonnegative().max(99_999_999_999_999).nullable() }).parse(await c.req.json());
+    await setCreditLimit(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), body.limitPaise, now());
+    return c.json({ ok: true });
   });
 
   o.get("/api/owner/buyers", async (c) => c.json({ buyers: await getOwnerBuyers(db, c.get("owner").sellerId, today()) }));

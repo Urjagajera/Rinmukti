@@ -34,7 +34,7 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M21 | [Payment negotiation and installments](README.md#m21-installment-plans) | 23 | Local implementation | Ready for review |
 | M22 | [Two-way WhatsApp agent](README.md#m22-whatsapp-agent) | 24 | Local simulator | Ready for review |
 | M23 | [Disputes and proof of delivery](README.md#m23-disputes-and-proof-of-delivery) | 25 | Local implementation | Ready for review |
-| M24 | Buyer credit health, limits and early warnings | 25 | Open | Planned |
+| M24 | [Buyer credit health, limits and early warnings](README.md#m24-buyer-credit-intelligence) | 25 | Local implementation | Ready for review |
 | M25 | Extend M18 forecasts with promise reconciliation and scenarios | 26 | Open | Planned |
 | M26 | Recovery assistant and evidence export | 27 | Open | Planned |
 | M27 | Ask Rinmukti business assistant | 28 | Open | Planned |

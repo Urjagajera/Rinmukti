@@ -43,6 +43,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           <h1>Buyers</h1>
           <p className="sub">Most overdue first. Contact rules apply to every reminder from the next run.</p>
         </div>
+        <Link className="button" href="/credit">Review buyer credit</Link>
       </div>
       {sp.saved && <div className="banner good">{sp.saved}: saved. The change is in the audit log.</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
@@ -68,6 +69,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                   <div className="hint">
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>
+                  <Link className="hint" href={`/credit?buyer=${encodeURIComponent(b.buyerCode)}`}>Check credit →</Link>
                   <details open={!b.phone}>
                     <summary className="hint">{b.phone ?? "No phone: reminders are waiting"}</summary>
                     <form action={setContact} style={{ display: "flex", gap: 6, marginTop: 4 }}>
