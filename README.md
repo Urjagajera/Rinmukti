@@ -14,6 +14,8 @@ rules with quiet hours and caps, gateway-confirmed payments and the hash-chained
 Build plan: [MODULES.md](MODULES.md) · MSME design: [docs/04-msme-invoice-collections.md](docs/04-msme-invoice-collections.md) ·
 Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead-checklist.md)
 
+**December sprint** · Read the [team handoff](docs/06-team-plan.md) and [claim a module](MODULES.md#december-sprint) for the 30 December 2026 demo.
+
 ## Status
 | Part | State |
 |---|---|

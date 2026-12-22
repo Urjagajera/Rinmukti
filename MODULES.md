@@ -23,3 +23,21 @@
 | M19 | Own design, the Today line: late money left of today in coral, coming money right of it in blue; new top bar and overview, then every page, dark mode and the payment page | done |
 
 M1-M7 were built for the lender version. That app is kept at git tag `lender-version`.
+
+## December sprint
+
+[Team handoff, setup, dependencies and acceptance checks](docs/06-team-plan.md) · 22–30 December 2026. Replace “Open” with your handle and link your branch or PR when claiming work.
+
+| Module | Scope | Target (Dec) | Owner / PR | Status |
+|---|---|---|---|---|
+| M20 | Multilingual voice agent and scheduled calls | 22 | Open | Planned |
+| M21 | Extend M16 promises with negotiation and installments | 23 | Open | Planned |
+| M22 | Two-way WhatsApp agent | 24 | Open | Planned |
+| M23 | Disputes and proof of delivery | 25 | Open | Planned |
+| M24 | Buyer credit health, limits and early warnings | 25 | Open | Planned |
+| M25 | Extend M18 forecasts with promise reconciliation and scenarios | 26 | Open | Planned |
+| M26 | Recovery assistant and evidence export | 27 | Open | Planned |
+| M27 | Ask Rinmukti business assistant | 28 | Open | Planned |
+| M28 | Extend M17 imports with OCR and Zoho mapping | 28 | Open | Planned |
+| M29 | Daily briefing and analytics | 29 | Open | Planned |
+| Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |
