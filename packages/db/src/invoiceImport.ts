@@ -100,7 +100,7 @@ export async function previewImport(db: Db, sellerId: number, parsed: ParsedTabl
 export async function importInvoices(
   db: Db,
   sellerId: number,
-  file: { name: string; sha256: string },
+  file: { name: string; sha256: string; createOnly?: boolean },
   parsed: ParsedTable,
   asOf: string,
   actor?: string,

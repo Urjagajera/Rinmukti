@@ -1,3 +1,4 @@
+import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
@@ -343,6 +344,20 @@ export function registerOwnerRoutes(
   o.get("/api/owner/payments", async (c) => c.json({ payments: await getOwnerPayments(db, c.get("owner").sellerId) }));
 
   o.get("/api/owner/messages", async (c) => c.json({ messages: await getOwnerMessages(db, c.get("owner").sellerId) }));
+
+  const scanLimit = opts.maxUploadBytes ?? 5_000_000;
+  o.post("/api/owner/invoices/scan", bodyLimit({ maxSize: Math.ceil(scanLimit / 3) * 4 + 4096 }), async c => {
+    const input = upload.parse(await c.req.json());
+    const bytes = Buffer.from(input.data, "base64");
+    if (bytes.length > scanLimit) throw new RuleError("File exceeds the upload limit.");
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await draftScan(bytes, c.get("owner").sellerId, authSecret));
+  });
+  o.post("/api/owner/invoices/scan/review", bodyLimit({ maxSize: 8192 }), async c => {
+    const me = c.get("owner");
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await reviewScan(db, me.sellerId, authSecret, await c.req.json(), today(), actor(me)));
+  });
 
   /** Opens the file and settles which sheet, columns and options apply: chosen now, else remembered, else guessed. */
   async function openImport(sellerId: number, raw: unknown) {

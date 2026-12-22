@@ -11,20 +11,20 @@ import type { InvoiceRow } from "./invoiceIntake";
 
 /** What a column can hold, with the names it goes by (letters and digits only, best name first). */
 const FIELDS = {
-  invoice_number: { label: "Bill number", names: ["invoicenumber", "invoiceno", "invno", "billno", "billnumber", "refno", "referenceno", "vchno", "voucherno", "vouchernumber", "documentno", "docno", "billref", "invoice", "bill"] },
-  buyer_name: { label: "Buyer name", names: ["buyername", "partyname", "partysname", "nameofparty", "customername", "clientname", "ledgername", "buyer", "party", "customer", "client", "particulars", "name"] },
+  invoice_number: { label: "Bill number", names: ["invoicenumber", "invoiceno", "invno", "billno", "billnumber", "refno", "refnumber", "billrefno", "referenceno", "vchno", "voucherno", "vouchernumber", "documentno", "docno", "billref", "invoice", "bill"] },
+  buyer_name: { label: "Buyer name", names: ["buyername", "partyname", "partysname", "nameofparty", "customername", "clientname", "ledgername", "partyledgername", "buyer", "party", "customer", "client", "particulars", "name"] },
   invoice_date: { label: "Bill date", names: ["invoicedate", "billdate", "voucherdate", "vchdate", "invdate", "documentdate", "date"] },
   due_date: { label: "Due date", names: ["duedate", "dueon", "dueby", "paymentduedate"] },
-  amount: { label: "Bill amount", names: ["invoiceamount", "billamount", "grosstotal", "grandtotal", "invoicevalue", "billvalue", "totalamount", "nettotal", "netamount", "openingamount", "amount", "total", "value"] },
-  amount_pending: { label: "Amount still pending", names: ["pendingamount", "amountpending", "outstandingamount", "balanceamount", "balancedue", "amountdue", "dueamount", "closingbalance", "outstanding", "pending", "balance"] },
+  amount: { label: "Bill amount", names: ["invoiceamount", "invoicetotal", "billamount", "grosstotal", "grandtotal", "invoicevalue", "billvalue", "totalamount", "nettotal", "netamount", "openingamount", "amount", "total", "value"] },
+  amount_pending: { label: "Amount still pending", names: ["pendingamount", "pendingbalance", "invoicebalance", "amountpending", "outstandingamount", "balanceamount", "balancedue", "amountdue", "dueamount", "closingbalance", "outstanding", "pending", "balance"] },
   amount_paid: { label: "Amount received", names: ["amountpaid", "paidamount", "amountreceived", "receivedamount", "received", "paid"] },
   paid_on: { label: "Date fully paid", names: ["paidon", "paiddate", "paymentdate", "receiptdate", "receivedon"] },
-  buyer_phone: { label: "Buyer phone", names: ["buyerphone", "mobileno", "mobilenumber", "mobile", "phoneno", "phonenumber", "phone", "contactno", "contactnumber", "whatsappno", "whatsapp"] },
+  buyer_phone: { label: "Buyer phone", names: ["buyerphone", "customerphone", "customermobile", "mobileno", "mobilenumber", "mobile", "phoneno", "phonenumber", "phone", "contactno", "contactnumber", "whatsappno", "whatsapp"] },
   buyer_city: { label: "City", names: ["buyercity", "city", "town", "station", "place"] },
   buyer_contact: { label: "Contact person", names: ["buyercontact", "contactperson", "contactname"] },
   buyer_code: { label: "Buyer code", names: ["buyercode", "customercode", "partycode", "ledgercode", "customerid"] },
-  buyer_email: { label: "Email", names: ["buyeremail", "emailid", "email"] },
-  buyer_gstin: { label: "GSTIN", names: ["buyergstin", "partygstin", "gstinuin", "gstin", "gstno", "gstnumber"] },
+  buyer_email: { label: "Email", names: ["buyeremail", "customeremail", "emailid", "email"] },
+  buyer_gstin: { label: "GSTIN", names: ["buyergstin", "customergstin", "partygstin", "gstinuin", "gstin", "gstno", "gstnumber"] },
   buyer_language: { label: "Message language", names: ["buyerlanguage", "language"] },
   acceptance_date: { label: "Goods accepted on", names: ["acceptancedate", "deliverydate"] },
   agreed_due_date: { label: "Due date agreed in writing", names: ["agreedduedate"] },
@@ -175,6 +175,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function parseTable(rows: string[][], headerIndex: number, mapping: ImportMapping, options: ImportOptions): ParsedTable {
   const headers = rows[headerIndex] ?? [];
   const body = rows.slice(headerIndex + 1);
+  const names = headers.map(norm);
+  const statusCol = names.indexOf("invoicestatus");
+  const currencyCol = names.findIndex(h => h === "currencycode" || h === "currency");
+  const voucherCol = names.findIndex(h => h === "vouchertype" || h === "vchtype");
   const cell = (r: string[], f: ImportField) => (mapping[f] === undefined ? "" : (r[mapping[f]!] ?? "").trim());
   const DATE_FIELDS = ["invoice_date", "due_date", "paid_on", "acceptance_date", "agreed_due_date"] as const;
   const order = dateOrder(body.flatMap((r) => DATE_FIELDS.map((f) => cell(r, f))));
@@ -191,6 +195,13 @@ export function parseTable(rows: string[][], headerIndex: number, mapping: Impor
     const rowNumber = headerIndex + i + 2;
     const raw = Object.fromEntries(r.map((c, k) => [headers[k]?.trim() || `Column ${k + 1}`, c]));
     const problems: string[] = [];
+    const status = norm(r[statusCol] ?? "");
+    const currency = (r[currencyCol] ?? "").trim().toUpperCase();
+    const voucher = norm(r[voucherCol] ?? "");
+    if (currency && !["INR", "₹", "RS", "RS."].includes(currency)) problems.push("Only INR invoices can be imported");
+    if (voucher && !["sales", "salesinvoice", "sale"].includes(voucher)) problems.push("Export sales invoices only");
+    if (status && !["sent","overdue","partiallypaid","paid","unpaid","open","viewed","due"].includes(status))
+      problems.push("Check the invoice status. Export issued invoices only");
     const bad = (f: ImportField, m: string) => { problems.push(`${FIELDS[f].label}: ${m}`); };
     const date = (f: (typeof DATE_FIELDS)[number]) => {
       const text = cell(r, f);
@@ -204,6 +215,7 @@ export function parseTable(rows: string[][], headerIndex: number, mapping: Impor
       if (!text) return undefined;
       const n = parseLooseAmount(text);
       if (n === null) bad(f, `"${text}" is not an amount`);
+      else if (!Number.isFinite(n) || Math.abs(n) >= 1e12) bad(f, "exceeds the supported amount");
       else if (n < 0) bad(f, "is a credit (minus) amount, so nothing to collect");
       return n ?? undefined;
     };
@@ -229,6 +241,13 @@ export function parseTable(rows: string[][], headerIndex: number, mapping: Impor
     const pendingOnly = total === undefined && pending !== undefined;
     const amount = total ?? (pending !== undefined && received !== undefined ? Math.round((pending + received) * 100) / 100 : pending);
     let paid = received ?? (total !== undefined && pending !== undefined ? Math.round((total - pending) * 100) / 100 : 0);
+    if (total === undefined && amount !== undefined && amount >= 1e12) bad("amount", "exceeds the supported amount");
+    if (total !== undefined && pending !== undefined && received !== undefined &&
+        Math.round(total * 100) !== Math.round(pending * 100) + Math.round(received * 100))
+      bad("amount_pending", "does not match the bill total less payments");
+    if (status === "paid" && !paidOn) bad("paid_on", "is needed for a paid invoice");
+    if (status === "partiallypaid" && (paid <= 0 || paid >= (amount ?? 0) || pendingOnly && received === undefined))
+      bad("amount_pending", "include the total and remaining balance for a partially paid invoice");
     if (problems.length === 0) {
       if (amount === undefined) bad(mapping.amount !== undefined ? "amount" : "amount_pending", "is empty");
       else if (amount === 0) bad(pendingOnly ? "amount_pending" : "amount", "is zero, so nothing to collect");
@@ -283,7 +302,10 @@ export function parseTable(rows: string[][], headerIndex: number, mapping: Impor
   for (const p of parsed) byNumber.set(p.row.invoice_number, [...(byNumber.get(p.row.invoice_number) ?? []), p]);
   for (const list of byNumber.values()) {
     const first = list[0]!;
-    const same = list.every((p) => p.row.amount === first.row.amount && p.row.amount_paid === first.row.amount_paid && buyerNameKey(p.row.buyer_name) === buyerNameKey(first.row.buyer_name));
+    const same = list.every((p) => p.row.amount === first.row.amount && p.row.amount_paid === first.row.amount_paid &&
+      p.row.invoice_date === first.row.invoice_date && p.row.due_date === first.row.due_date &&
+      p.row.paid_on === first.row.paid_on && p.row.buyer_code === first.row.buyer_code &&
+      buyerNameKey(p.row.buyer_name) === buyerNameKey(first.row.buyer_name));
     list.forEach((p, k) => {
       if (same && k === 0) out.rows.push(p.row);
       else out.rejected.push({

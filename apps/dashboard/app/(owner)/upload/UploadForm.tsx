@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { inr } from "@/lib/format";
 import { LANG_LABEL, type ImportCheck, type ImportChoice, type ImportResult } from "@/lib/ownerTypes";
-import { checkFile, importFile } from "./actions";
+import { ScanReview } from "./ScanReview";
+import type { ScanDraft } from "../../../../../packages/core/src/scan";
+import { checkFile, importFile, scanFile } from "./actions";
 
+const inr = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: Number.isInteger(value) ? 0 : 2 });
 const bills = (n: number) => `${n} ${n === 1 ? "bill" : "bills"}`;
 const buyers = (n: number) => `${n} ${n === 1 ? "buyer" : "buyers"}`;
 const dmy = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -26,6 +28,7 @@ function Problems({ list }: { list: Array<{ rowNumber: number; reason: string }>
 }
 
 export function UploadForm() {
+  const [scan, setScan] = useState<ScanDraft | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [check, setCheck] = useState<ImportCheck | null>(null);
   const [choice, setChoice] = useState<ImportChoice | null>(null);
@@ -44,6 +47,12 @@ export function UploadForm() {
     start(async () => {
       setError(null);
       try {
+        if (file && /\.(pdf|png|jpe?g)$/i.test(file.name)) {
+          const draft = await scanFile(form(null));
+          if (!draft.data) return setError(draft.error ?? "Scan failed.");
+          setScan(draft.data);
+          return;
+        }
         const r = await checkFile(form(c));
         if (!r.data) return setError(r.error ?? "The file could not be read.");
         setCheck(r.data);
@@ -69,7 +78,7 @@ export function UploadForm() {
 
   const p = check?.preview;
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0,1fr)" }}>
       {error && <div className="banner critical" role="alert" style={{ margin: 0 }}>{error}</div>}
       {done && (
         <div className={`banner ${done.rejected.length ? "warning" : "good"}`} role="status" style={{ margin: 0 }}>
@@ -80,22 +89,29 @@ export function UploadForm() {
         </div>
       )}
 
-      <form className="card" style={{ display: "grid", gap: 12, maxWidth: 640 }} onSubmit={(e) => { e.preventDefault(); look(null); }}>
+      <form className="card" style={{ display: "grid", gap: 12, maxWidth: 640, minWidth: 0 }} onSubmit={(e) => { e.preventDefault(); look(null); }}>
         <label>
-          Excel or CSV file
+          Excel, CSV, PDF or photo
           <input
             type="file"
-            accept=".xlsx,.xlsm,.csv,.txt"
+            accept=".xlsx,.xlsm,.csv,.txt,.pdf,.png,.jpg,.jpeg"
+            disabled={busy}
             required
             style={{ display: "block", marginTop: 4, width: "100%" }}
-            onChange={(e) => { setFile(e.target.files?.[0] ?? null); setCheck(null); setChoice(null); setDone(null); setError(null); }}
+            onChange={(e) => { setScan(null); setFile(e.target.files?.[0] ?? null); setCheck(null); setChoice(null); setDone(null); setError(null); }}
           />
         </label>
-        <button type="submit" disabled={busy || !file} style={{ justifySelf: "start" }}>
+        <button type="submit" disabled={busy || !file || !!scan} style={{ justifySelf: "start" }}>
           {busy && !check ? "Reading…" : "Read the file"}
         </button>
-        <p className="hint" style={{ margin: 0 }}>Nothing is saved until you check it on the next step.</p>
+        {scan ? (
+          <button type="button" className="ghost" style={{ justifySelf: "start" }} onClick={() => setScan(null)}>
+            Close scan
+          </button>
+        ) : <p className="hint" style={{ margin: 0 }}>Nothing is saved until you check it on the next step.</p>}
       </form>
+
+      {scan && <ScanReview draft={scan} />}
 
       {check && choice && (
         <>

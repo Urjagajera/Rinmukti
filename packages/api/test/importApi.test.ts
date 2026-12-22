@@ -124,3 +124,14 @@ describe("importing", () => {
     expect(mayHideCredits(TALLY)).toBe(false);
   });
 });
+
+it("previews and imports both downloadable M28 templates without duplicating bills",async()=>{
+ for(const [name,total] of [["tally-receivables",52400.25],["zoho-invoices",48100.25]] as const){
+ const data=readFileSync(new URL(`../../../apps/dashboard/public/samples/${name}.csv`,import.meta.url));
+ const preview=await check(data);
+ expect(preview.body.preview).toMatchObject({ready:2,newBills:2,pendingTotal:total,rejected:[]});
+ expect((await importIt(data)).body.invoicesCreated).toBe(2);
+ expect((await importIt(data)).body.invoicesCreated).toBe(0);
+ }
+ expect(await one("select count(*)::int n from invoices")).toEqual({n:4});
+});

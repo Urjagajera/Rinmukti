@@ -7,15 +7,17 @@ export default function UploadPage() {
         <div>
           <h1>Upload bills</h1>
           <p className="sub">
-            Use the file your books already give you: Excel or CSV from Tally, Busy, Vyapar or your own sheet. In Tally, the
-            Bills Receivable report works well.
+            Upload one row per bill from Tally, Zoho Books or Excel. For a scan, use one unpaid INR invoice
+            per single-page PDF, JPEG or PNG with English labels.
           </p>
         </div>
       </div>
+      <p>Try a sample · <a download href="/samples/invoice.pdf">Invoice PDF</a>
+        {" · "} <a download href="/samples/tally-receivables.csv">Tally CSV</a>
+        {" · "}<a download href="/samples/zoho-invoices.csv">Zoho Books CSV</a></p>
       <UploadForm />
       <p className="hint" style={{ marginTop: 16, maxWidth: 640 }}>
-        Uploading the same bills again is safe: nothing is counted twice, and a payment already received is never undone by an
-        older file.
+        Spreadsheets can update existing bills. Scans only create new bills. Check all amounts against the original before saving.
       </p>
     </>
   );

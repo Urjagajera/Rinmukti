@@ -341,3 +341,17 @@ Open **Today → Ask Rinmukti** or **More → Ask Rinmukti**. Choose a suggested
 - Ask about outstanding balances, payments recorded over the last 30 days, active promises, open disputes, credit warnings, expected receipts or the 30-day cash forecast. The expected receipts window follows business settings. The cash forecast needs an opening balance.
 
 The assistant matches supported question patterns. Each question stands alone. Unsupported requests and missing inputs get an explanation. The owner-only endpoint `POST /api/owner/ask` takes a single `question` field of up to 240 characters. It reads a consistent database snapshot and cannot place calls, send reminders or update records. Run `npm test -- ask.test.ts` to check totals and business isolation.
+
+## M28 Smart invoice imports
+
+Run `npm ci` at the repository root and restart the API and dashboard. No database migration or cloud OCR key is required. The API host needs Tesseract with English data for scans, plus Poppler (`pdfinfo`, `pdftoppm`) for PDFs. On macOS use `brew install tesseract poppler`. On Debian or Ubuntu use `sudo apt install tesseract-ocr tesseract-ocr-eng poppler-utils`. Spreadsheet imports work without these commands.
+
+Open **More → Upload bills**. The page links to three fictional examples. Use a demo business for testing because saving creates real entries in the selected business and updates reminder plans.
+
+- **Invoice PDF** — Upload one unpaid INR invoice per single-page PDF, JPEG or PNG. Use a clear, upright image with English labels. The default file limit is 5 MB and the photo limit is 32 megapixels. Inspect the extracted text and correct the buyer, bill number, dates, total and amount still owed. The sample has ₹52,500.50 total and ₹40,000.25 outstanding. Choose **Check invoice**, verify the normalized number and amounts, then **Save reviewed bill**. Editing any field requires another check.
+- **Tally CSV** — Export Bills Receivable with one row per bill. Check reference number, party, date, due date, opening amount and pending amount. The sample has two bills and ₹52,400.25 outstanding.
+- **Zoho Books CSV** — Export invoices with invoice number, customer name, dates, total and balance in INR. The sample has two bills and ₹48,100.25 outstanding. Use **Invoice Status** and **Currency Code** columns to flag unissued invoices and unsupported currencies. Include the paid date for fully paid entries.
+
+Check the column mapping and rejected rows before saving spreadsheets. Reimporting a spreadsheet can update existing bills. Scans only create new bills. The API checks both the document digest and normalized invoice number within the business. The original scan and raw OCR text are not saved as delivery evidence. Scan drafts expire after 30 minutes and reviewed approvals after 15 minutes.
+
+These are sample export layouts. Live Tally and Zoho account sync is a separate follow-up. Test with `npm test -- scan.test.ts tableImport.test.ts importApi.test.ts` and upload the sample PDF to check native OCR on the API host.

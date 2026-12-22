@@ -10,3 +10,4 @@ export * from "./whatsapp";
 export * from "./credit";
 export * from "./cashScenario";
 export * from "./ask";
+export * from "./scan";

@@ -1,6 +1,7 @@
 /**
  * M8: MSME invoice collections - sellers, invoice intake, late-payment scoring, receivables queue.
  */
+import { RuleError } from "./errors";
 import { createHash } from "node:crypto";
 import {
   addDays, type OpenBill,
@@ -92,7 +93,7 @@ type SavableRow = ImportRow & { buyer_code: string };
 export async function ingestParsed(
   db: Db,
   sellerId: number,
-  file: { name: string; sha256: string },
+  file: { name: string; sha256: string; createOnly?: boolean },
   parsed: { rows: SavableRow[]; rejected: RejectedRow[]; totalRows: number },
   asOf: string,
   actor = "system:invoice-intake",
@@ -100,17 +101,23 @@ export async function ingestParsed(
   const fileName = file.name;
   const sha = file.sha256;
   return db.transaction(async (tx) => {
+    // Serialize reviewed scans per business so even parallel submissions see the first batch.
+    if (file.createOnly) await tx.query("select id from sellers where id=$1 for update", [sellerId]);
     const prev = await tx.query<{ id: number }>(
       "select id from invoice_intake_batches where seller_id = $1 and file_sha256 = $2 order by id limit 1",
       [sellerId, sha],
     );
     const duplicateOfBatchId = prev.rows[0] ? Number(prev.rows[0].id) : null;
 
+    if (file.createOnly && (duplicateOfBatchId || parsed.rows.length !== 1 || parsed.rejected.length))
+      throw new RuleError("Check the scan. This document may have already been imported.");
     let created = 0;
     let updated = 0;
     const skipped: InvoiceIntakeResult["skipped"] = [];
     for (const row of parsed.rows) {
       const outcome = await upsertInvoice(tx, sellerId, row);
+      // A concurrent spreadsheet may have inserted the number since preview. Roll back the whole scan.
+      if (file.createOnly && outcome !== "created") throw new RuleError("This bill already exists.");
       if (outcome === "created") created++;
       else if (outcome === "updated") updated++;
       else skipped.push({ rowNumber: row.rowNumber, invoiceNumber: row.invoice_number, reason: outcome.skipped });

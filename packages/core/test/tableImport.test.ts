@@ -82,3 +82,29 @@ describe("reading a file", () => {
     expect(read([h.filter((_, i) => i !== 4), ["7", "Om", "1-Nov-26", "1-Dec-26", "400"]]).rows[0]).toMatchObject({ amount: 400, pendingOnly: true });
   });
 });
+
+describe("accounting exports",()=>{
+ it("maps Zoho customer and balance fields and rejects invalid statuses and currencies",()=>{
+ const result=read([
+ ["Invoice Number","Customer Name","Invoice Date","Due Date","Invoice Total","Invoice Balance","Invoice Status","Currency Code","Customer Email"],
+ ["Z-1","Demo","01-Dec-26","31-Dec-26","100.25","60","Partially Paid","INR","test@example.com"],
+ ["Z-2","Demo","01-Dec-26","31-Dec-26","100","100","Void","INR"],
+ ["Z-3","Demo","01-Dec-26","31-Dec-26","100","100","Sent","USD"],
+ ["Z-4","Demo","01-Dec-26","31-Dec-26","100","100","Paid","INR"],
+ ]);
+ expect(result.rows).toHaveLength(1);
+ expect(result.rows[0]).toMatchObject({invoice_number:"Z1",buyer_email:"test@example.com",amount_paid:40.25});
+ expect(result.rejected.map(x=>x.rowNumber)).toEqual([3,4,5]);
+ });
+ it("flags non-sales vouchers, conflicting totals and conflicting duplicate due dates",()=>{
+ const result=read([
+ ["Vch No","Party Ledger Name","Date","Due on","Gross Total","Pending Balance","Received","Vch Type"],
+ ["A","Demo","1-Dec-26","2-Dec-26","100","90","10","Receipt"],
+ ["B","Demo","1-Dec-26","2-Dec-26","100","90","20","Sales"],
+ ["C","Demo","1-Dec-26","2-Dec-26","100","90","10","Sales"],
+ ["C","Demo","1-Dec-26","3-Dec-26","100","90","10","Sales"],
+ ]);
+ expect(result.rows).toHaveLength(0);
+ expect(result.rejected.map(r=>r.rowNumber)).toEqual([2,3,4,5]);
+ });
+});

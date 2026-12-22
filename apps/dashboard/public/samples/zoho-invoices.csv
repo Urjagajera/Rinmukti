@@ -1,0 +1,3 @@
+Invoice Number,Invoice Date,Due Date,Customer Name,Invoice Status,Currency Code,Total (BCY),Balance (BCY)
+ZB-2801,2026-12-01,2026-12-31,Lotus Textiles,Partially Paid,INR,52600.50,40100.25
+ZB-2802,2026-12-03,2027-01-02,Demo Fabrics,Sent,INR,8000.00,8000.00
