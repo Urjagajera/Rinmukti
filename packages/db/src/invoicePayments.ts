@@ -13,6 +13,7 @@ import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import type { PaymentGateway, WebhookResult } from "./payments";
 import { PaymentError } from "./payments";
+import { listPlans } from "./installments";
 import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
@@ -37,6 +38,7 @@ export interface BuyerInvoiceView {
 }
 
 export interface BuyerPageView {
+  plans: Awaited<ReturnType<typeof listPlans>>;
   sellerName: string;
   buyerName: string;
   contactName: string | null;
@@ -75,6 +77,8 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
        from invoices where buyer_id = $1 and status not in ('paid', 'written_off') order by due_date, id`,
     [b.id],
   );
+  const plans = await listPlans(db, Number(b.seller_id), Number(b.id));
+  const reserved = new Set(plans.filter(p => ["pending", "active"].includes(p.status)).map(p => p.invoice));
   const invoices = inv.rows.map((r) => {
     const amountPaise = Number(r.amount);
     const paidPaise = Number(r.paid);
@@ -90,7 +94,7 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
       status: r.status,
       payable,
       promisedOn: r.promised_on,
-      promisable: payable && r.due_date <= until && Number(r.made) < maxPerInvoice,
+      promisable: payable && !reserved.has(Number(r.id)) && r.due_date <= until && Number(r.made) < maxPerInvoice,
     };
   });
   const rec = await db.query<{ receipt_no: string; receipt_token: string; amount: string; paid_at: Date | string }>(
@@ -99,6 +103,7 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
     [b.id],
   );
   return {
+    plans,
     sellerName: b.legal_name,
     buyerName: b.name,
     contactName: b.contact_name,
@@ -132,6 +137,7 @@ export async function createInvoicePaymentLink(
   token: string,
   choice: number[] | "all",
   now = new Date(),
+  installment?: { plan: number; step: number; remaining: number },
 ): Promise<InvoiceLinkView> {
   const page = await getBuyerPage(db, token, now);
   const b = await buyerByToken(db, token);
@@ -143,7 +149,18 @@ export async function createInvoicePaymentLink(
   }
   if (chosen.length === 0) throw new PaymentError("nothing to pay");
   const invoiceIds = chosen.map((i) => i.id).sort((a, z) => a - z);
-  const amountPaise = chosen.reduce((s, i) => s + i.outstandingPaise, 0);
+  let amountPaise = chosen.reduce((s, i) => s + i.outstandingPaise, 0);
+  if (installment) {
+    const plan = page.plans.find(p => p.id === installment.plan && p.status === "active" && p.invoice === invoiceIds[0]);
+    const index = plan?.schedule.findIndex(s => s.remaining > 0);
+    const step = plan?.schedule[installment.step];
+    if (invoiceIds.length !== 1 || !step || index !== installment.step ||
+        step.remaining !== installment.remaining || step.remaining > amountPaise) {
+      throw new PaymentError("This installment changed. Refresh the payment page.");
+    }
+    // If a separate partial payment left less than ₹1, show and charge the gateway minimum.
+    amountPaise = Math.max(100, step.remaining);
+  }
 
   // Same invoices, same amount, still valid for at least 15 minutes: send the buyer to the same link.
   const existing = await db.query<{ id: number; short_url: string }>(

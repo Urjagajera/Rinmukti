@@ -7,6 +7,7 @@
  * - The invoice's due date, interest and legal terms never change.
  */
 import { addDays, istDate } from "@rinmukti/core";
+import { reconcilePlans } from "./installments";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { RuleError } from "./errors";
@@ -53,6 +54,11 @@ export async function makePromise(
     if (rows.length !== ids.length || rows.some((r) => !PROMISABLE.includes(r.status))) {
       throw new RuleError("One of these invoices is already paid or under review.");
     }
+    if ((await tx.query(
+      "select 1 from installment_plans where invoice_id = any($1::bigint[]) and status in ('pending', 'active')",
+      [ids],
+    )).rows.length)
+      throw new RuleError("This invoice already has an installment request or plan.");
     const due = rows.filter((r) => r.due_date <= promisedOn);
     if (due.length === 0) throw new RuleError("These invoices are not due until after that date.");
     if (due.some((r) => Number(r.made) >= maxPerInvoice)) {
@@ -91,6 +97,7 @@ export async function makePromise(
  * scoring run and after every confirmed payment, so a missed date is noticed on the next run.
  */
 export async function settlePromises(tx: Db, sellerId: number, asOf: string): Promise<{ kept: number; broken: number }> {
+  await reconcilePlans(tx, sellerId, asOf);
   const rows = (await tx.query<{
     id: number; invoice_id: number; buyer_id: number; promised_on: string; status: string; paid_on: string | null; due_date: string;
   }>(

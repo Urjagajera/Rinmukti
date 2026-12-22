@@ -8,6 +8,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  listPlans, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
@@ -134,6 +135,13 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.get("/api/owner/installments", async c => c.json(await listPlans(db, c.get("owner").sellerId)));
+  o.post("/api/owner/installments/:id", async c => {
+    const body = z.object({ approve: z.boolean(), note: z.string().trim().max(300) }).parse(await c.req.json());
+    await reviewPlan(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.approve, body.note, now());
+    return c.json({ ok: true });
+  });
 
   o.get("/api/owner/voice", async c => c.json(await voiceDesk(db,c.get("owner").sellerId)));
   o.post("/api/owner/voice", async c => {

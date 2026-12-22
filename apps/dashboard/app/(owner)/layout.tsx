@@ -27,6 +27,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   ];
   const more = [
     { href: "/voice", label: "Voice agent" },
+    { href: "/installments", label: "Installments" },
     { href: "/upload", label: "Upload bills" },
     { href: "/activity", label: "Payments and reminders" },
     { href: "/cash-cycle", label: "Cash cycle" },

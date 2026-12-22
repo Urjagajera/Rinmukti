@@ -264,3 +264,15 @@ Start the API and dashboard as above. The API applies the voice migration on sta
 3. Review the simulated attempt. The local example-based classifier suggests an outcome for owner review. Confirm a callback time to queue another attempt. Stop blocks further voice simulations for that buyer. Other outcomes are notes only and never settle payments, create promises or open disputes.
 
 No telephony provider is connected. A scheduled run records a simulated attempt without starting browser audio. Voice checks recent messages and simulated calls against the seller’s contact limits. Simulations do not consume the real messaging allowance. The history stores reviewed outcomes, not raw speech or transcripts.
+
+## M21 Installment plans
+
+Run the local owner demo, API and dashboard from the quick start with the mock gateway. Restart the API after upgrading so it applies the migration.
+
+1. Under **More → Payments and reminders**, copy a fictional buyer's payment URL from a reminder. Open it in another tab. Anyone with the URL can act as that buyer, so keep real links private.
+2. Open **Request an installment plan** on an eligible invoice. Pick two to four increasing dates from tomorrow through day 365 in India. Leave amounts blank for equal shares or enter every amount (at least ₹1 each). The last equal share absorbs rounding. The total must match the unpaid balance.
+3. Under **More → Installments**, approve the plan or decline with suggested changes. The buyer can refresh their link to read the reply and submit a revised request after a decline. A pending request does not suspend reminders. Only one request or plan can be open per invoice.
+4. Refresh the buyer page and pay the first installment through test checkout. The next installment appears after payment confirmation. The buyer can settle the full balance early. Payments apply to the earliest unpaid installment first.
+5. The existing reminder run checks for missed payments. An approved plan pauses reminders while current. The first missed date ends the plan and returns an unpaid invoice to **Calls**. The original invoice due date stays unchanged.
+
+The forecast uses the final agreed date for the remaining balance. Splitting forecast receipts by installment belongs to M25. Owner replies appear on the buyer page without outbound messages.

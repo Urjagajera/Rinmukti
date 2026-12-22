@@ -179,7 +179,15 @@ export async function dispatchReminders(
         await tx.query("update invoice_reminders set status = 'superseded', decided_at = $2 where id = $1", [r.id, now]);
         result.superseded++;
       }
-      if (escalation) {
+      // A missed promise may have opened a call task during this same scheduler run.
+      const alreadyOpen = escalation && (await tx.query(
+        "select 1 from invoice_reminders where invoice_id = $1 and status = 'owner_action' and owner_done_at is null",
+        [escalation.invoice_id],
+      )).rows.length;
+      if (escalation && alreadyOpen) {
+        await tx.query("update invoice_reminders set status = 'superseded', decided_at = $2 where id = $1", [escalation.id, now]);
+        result.superseded++;
+      } else if (escalation) {
         await tx.query("update invoice_reminders set status = 'owner_action', decided_at = $2 where id = $1", [escalation.id, now]);
         await appendAudit(tx, {
           actor: "system:reminders",

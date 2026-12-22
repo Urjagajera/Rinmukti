@@ -1,3 +1,4 @@
+import { addDays } from "@rinmukti/core";
 import type { BuyerPageView, InvoiceReceiptView } from "@rinmukti/db";
 
 const esc = (s: string) =>
@@ -20,7 +21,7 @@ function page(title: string, body: string) {
   table{width:100%;border-collapse:collapse;font-size:14px}td{padding:10px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
   .err{color:#b03a2e}
-  input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
+  input[type=number],select,input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
   .field{display:block;margin-top:12px}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
   button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
@@ -70,12 +71,13 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
     const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86_400_000);
     return days > 0 ? `<span class="late">${days} day${days === 1 ? "" : "s"} overdue</span>` : days === 0 ? "due today" : `due in ${-days} day${days === -1 ? "" : "s"}`;
   };
+  const approved = (id: number) => v.plans.some(p => p.invoice === id && p.status === "active");
   const rows = v.invoices.map((i) => `<tr><td>
       <label>${i.payable ? `<input type="checkbox" name="invoice" value="${i.id}">` : `<input type="checkbox" disabled>`}
       <span><b>${esc(i.number)}</b><br><span class="muted">due ${esc(istDay(i.dueDate))} · ${state(i.dueDate)}${
-        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}${i.promisedOn ? ` · you said you will pay by ${esc(istDay(i.promisedOn))}` : ""}</span></span></label>
+        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}${i.promisedOn && !approved(i.id) ? ` · you said you will pay by ${esc(istDay(i.promisedOn))}` : ""}</span></span></label>
     </td><td class="num">${rupees(i.outstandingPaise)}</td></tr>`).join("");
-  const promised = v.invoices.filter((i) => i.promisedOn);
+  const promised = v.invoices.filter((i) => i.promisedOn && !approved(i.id));
   const promisable = v.invoices.filter((i) => i.promisable);
   const lastDate = promised.map((i) => i.promisedOn!).sort().at(-1);
   return page(
@@ -98,6 +100,7 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
       <button class="secondary">Pay selected invoices</button>` : ""}
       <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
     </form>` : ""}
+    ${installmentCards(token, v, today)}
     ${promisable.length ? `<form method="post" action="/b/${esc(token)}/promise" class="card">
       <h1>${promised.length ? "Change the date" : "Can't pay today?"}</h1>
       <div class="muted">Choose the day you will pay. Reminders stop until then.</div>
@@ -139,4 +142,39 @@ export function invoiceReceiptPage(r: InvoiceReceiptView) {
     </table></div>
     ${r.payPageToken ? `<p class="muted"><a href="/b/${esc(r.payPageToken)}">See what is still due</a></p>` : ""}`,
   );
+}
+
+function installmentCards(token: string, v: BuyerPageView, today: string) {
+  const choices = v.invoices.filter(i => i.payable && !i.promisedOn && i.outstandingPaise >= 200 &&
+    !v.plans.some(p => p.invoice === i.id && ["pending","active"].includes(p.status)));
+  const cards = v.plans.map(p => {
+    const index = p.schedule.findIndex(s => s.remaining > 0);
+    const next = p.schedule[index];
+    const active = p.status === "active";
+    const bill = v.invoices.find(i => i.id === p.invoice);
+    return `<section class="card"><div class="muted">${esc(p.bill)} · Request #${p.id}</div>
+      <h1>Installments · ${esc(p.status)}</h1>
+      ${p.status==="pending" ? '<p class="muted">Waiting for the seller. Reminders continue until approval.</p>' : ""}
+      ${p.note ? `<p>Seller response · ${esc(p.note)}</p>` : ""}
+      ${p.missed ? `<p class="err">The ${esc(istDay(p.missed))} payment was missed. Contact the seller to arrange new terms.</p>` : ""}
+      <table>${p.schedule.map(s => `<tr><td>${esc(istDay(s.date))}</td><td class="num">${rupees(s.paise)}
+        ${active ? `<br><span class="muted">${s.remaining ? rupees(s.remaining)+" left" : "Paid"}</span>` : ""}</td></tr>`).join("")}</table>
+      ${active && next && bill?.payable ? `<form method="post" action="/b/${esc(token)}/pay">
+        <input type="hidden" name="invoice" value="${p.invoice}"><input type="hidden" name="plan" value="${p.id}">
+        <input type="hidden" name="step" value="${index}"><input type="hidden" name="remaining" value="${next.remaining}">
+        <button>Pay installment ${index+1} · ${rupees(Math.max(100,next.remaining))}</button></form>
+        <p class="muted">Reminders pause while you stay on schedule. You can also pay the full balance above.</p>` : ""}
+    </section>`;
+  }).join("");
+  if (!choices.length) return cards;
+  return cards + `<details class="card"><summary style="cursor:pointer"><b>Request an installment plan</b></summary>
+    <form method="post" action="/b/${esc(token)}/installments">
+    <label class="field">Invoice<select name="invoice" required>${choices.map(i => `<option value="${i.id}">${esc(i.number)} · ${rupees(i.outstandingPaise)}</option>`).join("")}</select></label>
+    <p class="muted">Pick two to four dates within a year. Leave amounts blank for an equal split, or enter the exact amounts in rupees. The last payment includes rounding.</p>
+    ${[1,2,3,4].map(k=>`<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">
+      <label class="field">Date ${k}${k>2?" (optional)":""}<input type="date" name="date${k}" min="${addDays(today,1)}" max="${addDays(today,365)}" ${k<3?"required":""}></label>
+      <label class="field">Amount ${k}<input type="number" name="amount${k}" step="0.01" min="1" placeholder="Auto"></label>
+    </div>`).join("")}
+    <p class="muted">The seller must approve your request. The original invoice due date stays the same.</p>
+    <button>Send for approval</button></form></details>`;
 }

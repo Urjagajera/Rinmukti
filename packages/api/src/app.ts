@@ -8,6 +8,7 @@ import {
   getBuyerPage,
   getInvoiceReceipt,
   handleGatewayWebhook,
+  proposePlan,
   makePromise,
   mockLinkState,
   NotFoundError,
@@ -82,7 +83,10 @@ export function createApp(opts: ApiOptions) {
     const form = await c.req.parseBody({ all: true });
     const picked = ([] as unknown[]).concat(form.invoice ?? []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
     try {
-      const link = await createInvoicePaymentLink(db, opts.gateway, token, form.all ? "all" : picked, now());
+      const installment = form.plan === undefined ? undefined : {
+        plan: Number(form.plan), step: Number(form.step), remaining: Number(form.remaining)
+      };
+      const link = await createInvoicePaymentLink(db, opts.gateway, token, form.all ? "all" : picked, now(), installment);
       return c.redirect(link.shortUrl, 303);
     } catch (e) {
       if (!(e instanceof PaymentError)) throw e;
@@ -90,6 +94,25 @@ export function createApp(opts: ApiOptions) {
       if (!v) return c.html(notFoundPage("Payment page"), 404);
       const msg = e.message === "nothing to pay" ? "Choose at least one invoice to pay." : e.message;
       return c.html(buyerPage(token, v, istDate(now()), msg), 400);
+    }
+  });
+
+  app.post("/b/:token/installments", async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody();
+    const page = await getBuyerPage(db, token, now());
+    if (!page) return c.html(notFoundPage("Payment page"), 404);
+    const entries = [1, 2, 3, 4].map(k => ({
+      date: String(form[`date${k}`] ?? ""), amount: String(form[`amount${k}`] ?? "").trim()
+    })).filter(s => s.date || s.amount);
+    try {
+      const invoice = Number(form.invoice);
+      if (!Number.isSafeInteger(invoice) || invoice <= 0) throw new RuleError("Choose an invoice.");
+      await proposePlan(db, token, invoice, entries.map(s => s.date), entries.map(s => s.amount), now());
+      return c.redirect(`/b/${encodeURIComponent(token)}`, 303);
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e;
+      return c.html(buyerPage(token, page, istDate(now()), e.message), 400);
     }
   });
 
@@ -131,7 +154,7 @@ export function createApp(opts: ApiOptions) {
       const l = await linkState(linkId);
       if (!l) return c.html(notFoundPage("Payment link"), 404);
       if (l.status === "paid") return c.redirect(`/pay/mock/${linkId}`, 303);
-      const sim = await simulateMockPayment(db, opts.gateway, linkId);
+      const sim = await simulateMockPayment(db, opts.gateway, linkId, now());
       lastEvent.set(linkId, { rawBody: sim.rawBody, eventId: sim.headers.eventId });
       return c.redirect(sim.result.receiptPath ?? `/pay/mock/${linkId}`, 303);
     });

@@ -169,7 +169,7 @@ export async function handleGatewayWebhook(
  * gateway's secret and runs it through the normal webhook handler. Returns the signed request so a
  * demo can replay it to show that duplicates are not posted twice.
  */
-export async function simulateMockPayment(db: Db, gateway: PaymentGateway, providerLinkId: string) {
+export async function simulateMockPayment(db: Db, gateway: PaymentGateway, providerLinkId: string, now = new Date()) {
   if (gateway.name !== "mock") throw new PaymentError("simulated payments are only for the mock gateway");
   const l = await mockLinkState(db, providerLinkId);
   if (!l) throw new PaymentError("unknown payment link");
@@ -179,13 +179,13 @@ export async function simulateMockPayment(db: Db, gateway: PaymentGateway, provi
     account_id: "acc_mock",
     event: "payment_link.paid",
     contains: ["payment_link", "order", "payment"],
-    created_at: Math.floor(Date.now() / 1000),
+    created_at: Math.floor(now.getTime() / 1000),
     payload: {
       payment_link: { entity: { id: providerLinkId, amount, amount_paid: amount, status: "paid", currency: "INR" } },
       payment: {
         entity: {
           id: `pay_mock_${randomBytes(7).toString("hex")}`, amount, currency: "INR", status: "captured", captured: true,
-          method: "upi", created_at: Math.floor(Date.now() / 1000),
+          method: "upi", created_at: Math.floor(now.getTime() / 1000),
         },
       },
     },
