@@ -8,6 +8,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  whatsappDesk, whatsappTurn,
   listPlans, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
@@ -135,6 +136,21 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.get("/api/owner/whatsapp", async c => {
+    const invoice = idParam.optional().parse(c.req.query("invoice"));
+    return c.json(await whatsappDesk(db, c.get("owner").sellerId, invoice, opts.publicBaseUrl, now()));
+  });
+  o.post("/api/owner/whatsapp", async c => {
+    const base = z.object({ invoice: idParam, buyer: idParam, event: z.uuid(), language: z.enum(["en", "hi", "gu"]) });
+    const text = z.string().trim().min(1).max(1000);
+    const input = z.discriminatedUnion("action", [
+      base.extend({ action: z.literal("message"), text }),
+      base.extend({ action: z.literal("confirm"), exchange: idParam }),
+      base.extend({ action: z.literal("answer"), exchange: idParam, text }),
+    ]).parse(await c.req.json());
+    return c.json(await whatsappTurn(db, c.get("owner").sellerId, input, now()));
+  });
 
   o.get("/api/owner/installments", async c => c.json(await listPlans(db, c.get("owner").sellerId)));
   o.post("/api/owner/installments/:id", async c => {

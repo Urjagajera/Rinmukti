@@ -30,6 +30,13 @@ export async function makePromise(
   promisedOn: string,
   now = new Date(),
 ): Promise<PromiseResult> {
+  return db.transaction(tx => makePromiseInTransaction(tx, payToken, invoiceIds, promisedOn, now));
+}
+
+/** A chat confirmation and its promise must commit together. */
+export async function makePromiseInTransaction(
+  tx: Db, payToken: string, invoiceIds: number[], promisedOn: string, now: Date,
+): Promise<PromiseResult> {
   const today = istDate(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(promisedOn) || Number.isNaN(Date.parse(`${promisedOn}T00:00:00Z`))) {
     throw new RuleError("Choose a date.");
@@ -37,59 +44,57 @@ export async function makePromise(
   const ids = [...new Set(invoiceIds)];
   if (ids.length === 0) throw new RuleError("Choose at least one invoice for this date.");
 
-  return db.transaction(async (tx) => {
-    const b = (await tx.query<{ id: number; seller_id: number }>("select id, seller_id from buyers where pay_token = $1 for update", [payToken])).rows[0];
-    if (!b) throw new RuleError("This payment page was not found.");
-    const { maxDaysAhead, maxPerInvoice } = (await loadSellerSettings(tx, Number(b.seller_id))).collections.promise;
-    if (promisedOn < today || promisedOn > addDays(today, maxDaysAhead)) {
-      throw new RuleError(`Choose a date within the next ${maxDaysAhead} days.`);
-    }
+  const b = (await tx.query<{ id: number; seller_id: number }>("select id, seller_id from buyers where pay_token = $1 for update", [payToken])).rows[0];
+  if (!b) throw new RuleError("This payment page was not found.");
+  const { maxDaysAhead, maxPerInvoice } = (await loadSellerSettings(tx, Number(b.seller_id))).collections.promise;
+  if (promisedOn < today || promisedOn > addDays(today, maxDaysAhead)) {
+    throw new RuleError(`Choose a date within the next ${maxDaysAhead} days.`);
+  }
 
-    const rows = (await tx.query<{ id: number; due_date: string; status: string; made: number }>(
-      `select i.id, i.due_date::text, i.status::text as status,
-              (select count(*)::int from invoice_promises p where p.invoice_id = i.id) as made
-         from invoices i where i.buyer_id = $1 and i.id = any($2::bigint[]) for update of i`,
-      [b.id, ids],
-    )).rows;
-    if (rows.length !== ids.length || rows.some((r) => !PROMISABLE.includes(r.status))) {
-      throw new RuleError("One of these invoices is already paid or under review.");
-    }
-    if ((await tx.query(
-      "select 1 from installment_plans where invoice_id = any($1::bigint[]) and status in ('pending', 'active')",
-      [ids],
-    )).rows.length)
-      throw new RuleError("This invoice already has an installment request or plan.");
-    const due = rows.filter((r) => r.due_date <= promisedOn);
-    if (due.length === 0) throw new RuleError("These invoices are not due until after that date.");
-    if (due.some((r) => Number(r.made) >= maxPerInvoice)) {
-      throw new RuleError("You have already chosen a date for one of these invoices. Please contact the seller directly.");
-    }
+  const rows = (await tx.query<{ id: number; due_date: string; status: string; made: number }>(
+    `select i.id, i.due_date::text, i.status::text as status,
+            (select count(*)::int from invoice_promises p where p.invoice_id = i.id) as made
+       from invoices i where i.buyer_id = $1 and i.id = any($2::bigint[]) for update of i`,
+    [b.id, ids],
+  )).rows;
+  if (rows.length !== ids.length || rows.some((r) => !PROMISABLE.includes(r.status))) {
+    throw new RuleError("One of these invoices is already paid or under review.");
+  }
+  if ((await tx.query(
+    "select 1 from installment_plans where invoice_id = any($1::bigint[]) and status in ('pending', 'active')",
+    [ids],
+  )).rows.length)
+    throw new RuleError("This invoice already has an installment request or plan.");
+  const due = rows.filter((r) => r.due_date <= promisedOn);
+  if (due.length === 0) throw new RuleError("These invoices are not due until after that date.");
+  if (due.some((r) => Number(r.made) >= maxPerInvoice)) {
+    throw new RuleError("You have already chosen a date for one of these invoices. Please contact the seller directly.");
+  }
 
-    const chosen = due.map((r) => Number(r.id)).sort((x, y) => x - y);
-    await tx.query("update invoice_promises set status = 'replaced', decided_at = $2 where status = 'active' and invoice_id = any($1::bigint[])", [chosen, now]);
-    await tx.query(
-      `insert into invoice_promises (seller_id, buyer_id, invoice_id, promised_on, made_at)
-       select $1, $2, x, $4, $5 from unnest($3::bigint[]) x`,
-      [b.seller_id, b.id, chosen, promisedOn, now],
-    );
-    // Expected on the promised date; for a buyer who has missed one before, not earlier than their record suggests.
-    await tx.query(
-      `update invoices i set status = 'promise_to_pay', updated_at = now(),
-         expected_pay_date = case when exists (select 1 from invoice_promises p where p.buyer_id = i.buyer_id and p.status = 'broken')
-           then greatest(i.expected_pay_date, $2::date) else $2::date end
-       where i.id = any($1::bigint[])`,
-      [chosen, promisedOn],
-    );
-    await appendAudit(tx, {
-      actor: `buyer:${b.id}`,
-      action: "promise.made",
-      entityType: "buyer",
-      entityId: Number(b.id),
-      payload: { promisedOn, invoiceIds: chosen },
-      at: now,
-    });
-    return { promisedOn, invoiceIds: chosen, notYetDue: rows.length - due.length };
+  const chosen = due.map((r) => Number(r.id)).sort((x, y) => x - y);
+  await tx.query("update invoice_promises set status = 'replaced', decided_at = $2 where status = 'active' and invoice_id = any($1::bigint[])", [chosen, now]);
+  await tx.query(
+    `insert into invoice_promises (seller_id, buyer_id, invoice_id, promised_on, made_at)
+     select $1, $2, x, $4, $5 from unnest($3::bigint[]) x`,
+    [b.seller_id, b.id, chosen, promisedOn, now],
+  );
+  // Expected on the promised date; for a buyer who has missed one before, not earlier than their record suggests.
+  await tx.query(
+    `update invoices i set status = 'promise_to_pay', updated_at = now(),
+       expected_pay_date = case when exists (select 1 from invoice_promises p where p.buyer_id = i.buyer_id and p.status = 'broken')
+         then greatest(i.expected_pay_date, $2::date) else $2::date end
+     where i.id = any($1::bigint[])`,
+    [chosen, promisedOn],
+  );
+  await appendAudit(tx, {
+    actor: `buyer:${b.id}`,
+    action: "promise.made",
+    entityType: "buyer",
+    entityId: Number(b.id),
+    payload: { promisedOn, invoiceIds: chosen },
+    at: now,
   });
+  return { promisedOn, invoiceIds: chosen, notYetDue: rows.length - due.length };
 }
 
 /**

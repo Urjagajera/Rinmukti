@@ -16,3 +16,4 @@ export * from "./settings";
 export * from "./cash";
 export * from "./voice";
 export * from "./installments";
+export * from "./whatsapp";

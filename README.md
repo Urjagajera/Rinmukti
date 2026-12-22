@@ -276,3 +276,15 @@ Run the local owner demo, API and dashboard from the quick start with the mock g
 5. The existing reminder run checks for missed payments. An approved plan pauses reminders while current. The first missed date ends the plan and returns an unpaid invoice to **Calls**. The original invoice due date stays unchanged.
 
 The forecast uses the final agreed date for the remaining balance. Splitting forecast receipts by installment belongs to M25. Owner replies appear on the buyer page without outbound messages.
+
+## M22 WhatsApp agent
+
+This is an owner-only simulator. No Meta account, API key or phone is needed. No WhatsApp messages are sent. The conversation and its effects are saved in the current database. Use the fictional TAPI demo on a local database with mock payments. Restart the API to apply the migration.
+
+1. Open **More → WhatsApp agent** and select an overdue fictional bill. Record WhatsApp consent for the demo buyer. Consent is per buyer, not per invoice.
+2. Choose English, Hindi or Gujarati. Try **Balance** and **Send payment link**. Open the returned buyer page to pay through the mock checkout or request installments. Keep payment links private.
+3. Try **I will pay tomorrow**. Check the invoice, full balance and proposed date before confirming. Only confirmation saves an M16 promise. For other dates use **Propose date**. Existing promises and installment plans are protected.
+4. Try **I already paid** or **Wrong invoice**. The owner can reply under the flagged message. A claim alone cannot settle an invoice or open a formal dispute.
+5. Test **STOP** last. This clears WhatsApp consent and stops reminders across channels for the buyer. The owner can manage contact preferences under **Buyers**.
+
+The API uses a local text classifier shared with Voice, plus explicit commands and confirmation rules. The authenticated owner simulates both sides. Incoming event IDs prevent duplicate processing. This does not expose a public webhook, schedule additional outbound reminders or deliver replies to a live WhatsApp account.
