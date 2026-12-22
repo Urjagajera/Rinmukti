@@ -65,7 +65,7 @@ export async function getCashView(db: Db, sellerId: number, today: string): Prom
   });
 }
 
-async function readCashView(db: Db, sellerId: number, today: string): Promise<CashView> {
+export async function readCashView(db: Db, sellerId: number, today: string): Promise<CashView> {
   const { cashWarning } = (await loadSellerSettings(db, sellerId)).collections;
   const [balance, all] = [await loadBalance(db, sellerId), await loadOutgoings(db, sellerId)];
   const outgoings = all

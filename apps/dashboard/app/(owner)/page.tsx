@@ -23,6 +23,7 @@ export default async function OwnerOverviewPage() {
   return (
     <>
       <h1 className="sr-only">Today</h1>
+      <p style={{ margin: "0 0 14px" }}><Link href="/ask">Ask Rinmukti →</Link> <span className="hint">Check overdue balances, calls and cash flow</span></p>
       {o.openDisputes > 0 && <div className="banner"><Link href="/disputes">
         Review {o.openDisputes} open {o.openDisputes === 1 ? "dispute" : "disputes"} →
       </Link> Collections are paused for these bills.</div>}

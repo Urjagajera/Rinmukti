@@ -330,3 +330,14 @@ Run `npm ci` from the repository root for PDFKit and the bundled Noto fonts. Res
 The export covers one unpaid invoice for the signed-in business. Paid and written-off invoices are excluded. Times use IST. Payment dates are shown without an invented time. Contact attempts are recorded separately from proof of delivery. Simulated activity, estimates and drafts are labelled. The PDF includes evidence IDs, filenames and SHA-256 checksums. Download original attachments separately from the dashboard. The export omits message bodies and payment links.
 
 Generating a file does not contact the buyer, change collection status or file a claim. Test access isolation and evidence handling with `npm test -- disputes.test.ts`.
+
+## M27 Ask Rinmukti
+
+Open **Today → Ask Rinmukti** or **More → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
+
+- **Who should I call?** shows up to five distinct buyers from Calls in oldest-task order. Each answer links to the specific task and shows that bill’s balance. Buyers without a phone or with an opt-out or voice stop are excluded. Disputed bills and active promises stay off the list. The owner must still check timing and consent.
+- **How much is overdue?** uses the full dashboard total, including overdue disputed and promised bills. It links to the five largest overdue buyer balances. Bills due today are excluded.
+- **Buyer B001** shows one buyer’s outstanding and overdue balances and credit history summary. Use a code from **Buyers**. A missing buyer or limited credit history is identified.
+- Ask about outstanding balances, payments recorded over the last 30 days, active promises, open disputes, credit warnings, expected receipts or the 30-day cash forecast. The expected receipts window follows business settings. The cash forecast needs an opening balance.
+
+The assistant matches supported question patterns. Each question stands alone. Unsupported requests and missing inputs get an explanation. The owner-only endpoint `POST /api/owner/ask` takes a single `question` field of up to 240 characters. It reads a consistent database snapshot and cannot place calls, send reminders or update records. Run `npm test -- ask.test.ts` to check totals and business isolation.

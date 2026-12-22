@@ -37,7 +37,7 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M24 | [Buyer credit health, limits and early warnings](README.md#m24-buyer-credit-intelligence) | 25 | Local implementation | Ready for review |
 | M25 | [Advanced cash flow forecasting](README.md#m25-advanced-cash-flow-forecasting) | 26 | Local implementation | Ready for review |
 | M26 | [Recovery assistant and evidence export](README.md#m26-recovery-assistant) | 27 | Local implementation | Ready for review |
-| M27 | Ask Rinmukti business assistant | 28 | Open | Planned |
+| M27 | [Ask Rinmukti business assistant](README.md#m27-ask-rinmukti) | 28 | Local implementation | Ready for review |
 | M28 | Extend M17 imports with OCR and Zoho mapping | 28 | Open | Planned |
 | M29 | Daily briefing and analytics | 29 | Open | Planned |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

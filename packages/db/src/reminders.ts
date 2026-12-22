@@ -22,6 +22,7 @@ import {
   type ReminderTone,
   type RiskBand,
 } from "@rinmukti/core";
+import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
 import { loadSellerSettings } from "./loadSettings";
 import { appendAudit } from "./audit";
@@ -404,7 +405,7 @@ export interface OwnerTask {
 }
 
 /** Escalations waiting for the seller, for open invoices only. Hidden while a promised date is still ahead. */
-export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask[]> {
+export async function getOwnerTasks(db: Db, sellerId: number, callsOnly = false): Promise<OwnerTask[]> {
   const r = await db.query<{
     id: number; invoice_number: string; name: string; phone: string | null; outstanding: string; due_date: string;
     statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
@@ -415,6 +416,7 @@ export async function getOwnerTasks(db: Db, sellerId: number): Promise<OwnerTask
             (select max(p.promised_on)::text from invoice_promises p where p.invoice_id = i.id and p.status = 'broken') as missed
        from invoice_reminders r join invoices i on i.id = r.invoice_id join buyers b on b.id = i.buyer_id
       where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null and i.status not in ('paid', 'written_off', 'promise_to_pay', 'disputed')
+        ${callsOnly ? `and b.seller_id=i.seller_id and ${eligibleForVoice} and trim(b.phone) <> ''` : ""}
       order by r.decided_at, r.id`,
     [sellerId],
   );

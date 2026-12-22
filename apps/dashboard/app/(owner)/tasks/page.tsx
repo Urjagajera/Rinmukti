@@ -42,7 +42,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           {tasks.map((t) => {
             const pastLimit = t.msmedApplies && t.statutoryDueDate !== null;
             return (
-              <div key={t.reminderId}>
+              <div key={t.reminderId} id={`task-${t.reminderId}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                   <div style={{ flex: "1 1 420px", minWidth: 0 }}>
                     <h2 style={{ marginBottom: 4 }}>

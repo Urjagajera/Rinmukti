@@ -1,0 +1,99 @@
+.wrap {
+  max-width: 850px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.form {
+  display: grid;
+  gap: 8px;
+  background: var(--hover);
+  padding: 20px;
+  border-radius: var(--radius);
+}
+.form label {
+  font-weight: 600;
+}
+.form div {
+  display: flex;
+  gap: 8px;
+}
+.form input {
+  min-width: 0;
+  flex: 1;
+  padding: 12px;
+  font-size: 16px;
+}
+.wrap button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.answer {
+  display: grid;
+  gap: 12px;
+  border-top: 3px solid var(--come);
+}
+.answer h2 {
+  font-size: clamp(20px, 3vw, 26px);
+  margin: 0;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.answer ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.answer li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  padding: 12px 2px;
+  text-decoration: none;
+  border-top: 1px solid var(--grid);
+}
+.answer li strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.answer li span {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.answer li a:hover,
+.prompts button:hover {
+  background: var(--hover);
+}
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.prompts button {
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  border-color: var(--axis);
+  min-height: 42px;
+}
+@media (max-width: 520px) {
+  .form {
+    padding: 12px;
+  }
+  .prompts button {
+    flex: 1 1 100%;
+  }
+  .answer li a {
+    flex-direction: column;
+  }
+}

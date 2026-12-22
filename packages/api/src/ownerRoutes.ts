@@ -10,7 +10,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
-  recoveryFile, recoveryQueue,
+  askOwner, recoveryFile, recoveryQueue,
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
@@ -141,6 +141,12 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.post("/api/owner/ask", bodyLimit({ maxSize: 4096 }), async c => {
+    const { question } = z.object({ question: z.string().trim().min(1).max(240) }).strict().parse(await c.req.json());
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await askOwner(db, c.get("owner").sellerId, today(), question));
+  });
 
   o.get("/api/owner/recovery", async c => {
     const seller = c.get("owner").sellerId;

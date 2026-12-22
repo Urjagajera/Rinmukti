@@ -18,7 +18,7 @@ type Finish = {
   callback?: string;
 };
 
-const eligible = `i.status in ('open','part_paid') and i.amount > i.amount_paid
+export const eligibleForVoice = `i.status in ('open','part_paid') and i.amount > i.amount_paid
   and b.opted_out_at is null and not b.voice_stopped and b.phone is not null
   and not exists (select 1 from invoice_promises p where p.invoice_id=i.id and p.status='active')`;
 const source = "invoices i join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id";
@@ -27,7 +27,7 @@ const calls = source + " join voice_calls v on v.invoice_id=i.id";
 export async function voiceDesk(db: Db, seller: number) {
   const bills = await db.query(
     `select i.id::int, i.invoice_number as bill, b.name, i.due_date::text as due,
-      b.preferred_language as lang from ${source} where i.seller_id=$1 and ${eligible}
+      b.preferred_language as lang from ${source} where i.seller_id=$1 and ${eligibleForVoice}
       and not exists (select 1 from voice_calls v where v.invoice_id=i.id and state in ('scheduled','simulated'))
       order by i.due_date desc,i.id`,
     [seller],
@@ -53,7 +53,7 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
     const bill = (
       await tx.query<{ due: string; phone: string }>(
         `select i.due_date::text as due,b.phone from ${source}
-      where i.seller_id=$1 and i.id=$2 and ${eligible} for update of b,i`,
+      where i.seller_id=$1 and i.id=$2 and ${eligibleForVoice} for update of b,i`,
         [seller, input.invoice],
       )
     ).rows[0];
@@ -93,7 +93,7 @@ export async function dispatchVoice(db: Db, seller: number, now: Date) {
     await db.transaction(async (tx) => {
       const call = (
         await tx.query<{ ok: boolean; buyer: number }>(
-          `select (${eligible} and b.phone=v.consent_phone) as ok,
+          `select (${eligibleForVoice} and b.phone=v.consent_phone) as ok,
       b.id::int as buyer from ${calls} where i.seller_id=$1 and v.id=$2 and v.state='scheduled'
       and v.scheduled_at <= $3 for update of b,i,v`,
           [seller, id, now],
@@ -145,7 +145,7 @@ export async function finishVoice(db: Db, seller: number, input: Finish, now: Da
     const call = (
       await tx.query<{ buyer: number; invoice: number; phone: string; lang: string; ok: boolean }>(
         `select b.id::int as buyer,
-      i.id::int as invoice,v.consent_phone as phone,v.language as lang,(${eligible} and b.phone=v.consent_phone) as ok
+      i.id::int as invoice,v.consent_phone as phone,v.language as lang,(${eligibleForVoice} and b.phone=v.consent_phone) as ok
       from ${calls} where i.seller_id=$1 and v.id=$2 and v.state=$3 for update of b,i,v`,
         [seller, input.id, input.outcome === "cancel" ? "scheduled" : "simulated"],
       )
