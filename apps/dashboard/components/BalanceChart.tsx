@@ -27,7 +27,7 @@ function ticks(lo: number, hi: number): number[] {
 }
 
 /** Bank balance at the end of each day, two cases. The weekly table on the page has the same numbers. */
-export function BalanceChart({ days, keepAtLeast }: { days: Array<{ date: string; expected: number; careful: number }>; keepAtLeast: number }) {
+export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { comparisonLabel?: string; days: Array<{ date: string; expected: number; careful: number }>; keepAtLeast: number }) {
   const [at, setAt] = useState<number | null>(null);
   const values = days.flatMap((d) => [d.expected, d.careful]);
   const ys = ticks(Math.min(0, keepAtLeast, ...values), Math.max(0, keepAtLeast, ...values));
@@ -37,7 +37,8 @@ export function BalanceChart({ days, keepAtLeast }: { days: Array<{ date: string
   const y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
   const path = (key: "expected" | "careful") => days.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join("");
   const same = days.every((d) => d.expected === d.careful);
-  const shown = same ? SERIES.slice(0, 1) : SERIES;
+  const series = SERIES.map(s => s.key === "careful" && comparisonLabel ? { ...s, name: comparisonLabel } : s);
+  const shown = same ? series.slice(0, 1) : series;
   const every = Math.max(7, Math.ceil(days.length / 6 / 7) * 7);
   const move = (px: number, width: number) => {
     const i = Math.round((((px / width) * W - L) / (W - L - R)) * (days.length - 1));
@@ -59,7 +60,7 @@ export function BalanceChart({ days, keepAtLeast }: { days: Array<{ date: string
       )}
       <svg
         viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0} style={{ width: "100%", display: "block", touchAction: "pan-y" }}
-        aria-label="Bank balance at the end of each day. Use the arrow keys to read a day; the weekly table below has the numbers."
+        aria-label="Bank balance at the end of each day. Use the arrow keys to read a day."
         onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); move(e.clientX - b.left, b.width); }}
         onPointerLeave={() => setAt(null)}
         onBlur={() => setAt(null)}

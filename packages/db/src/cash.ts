@@ -5,7 +5,8 @@
  * recorded as received after that day is added, and their payments that fell due since then are taken off.
  * Payments dated the same day as the balance count as still to be made, the safer reading.
  */
-import { addDays, forecastCash, outgoingDates, type CashForecast, type OpenBill, type Outgoing, type Repeats, type RiskBand } from "@rinmukti/core";
+import { addDays, forecastCash, outgoingDates, type CashForecast, buildCashWindow, type CashWindow, type Outgoing, type Repeats } from "@rinmukti/core";
+import { loadCashBills } from "./cashBills";
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
@@ -17,6 +18,7 @@ export interface CashView {
   balance: { amount: number; asOf: string; /** Days since the owner typed it. */ age: number; askAgain: boolean } | null;
   outgoings: Array<{ id: number; name: string; amount: number; repeats: Repeats; nextDue: string }>;
   /** Null until the owner has typed a balance. */
+  comparison?: CashWindow & { received30: number };
   forecast: CashForecast | null;
 }
 
@@ -56,6 +58,14 @@ async function balanceToday(db: Db, sellerId: number, b: { id: number; amount: n
 const nextDue = (o: Outgoing, today: string) => outgoingDates(o, today, addDays(today, 800))[0] ?? null;
 
 export async function getCashView(db: Db, sellerId: number, today: string): Promise<CashView> {
+  // A gateway payment must be seen on both sides (cash and outstanding) or neither.
+  return db.transaction(async tx => {
+    await tx.exec("set transaction isolation level repeatable read");
+    return readCashView(tx, sellerId, today);
+  });
+}
+
+async function readCashView(db: Db, sellerId: number, today: string): Promise<CashView> {
   const { cashWarning } = (await loadSellerSettings(db, sellerId)).collections;
   const [balance, all] = [await loadBalance(db, sellerId), await loadOutgoings(db, sellerId)];
   const outgoings = all
@@ -64,27 +74,24 @@ export async function getCashView(db: Db, sellerId: number, today: string): Prom
     .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
   if (!balance) return { balance: null, outgoings, forecast: null };
 
-  const bills = (await db.query<{
-    id: number; buyer_code: string; name: string; owed: string; due_date: string; expected: string | null; band: RiskBand | null;
-    status: string; promised_on: string | null;
-  }>(
-    `select i.id, b.buyer_code, b.name, (i.amount - i.amount_paid)::text as owed, i.due_date::text, i.expected_pay_date::text as expected,
-            i.late_band::text as band, i.status::text as status,
-            (select p.promised_on::text from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date) as promised_on
-       from invoices i join buyers b on b.id = i.buyer_id
-      where i.seller_id = $1 and i.status not in ('paid', 'written_off')`,
+  const bills = await loadCashBills(db, sellerId, today);
+  const startBalance = await balanceToday(db, sellerId, balance, all, today);
+  const received = await db.query<{total: string}>(
+    `select coalesce(sum(p.amount),0)::text as total from invoice_payments p join invoices i on i.id=p.invoice_id
+     where i.seller_id=$1 and p.paid_on > $2::date - 30 and p.paid_on <= $2::date`,
     [sellerId, today],
-  )).rows.map((r): OpenBill => ({
-    invoiceId: Number(r.id), buyerCode: r.buyer_code, buyerName: r.name, owed: Number(r.owed), dueDate: r.due_date,
-    expectedOn: r.expected, band: r.band, promised: r.promised_on !== null, disputed: r.status === "disputed",
-  }));
+  );
   const age = Math.round((Date.parse(today) - Date.parse(balance.asOf)) / 86_400_000);
   return {
     balance: { amount: balance.amount, asOf: balance.asOf, age, askAgain: age >= cashWarning.askBalanceAfterDays },
     outgoings,
+    comparison: {
+      ...buildCashWindow(today, startBalance, cashWarning.keepAtLeast, bills, all),
+      received30: Number(received.rows[0]!.total),
+    },
     forecast: forecastCash({
       today,
-      startBalance: await balanceToday(db, sellerId, balance, all, today),
+      startBalance,
       keepAtLeast: cashWarning.keepAtLeast,
       weeksAhead: cashWarning.weeksAhead,
       outgoings: all,

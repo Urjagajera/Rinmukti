@@ -3,6 +3,7 @@
  */
 import { createHash } from "node:crypto";
 import {
+  addDays, type OpenBill,
   dso,
   LATE_PAY_RULE_VERSION,
   parseInvoiceCsv,
@@ -17,6 +18,7 @@ import {
   type RiskBand,
 } from "@rinmukti/core";
 import type { Db } from "./client";
+import { expectedTotal, loadCashBills } from "./cashBills";
 import { appendAudit } from "./audit";
 import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
@@ -375,6 +377,7 @@ export async function getReceivables(
   sellerId: number,
   asOf: string,
   opts: { band?: RiskBand; limit?: number; buyerCode?: string } = {},
+  forecastBills?: OpenBill[],
 ): Promise<{ items: ReceivableItem[]; summary: ReceivablesSummary }> {
   const params: unknown[] = [sellerId, asOf, opts.limit ?? 1000];
   let bandFilter = "";
@@ -404,16 +407,14 @@ export async function getReceivables(
   );
 
   const { expectedWithinDays, dsoPeriodDays } = (await loadSellerSettings(db, sellerId)).collections.cashView;
-  const totals = (await db.query<{ n: number; outstanding: string; overdue: string; at_risk: string; expected30: string; sales90: string }>(
+  const totals = (await db.query<{ n: number; outstanding: string; overdue: string; at_risk: string; sales90: string }>(
     `select count(*) filter (where status not in ('paid', 'written_off'))::int as n,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off')), 0)::text as outstanding,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and due_date < $2::date), 0)::text as overdue,
             coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off') and late_band = 'HIGH'), 0)::text as at_risk,
-            coalesce(sum(amount - amount_paid) filter (where status not in ('paid', 'written_off')
-                     and status <> 'disputed' and expected_pay_date <= $2::date + $3::int), 0)::text as expected30,
-            coalesce(sum(amount) filter (where invoice_date > $2::date - $4::int and invoice_date <= $2::date), 0)::text as sales90
+            coalesce(sum(amount) filter (where invoice_date > $2::date - $3::int and invoice_date <= $2::date), 0)::text as sales90
        from invoices where seller_id = $1`,
-    [sellerId, asOf, expectedWithinDays, dsoPeriodDays],
+    [sellerId, asOf, dsoPeriodDays],
   )).rows[0]!;
 
   return {
@@ -440,7 +441,7 @@ export async function getReceivables(
       outstanding: Number(totals.outstanding),
       overdue: Number(totals.overdue),
       atRisk: Number(totals.at_risk),
-      expectedSoon: Number(totals.expected30),
+      expectedSoon: expectedTotal(forecastBills ?? await loadCashBills(db, sellerId, asOf), asOf, asOf, addDays(asOf, expectedWithinDays - 1)),
       dso: dso(Number(totals.outstanding), Number(totals.sales90), dsoPeriodDays),
       expectedWithinDays,
       dsoPeriodDays,

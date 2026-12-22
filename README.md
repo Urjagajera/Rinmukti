@@ -275,7 +275,7 @@ Run the local owner demo, API and dashboard from the quick start with the mock g
 4. Refresh the buyer page and pay the first installment through test checkout. The next installment appears after payment confirmation. The buyer can settle the full balance early. Payments apply to the earliest unpaid installment first.
 5. The existing reminder run checks for missed payments. An approved plan pauses reminders while current. The first missed date ends the plan and returns an unpaid invoice to **Calls**. The original invoice due date stays unchanged.
 
-The forecast uses the final agreed date for the remaining balance. Splitting forecast receipts by installment belongs to M25. Owner replies appear on the buyer page without outbound messages.
+The cash forecast counts each unpaid installment on its agreed date (M25). Owner replies appear on the buyer page without outbound messages.
 
 ## M22 WhatsApp agent
 
@@ -309,3 +309,12 @@ Restart the API to apply the credit limit migration. In **Buyers**, select **Che
 - Scores of 80 or more suggest the median qualifying bill size. Scores from 60 to 79 suggest half. Lower scores, an undisputed bill at least 30 days late, or two or more missed dates suggest zero. Warnings also flag a seven-day rise in average payment delays across the latest two groups of three bills.
 - Set an optional owner limit in rupees, including zero for advance only. Removing it restores the suggestion. Changes are seller-scoped and audited. All calculations use paise. Available credit is the nonnegative difference between the working limit and total outstanding, including amounts under dispute. The suggested advance is the part of the order above available credit.
 - These are prototype rules for owner review. They have not been calibrated against future payment outcomes. Rinmukti does not approve or block orders.
+
+## M25 Advanced cash flow forecasting
+
+Open **Cash** and enter your current balance if prompted. Under **What if buyers pay late?**, select all buyers, high-risk bills or one buyer. Move the slider from 0 to 30 days. Try seven days and check whether a payment such as rent now falls before an expected receipt. Expand **Daily cash movements** to see when the balance drops below your minimum, even if the closing balance stays the same.
+
+- The comparison covers today in India and the next 29 days. It shows the first end-of-day shortfall, largest shortfall, closing balance and receipts pushed beyond the window. Delays leave expenses, saved dates and reminders unchanged.
+- Expand **Expected receipts** to see the invoice and source of each amount. An active promise takes precedence over an estimate. An approved installment schedule replaces the single promise. Payments recorded since approval reduce the earliest unpaid installment first.
+- Disputed bills and past estimates are excluded. If an active plan has a missed installment or its total no longer matches the outstanding balance, the forecast leaves the whole plan out pending reconciliation.
+- Receipts recorded in the past 30 days are shown for context. The projection starts with the existing Cash balance carried forward to today. It only includes known bills and scheduled expenses.

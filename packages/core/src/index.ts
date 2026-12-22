@@ -8,3 +8,4 @@ export * from "./cashForecast";
 export { predictContact } from "./contactIntent";
 export * from "./whatsapp";
 export * from "./credit";
+export * from "./cashScenario";

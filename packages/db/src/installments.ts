@@ -91,6 +91,15 @@ const view = `select i.status as state,i.buyer_id::int as current_buyer,p.promis
  p.schedule,p.missed_on::text missed from installment_plans p join invoices i on i.id=p.invoice_id
  join buyers b on b.id=p.buyer_id where i.seller_id=$1`;
 
+export function remainingSchedule(steps: Step[], creditedPaise: number) {
+  let credit = Math.max(0, creditedPaise);
+  return steps.map(step => {
+    const remaining = Math.max(0, step.paise - credit);
+    credit = Math.max(0, credit - step.paise);
+    return { ...step, remaining };
+  });
+}
+
 export async function listPlans(db: Db, seller: number, buyer?: number) {
   const plans = (
     await db.query<Plan>(
@@ -101,12 +110,7 @@ export async function listPlans(db: Db, seller: number, buyer?: number) {
     )
   ).rows;
   return plans.map((p) => {
-    let credit = Math.max(0, p.paid - p.base);
-    const schedule = p.schedule.map((step) => {
-      const remaining = Math.max(0, step.paise - credit);
-      credit = Math.max(0, credit - step.paise);
-      return { ...step, remaining };
-    });
+    const schedule = remainingSchedule(p.schedule, p.paid - p.base);
     return { ...p, schedule };
   });
 }

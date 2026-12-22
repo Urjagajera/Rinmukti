@@ -1,3 +1,5 @@
+import type { CashWindow } from "../../../packages/core/src/cashScenario";
+
 /** Shapes returned by /api/owner/* (see packages/db/src/owner.ts). Amounts are in rupees. */
 
 export type Band = "HIGH" | "MEDIUM" | "LOW";
@@ -252,7 +254,9 @@ export interface CashForecast {
   call: { by: string; buyers: Array<{ buyerCode: string; buyerName: string; amount: number; bills: number }>; total: number; enough: boolean } | null;
 }
 
+
 export interface CashView {
+  comparison?: CashWindow & { received30: number };
   balance: { amount: number; asOf: string; age: number; askAgain: boolean } | null;
   outgoings: Array<{ id: number; name: string; amount: number; repeats: "once" | "weekly" | "monthly"; nextDue: string }>;
   forecast: CashForecast | null;

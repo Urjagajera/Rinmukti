@@ -22,6 +22,8 @@ export interface Outgoing {
 }
 
 export interface OpenBill {
+  invoiceNumber?: string;
+  installment?: boolean;
   invoiceId: number;
   buyerCode: string;
   buyerName: string;
@@ -52,7 +54,7 @@ export function outgoingDates(o: Outgoing, from: string, to: string): string[] {
 
 /** The day this bill's money can be counted on, or null. */
 export function believableDate(b: OpenBill, today: string): string | null {
-  if (b.disputed || !b.expectedOn) return null;
+  if (b.disputed || !b.expectedOn || b.expectedOn < today) return null;
   if (b.expectedOn > today) return b.expectedOn;
   return b.promised || b.dueDate >= today ? today : null;
 }
@@ -102,14 +104,14 @@ export function forecastCash(input: {
   const out = new Array<number>(count).fill(0);
   for (const o of input.outgoings) for (const d of outgoingDates(o, today, until)) out[index.get(d)!]! += o.amount;
 
-  const believable = new Map(bills.map((b) => [b.invoiceId, believableDate(b, today)]));
+  const believable = new Map(bills.map((b) => [b, believableDate(b, today)]));
   const safe = (b: OpenBill) => b.band !== "HIGH";
 
   /** Money in per day; bills in `collected` arrive on `by` whatever their own date. */
   const incoming = (careful: boolean, collected?: Set<number>, by?: string) => {
     const days = new Array<number>(count).fill(0);
     for (const b of bills) {
-      const own = careful && !safe(b) ? null : believable.get(b.invoiceId)!;
+      const own = careful && !safe(b) ? null : believable.get(b)!;
       const date = collected?.has(b.invoiceId) ? by! : own;
       const i = date === null ? undefined : index.get(date);
       if (i !== undefined) days[i]! += b.owed;
@@ -146,7 +148,7 @@ export function forecastCash(input: {
     // Bills the owner can fairly ask for by then: due, not disputed, not already promised, not already counted.
     const groups = new Map<string, OpenBill[]>();
     for (const b of bills) {
-      const own = useCareful && !safe(b) ? null : believable.get(b.invoiceId)!;
+      const own = useCareful && !safe(b) ? null : believable.get(b)!;
       if (b.disputed || b.promised || b.dueDate > by || (own !== null && own <= by)) continue;
       groups.set(b.buyerCode, [...(groups.get(b.buyerCode) ?? []), b]);
     }
@@ -169,7 +171,7 @@ export function forecastCash(input: {
   }
 
   const add = (xs: number[]) => paise(xs.reduce((a, b) => a + b, 0));
-  const none = bills.filter((b) => believable.get(b.invoiceId) === null);
+  const none = bills.filter((b) => believable.get(b) === null);
   return {
     today, until, startBalance: paise(startBalance), keepAtLeast,
     days: dates.map((date, i) => ({ date, expected: balExpected[i]!, careful: balCareful[i]! })),

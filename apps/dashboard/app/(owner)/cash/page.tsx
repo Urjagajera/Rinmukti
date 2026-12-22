@@ -1,3 +1,4 @@
+import Scenario from "./Scenario";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -56,6 +57,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       {f && v.outgoings.length === 0 && (
         <div className="banner warning">Add what you have to pay below. Until then we cannot tell whether your cash is enough.</div>
       )}
+
+      {v.comparison && <Scenario data={v.comparison} />}
 
       {f?.call && (
         <section className="card" style={{ marginBottom: 16 }}>

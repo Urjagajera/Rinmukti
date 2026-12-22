@@ -11,6 +11,7 @@
  * Money in is only what was recorded from the books or confirmed by the gateway (M10).
  */
 import type { Db } from "./client";
+import { expectedTotal, loadCashBills } from "./cashBills";
 import { dispatchVoice } from "./voice";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
@@ -109,7 +110,8 @@ export function ageingBuckets(ends: number[]): Array<{ bucket: string; lo: numbe
 }
 
 export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): Promise<OwnerOverview> {
-  const { summary } = await getReceivables(db, sellerId, asOf, { limit: 0 });
+  const forecastBills = await loadCashBills(db, sellerId, asOf);
+  const { summary } = await getReceivables(db, sellerId, asOf, { limit: 0 }, forecastBills);
   const { cashView } = (await loadSellerSettings(db, sellerId)).collections;
   const open = "seller_id = $1 and status not in ('paid', 'written_off')";
 
@@ -127,17 +129,11 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
 
   // weeksAhead weeks starting today; anything expected later (or with no estimate) is not shown here.
   const weeks = Array.from({ length: cashView.weeksAhead }, (_, w) => addDays(asOf, w * 7));
-  const byWeek = (await db.query<{ w: number; amount: string }>(
-    `select floor((greatest(expected_pay_date, $2::date) - $2::date) / 7)::int as w,
-            sum(amount - amount_paid)::text as amount
-       from invoices where ${open} and status <> 'disputed' and due_date >= $2::date
-        and expected_pay_date is not null and expected_pay_date < $2::date + $3::int
-      group by 1`,
-    [sellerId, asOf, cashView.weeksAhead * 7],
-  )).rows;
-  const expectedByWeek = weeks.map((weekStart, w) => ({
+  // TodayLine already shows overdue invoices on its left, even when promised for a future date.
+  const coming = forecastBills.filter(b => b.dueDate >= asOf);
+  const expectedByWeek = weeks.map(weekStart => ({
     weekStart,
-    amount: Number(byWeek.find((r) => Number(r.w) === w)?.amount ?? 0),
+    amount: expectedTotal(coming, asOf, weekStart, addDays(weekStart, 6)),
   }));
 
   const stat = (await db.query<{ n: number; amount: string }>(
