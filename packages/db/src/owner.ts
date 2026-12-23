@@ -17,7 +17,7 @@ import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
 import { addDays, istDate } from "@rinmukti/core";
-import { getReceivables, scoreOpenInvoices, type ReceivablesSummary } from "./invoices";
+import { getReceivables, refreshCollections, type ReceivablesSummary } from "./invoices";
 import { dispatchReminders, type Outbox } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -479,13 +479,13 @@ export interface ReminderRunSummary {
 
 /** Fresh scores, then every due step through the contact rules. Messages go to the given outbox. */
 export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string): Promise<ReminderRunSummary> {
-  await db.transaction((tx) => scoreOpenInvoices(tx, sellerId, istDate(at)));
+  const settled = await db.transaction((tx) => refreshCollections(tx, sellerId, istDate(at), at));
   await dispatchVoice(db, sellerId, at);
   const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl });
   return {
     messagesSent: r.messagesSent,
     invoicesCovered: r.invoicesCovered,
-    ownerTasks: r.ownerTasks,
+    ownerTasks: settled.ownerTasks + r.ownerTasks,
     waiting: r.deferred.length,
     waitingForPhone: r.waitingForPhone,
     nextAllowedAt: r.deferred.map((d) => d.nextAllowedAt).filter((x): x is string => !!x).sort()[0] ?? null,

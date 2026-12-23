@@ -5,6 +5,7 @@ import type { Db } from "./client";
 import { buyerCredit } from "./credit";
 import { NotFoundError, RuleError } from "./errors";
 import { getOwnerOverview } from "./owner";
+import { refreshCollections } from "./invoices";
 import { getOwnerTasks } from "./reminders";
 
 export const briefingClock = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -146,6 +147,9 @@ export async function generateBriefing(db: Db, seller: number, at: Date, origin:
           .length
       )
         return "existing" as const;
+      // The briefing may run before reminders, or with reminders disabled. Resolve
+      // missed dates before freezing today's figures, without dispatching messages.
+      await refreshCollections(tx, seller, day, at, "on-miss");
       const summary = await summarize(tx, seller, day);
       const insert = await tx.query(
         `insert into owner_briefings(seller_id,business_day,generated_at,origin,summary)

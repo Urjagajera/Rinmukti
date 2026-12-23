@@ -40,4 +40,5 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M27 | [Ask Rinmukti business assistant](README.md#m27-ask-rinmukti) | 28 | Local implementation | Ready for review |
 | M28 | [Smart invoice imports](README.md#m28-smart-invoice-imports) | 28 | Local implementation | Ready for review |
 | M29 | [Daily business briefing and analytics](README.md#m29-daily-business-briefing) | 29 | Local implementation | Ready for review |
+| M30 | [End-to-end collections testing](README.md#m30-end-to-end-collections-testing) | 30 | Local implementation | Ready for review |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

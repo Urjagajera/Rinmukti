@@ -21,7 +21,7 @@ import {
 import type { Db } from "./client";
 import { expectedTotal, loadCashBills } from "./cashBills";
 import { appendAudit } from "./audit";
-import { settlePromises } from "./promises";
+import { settleCommitments } from "./promises";
 import { planInvoiceReminders } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -217,9 +217,14 @@ async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"
   );
   const id = Number(inv.rows[0]!.id);
   if (r.paid_on) {
+    // A paid export states the cumulative bill total. Record only money not already
+    // allocated to this bill, keeping each confirmed gateway receipt on its own date.
     await tx.query(
       `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on)
-       values ($1, 'books_import', $2, $3, $4) on conflict (source, external_ref) do nothing`,
+       select $1, 'books_import', $2, $3::numeric - credited, $4
+         from (select coalesce(sum(amount), 0) as credited from invoice_payments where invoice_id = $1) ledger
+        where credited < $3::numeric
+       on conflict (source, external_ref) do nothing`,
       [id, `books:${sellerId}:${r.invoice_number}`, r.amount, r.paid_on],
     );
   }
@@ -241,6 +246,17 @@ interface OpenInvoiceRow {
  * on the invoice and in invoice_scores, then replans reminders. Paid and written-off invoices are never rescored.
  */
 export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string): Promise<number> {
+  return (await refreshCollections(db, sellerId, asOf)).scored;
+}
+
+/** Run in the caller's transaction. A briefing needs new scores only when a promise broke. */
+export async function refreshCollections(db: Db, sellerId: number, asOf: string, at?: Date, mode: "all" | "on-miss" = "all") {
+  const { broken, ownerTasks } = await settleCommitments(db, sellerId, asOf, at);
+  const scored = mode === "on-miss" && !broken ? 0 : await scoreAfterSettlement(db, sellerId, asOf);
+  return { scored, ownerTasks };
+}
+
+async function scoreAfterSettlement(db: Db, sellerId: number, asOf: string): Promise<number> {
   const settings = await loadSellerSettings(db, sellerId);
   const cfg = settings.latePay;
   const { lookbackDays, responseDays } = settings.collections.ignoredReminder;
@@ -250,7 +266,6 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
   )).rows[0];
   if (!seller) throw new Error(`seller ${sellerId} not found`);
 
-  await settlePromises(db, sellerId, asOf);
   const open = (await db.query<OpenInvoiceRow>(
     `select id, buyer_id, amount::text, amount_paid::text, due_date::text, acceptance_date::text, agreed_due_date::text
        from invoices where seller_id = $1 and status not in ('paid', 'written_off')`,

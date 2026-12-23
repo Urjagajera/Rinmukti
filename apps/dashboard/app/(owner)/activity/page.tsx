@@ -48,7 +48,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           {Number(sp.waiting) > 0 &&
             ` ${sp.waiting} buyers wait for allowed hours${sp.next ? ` (next at ${ist(sp.next)} IST)` : ""}.`}
           {sp.nophone && <> {sp.nophone} buyers have no phone number: <Link href="/buyers">add it</Link>.</>}
-          {sp.tasks && ` ${sp.tasks} new calls for you.`}
+          {sp.tasks && ` ${sp.tasks} new ${sp.tasks === "1" ? "call" : "calls"} for you.`}
         </div>
       )}
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>

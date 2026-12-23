@@ -102,6 +102,12 @@ export async function makePromiseInTransaction(
  * scoring run and after every confirmed payment, so a missed date is noticed on the next run.
  */
 export async function settlePromises(tx: Db, sellerId: number, asOf: string): Promise<{ kept: number; broken: number }> {
+  const { kept, broken } = await settleCommitments(tx, sellerId, asOf);
+  return { kept, broken };
+}
+
+/** Track new tasks separately. Several missed bills can result in a single call. */
+export async function settleCommitments(tx: Db, sellerId: number, asOf: string, at = new Date()) {
   await reconcilePlans(tx, sellerId, asOf);
   const rows = (await tx.query<{
     id: number; invoice_id: number; buyer_id: number; promised_on: string; status: string; paid_on: string | null; due_date: string;
@@ -115,13 +121,13 @@ export async function settlePromises(tx: Db, sellerId: number, asOf: string): Pr
   )).rows;
 
   const missed = new Map<string, typeof rows>(); // buyer + date -> unpaid invoices
-  const result = { kept: 0, broken: 0 };
+  const result = { kept: 0, broken: 0, ownerTasks: 0 };
   for (const r of rows) {
     const outcome =
       r.status === "written_off" || r.status === "disputed" ? "cancelled"
       : r.status === "paid" && r.paid_on !== null && r.paid_on <= r.promised_on ? "kept"
       : "broken";
-    await tx.query("update invoice_promises set status = $2, decided_at = now() where id = $1", [r.id, outcome]);
+    await tx.query("update invoice_promises set status = $2, decided_at = $3 where id = $1", [r.id, outcome, at]);
     if (outcome !== "cancelled") {
       result[outcome]++;
       await appendAudit(tx, {
@@ -130,6 +136,7 @@ export async function settlePromises(tx: Db, sellerId: number, asOf: string): Pr
         entityType: "invoice",
         entityId: Number(r.invoice_id),
         payload: { promiseId: Number(r.id), promisedOn: r.promised_on },
+        at,
       });
     }
     if (outcome === "broken" && r.status !== "paid") {
@@ -153,11 +160,12 @@ export async function settlePromises(tx: Db, sellerId: number, asOf: string): Pr
     if (open.rows.length) continue;
     await tx.query(
       `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for, status, decided_at)
-       values ($1, $2::date - $3::date + 1, 'ESCALATE', $2::date + 1, 'owner_action', now())
+       values ($1, $2::date - $3::date + 1, 'ESCALATE', $2::date + 1, 'owner_action', $4)
        on conflict (invoice_id, tone, offset_days) do update
          set status = 'owner_action', planned_for = excluded.planned_for, decided_at = excluded.decided_at, owner_done_at = null`,
-      [oldest.invoice_id, oldest.promised_on, oldest.due_date],
+      [oldest.invoice_id, oldest.promised_on, oldest.due_date, at],
     );
+    result.ownerTasks++;
   }
   return result;
 }

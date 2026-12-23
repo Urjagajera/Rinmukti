@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "test": "vitest run",
+    "test:journey": "vitest run packages/api/test/collectionsJourney.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
     "api": "tsx packages/api/src/server.ts",

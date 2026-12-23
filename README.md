@@ -366,3 +366,23 @@ Restart the API to apply the briefing migration. Open **Today → Daily briefing
 - **Retry behavior.** The API checks at startup and every minute, independently of buyer reminders. It catches up for the current IST date only. The first successful manual or scheduled save wins for each business and date. A failed write leaves that day available for retry. The mock outbox displays the latest 14 entries. Older entries remain in the database.
 
 Run `npm test -- briefing.test.ts` to check seller isolation, totals, scheduling, failed writes and duplicate prevention.
+
+## M30 End-to-end collections testing
+
+After `npm ci`, run `npm run test:journey` from the repository root for the API and database regression tests. They also run with `npm test`. The tests use a disposable database, a controlled clock and simulated reminders and payments.
+
+The owner imports a ₹2,00,000 bill and approves four installments. The buyer pays ₹50,000 online and misses the next installment. The tests check payment retries, credit, cash, Ask Rinmukti, the recovery draft and the daily briefing. Saving a briefing now processes missed promises before taking the snapshot, even if reminders have yet to run. A later paid export records the remaining ₹1,50,000 and clears the call task. Existing historical payment records and saved briefings stay unchanged.
+
+### Optional browser check
+
+Stop any running dashboard dev server first so Next.js can use its development directory. From the repository root, run the following commands with Python 3.
+
+```sh
+python3 -m venv /tmp/rinmukti-browser
+source /tmp/rinmukti-browser/bin/activate
+python -m pip install playwright
+python -m playwright install chromium
+python scripts/collections_browser.py
+```
+
+With Chrome installed, you can skip the Chromium download and run `PLAYWRIGHT_CHANNEL=chrome python scripts/collections_browser.py`. The script starts its own loopback API and dashboard, opens separate desktop owner and mobile-sized buyer sessions, checks the PDF download and receipt totals, and shuts down both servers. No real payment credentials or customer contacts are needed.
