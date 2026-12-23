@@ -355,3 +355,14 @@ Open **More → Upload bills**. The page links to three fictional examples. Use 
 Check the column mapping and rejected rows before saving spreadsheets. Reimporting a spreadsheet can update existing bills. Scans only create new bills. The API checks both the document digest and normalized invoice number within the business. The original scan and raw OCR text are not saved as delivery evidence. Scan drafts expire after 30 minutes and reviewed approvals after 15 minutes.
 
 These are sample export layouts. Live Tally and Zoho account sync is a separate follow-up. Test with `npm test -- scan.test.ts tableImport.test.ts importApi.test.ts` and upload the sample PDF to check native OCR on the API host.
+
+## M29 Daily business briefing
+
+Restart the API to apply the briefing migration. Open **Today → Daily briefing** or **More → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
+
+- **Try it now.** Select **Save to mock outbox**, then expand the entry. A manual save uses today’s slot, even when automatic generation is off. Refresh after recording a payment to compare the live figures with the unchanged saved summary.
+- **Schedule it.** On a day without an entry, select **Generate daily**, choose a time in India and save the schedule. The default is off with 09:00 IST preselected. For a quick test, choose an earlier time today, wait one minute and refresh. Clear the checkbox and save to pause future runs.
+- **Check the figures.** Today, yesterday, the seven-day chart and the 30-day receipts total use book and gateway payment records. Overdue balances, active promises and open tasks use the same overview as Today and Ask Rinmukti. Estimates are shown separately. The cash outlook requires a starting balance. Up to three eligible buyers link to Calls. Credit warnings and open disputes link to the corresponding review pages.
+- **Retry behavior.** The API checks at startup and every minute, independently of buyer reminders. It catches up for the current IST date only. The first successful manual or scheduled save wins for each business and date. A failed write leaves that day available for retry. The mock outbox displays the latest 14 entries. Older entries remain in the database.
+
+Run `npm test -- briefing.test.ts` to check seller isolation, totals, scheduling, failed writes and duplicate prevention.

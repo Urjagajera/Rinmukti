@@ -11,6 +11,7 @@ import {
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
+  briefingClock, briefingDesk, generateBriefing, setBriefingSchedule,
   askOwner, recoveryFile, recoveryQueue,
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
@@ -142,6 +143,20 @@ export function registerOwnerRoutes(
   });
 
   const today = () => istDate(now());
+
+  o.get("/api/owner/briefing", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await briefingDesk(db, c.get("owner").sellerId, now()));
+  });
+  o.post("/api/owner/briefing/schedule", async c => {
+    const input = z.object({ enabled: z.boolean(), time: z.string().regex(briefingClock) }).strict().parse(await c.req.json());
+    await setBriefingSchedule(db, c.get("owner").sellerId, input, now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/briefing/generate", async c => {
+    z.object({}).strict().parse(await c.req.json());
+    return c.json({ result: await generateBriefing(db, c.get("owner").sellerId, now(), "manual") });
+  });
 
   o.post("/api/owner/ask", bodyLimit({ maxSize: 4096 }), async c => {
     const { question } = z.object({ question: z.string().trim().min(1).max(240) }).strict().parse(await c.req.json());

@@ -39,5 +39,5 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M26 | [Recovery assistant and evidence export](README.md#m26-recovery-assistant) | 27 | Local implementation | Ready for review |
 | M27 | [Ask Rinmukti business assistant](README.md#m27-ask-rinmukti) | 28 | Local implementation | Ready for review |
 | M28 | [Smart invoice imports](README.md#m28-smart-invoice-imports) | 28 | Local implementation | Ready for review |
-| M29 | Daily briefing and analytics | 29 | Open | Planned |
+| M29 | [Daily business briefing and analytics](README.md#m29-daily-business-briefing) | 29 | Local implementation | Ready for review |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledReminders } from "@rinmukti/db";
+import { connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -68,6 +68,20 @@ async function reminderRun() {
 }
 const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, intervalMinutes * 60_000);
 
+// Owners opt in separately. Catch up after a restart, including when buyer reminders are disabled.
+let briefingRun: Promise<void> | undefined;
+function checkBriefings() {
+  if (briefingRun) return;
+  briefingRun = runScheduledBriefings(db, new Date())
+    .then(({ failed }) => {
+      if (failed) console.warn(`Daily briefing failed for ${failed} businesses. Retrying next minute.`);
+    })
+    .catch(() => console.error("Daily briefing check failed. Retrying next minute."))
+    .finally(() => { briefingRun = undefined; });
+}
+checkBriefings();
+const briefingTimer = setInterval(checkBriefings, 60_000);
+
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Rinmukti API on http://localhost:${port}`);
   for (const ip of lanIps) console.log(`  from a phone on the same Wi-Fi: http://${ip}:${port}`);
@@ -82,8 +96,9 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     stopping = true;
     console.log("Stopping: closing the database…");
     if (reminderTimer) clearInterval(reminderTimer);
+    clearInterval(briefingTimer);
     server.close();
-    db.close()
+    Promise.resolve(briefingRun).then(() => db.close())
       .then(() => process.exit(0))
       .catch((e) => {
         console.error(e);

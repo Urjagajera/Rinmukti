@@ -1,0 +1,142 @@
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.stack h2,
+.stack h3,
+.stack p {
+  margin: 0;
+}
+.stack h3 {
+  font-size: 17px;
+}
+.controls,
+.focus {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.controls form,
+.heading,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.controls label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.controls input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.heading,
+.row {
+  justify-content: space-between;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles > * {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  background: var(--hover);
+  border-radius: 12px;
+  padding: 16px;
+  text-decoration: none;
+}
+.tiles a:hover span {
+  text-decoration: underline;
+}
+.tiles strong {
+  font-size: clamp(18px, 2vw, 23px);
+  letter-spacing: -0.03em;
+}
+.tiles small {
+  color: var(--text-2);
+}
+.tiles > *:nth-child(2) {
+  color: var(--late-ink);
+  background: var(--late-tint);
+}
+.tiles > *:nth-child(2) small {
+  color: inherit;
+}
+.columns {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.chart {
+  display: grid;
+  gap: 13px;
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+}
+.chart li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 54px minmax(20px, 1fr) minmax(94px, auto);
+  gap: 8px;
+  font-size: 14px;
+}
+.chart li div {
+  background: var(--hover);
+}
+.chart i {
+  display: block;
+  height: 12px;
+  background: var(--come);
+  border-radius: 2px;
+}
+.chart strong {
+  text-align: right;
+}
+.focus hr {
+  border: 0;
+  border-top: 1px solid var(--grid);
+  width: 100%;
+}
+.row,
+.history details {
+  border-top: 1px solid var(--grid);
+  padding: 12px 0;
+  margin-top: 10px;
+}
+.history summary {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.history {
+  scroll-margin-top: 16px;
+}
+@media (max-width: 840px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tiles > * {
+    padding: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
