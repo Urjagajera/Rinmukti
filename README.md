@@ -386,3 +386,22 @@ python scripts/collections_browser.py
 ```
 
 With Chrome installed, you can skip the Chromium download and run `PLAYWRIGHT_CHANNEL=chrome python scripts/collections_browser.py`. The script starts its own loopback API and dashboard, opens separate desktop owner and mobile-sized buyer sessions, checks the PDF download and receipt totals, and shuts down both servers. No real payment credentials or customer contacts are needed.
+
+## M31 Provider configuration and spending controls
+
+Copy the M31 section from `.env.example` into your root `.env`. Keep keys on the API server. Never add keys to dashboard variables, Git or screenshots. Run `npm run providers:check` before starting the API. It validates local settings and reports which credentials are present without printing their values, contacting providers or opening the database. It cannot verify balances or key validity.
+
+The default demo uses rules, simulated calls and no paid AI or voice access. The API validates settings at startup. To prepare Groq, set `AI_PROVIDER=groq` and `GROQ_API_KEY`. For Gemini use `gemini` and `GEMINI_API_KEY`. Choose free-tier accounts for these providers. M31 does not meter their usage. Setting `AI_FALLBACK=openrouter` or `AI_PROVIDER=openrouter` requires its key and `ALLOW_PAID_PROVIDERS=on`. Selecting `VOICE_PROVIDER=twilio` requires the same opt-in, account SID, auth token and E.164 caller ID.
+
+**Live AI and calls remain disconnected.** M31 prepares configuration and a spending guard for future adapters. It does not change Razorpay behavior. Run `npm test -- providers.test.ts` to exercise the guard with a disposable database.
+
+| Provider | Daily USD | Total USD | Initial request limit |
+|---|---:|---:|---|
+| OpenRouter | 0.10 | 1.00 | 500 output tokens |
+| Twilio | 1.00 | 3.00 | 60 seconds |
+
+These are starting limits, independent of the provider balance. Set a budget to zero to block new reservations. Daily limits reset at midnight IST. Totals persist across restarts. All businesses using one database share the ledger. Use the same persistent database and configuration across API instances. Separate local databases cannot coordinate spending, so use dedicated provider keys and account-side limits where available.
+
+### Adapter integration
+
+Apply migrations with `npm run db:migrate` or restart the API. In `packages/api/src/providerBudget.ts`, use `run` for synchronous requests. For asynchronous calls, `reserve` must succeed with `reserved` before any paid side effect. Supply a stable opaque operation ID and an upper bound in millionths of a US dollar. Include provider billing increments and fees, and enforce the configured duration or token ceiling in the adapter. Reuse the same ID on retries. Call `settle` with the confirmed cost, including zero for confirmed no-charge failures. Uncertain outcomes keep their full reservation until reconciled. Charges count against the reservation date. Overruns are recorded at actual cost. External usage, subscriptions and provider price changes can exceed application estimates.

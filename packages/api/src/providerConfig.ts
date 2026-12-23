@@ -1,0 +1,91 @@
+type Env = Record<string, string | undefined>;
+export type MeteredProvider = "openrouter" | "twilio";
+export type Budget = { dailyMicros: number; totalMicros: number };
+
+function choice<T extends string>(env: Env, name: string, allowed: readonly T[]): T {
+  const value = env[name]?.trim() || allowed[0]!;
+  const match = allowed.find(option => option === value);
+  if (!match) throw new Error(name + " must be one of " + allowed.join(", "));
+  return match;
+}
+
+function integer(env: Env, name: string, fallback: number, max: number) {
+  const value = env[name]?.trim() || String(fallback);
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max) {
+    throw new Error(name + " must be an integer from 1 to " + max);
+  }
+  return Number(value);
+}
+
+// Parse decimal dollars exactly. Never round small budgets up or interpret exponents.
+function micros(env: Env, name: string, fallback: string) {
+  const value = env[name]?.trim() || fallback;
+  if (!/^\d{1,6}(\.\d{1,6})?$/.test(value)) throw new Error(name + " must be nonnegative USD (up to 6 decimals)");
+  const [whole, fraction = ""] = value.split(".");
+  return Number(whole) * 1_000_000 + Number(fraction.padEnd(6, "0"));
+}
+
+/** Safe to print. Credentials stay in the server environment. */
+export function providerConfig(env: Env) {
+  const ai = choice(env, "AI_PROVIDER", ["rules", "groq", "gemini", "openrouter"]);
+  const fallback = choice(env, "AI_FALLBACK", ["rules", "openrouter"]);
+  const voice = choice(env, "VOICE_PROVIDER", ["simulated", "twilio"]);
+  const paid = choice(env, "ALLOW_PAID_PROVIDERS", ["off", "on"]) === "on";
+  if (fallback === "openrouter" && (ai === "rules" || ai === "openrouter")) {
+    throw new Error("AI_FALLBACK=openrouter requires a groq or gemini primary");
+  }
+  const required = (...names: string[]) => {
+    const missing = names.filter(name => !env[name]?.trim());
+    if (missing.length) throw new Error("Missing " + missing.join(", "));
+  };
+  if (ai === "groq") required("GROQ_API_KEY");
+  if (ai === "gemini") required("GEMINI_API_KEY");
+  const router = ai === "openrouter" || fallback === "openrouter";
+  if (!paid && (router || voice === "twilio")) throw new Error("OpenRouter and Twilio require ALLOW_PAID_PROVIDERS=on");
+  if (router) required("OPENROUTER_API_KEY");
+  if (voice === "twilio") {
+    required("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER");
+    if (!/^\+[1-9]\d{6,14}$/.test(env.TWILIO_FROM_NUMBER!)) throw new Error("TWILIO_FROM_NUMBER must use E.164");
+  }
+  const budgets: Record<MeteredProvider, Budget> = {
+    openrouter: {
+      dailyMicros: micros(env, "OPENROUTER_DAILY_USD", "0.10"),
+      totalMicros: micros(env, "OPENROUTER_TOTAL_USD", "1"),
+    },
+    twilio: {
+      dailyMicros: micros(env, "TWILIO_DAILY_USD", "1"),
+      totalMicros: micros(env, "TWILIO_TOTAL_USD", "3"),
+    },
+  };
+  return {
+    ai, fallback, voice, paid, budgets,
+    maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
+    maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
+    database: env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
+    payments: env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET
+      ? (env.RAZORPAY_KEY_ID.startsWith("rzp_test_") ? "Razorpay test" : "Razorpay LIVE") : "mock",
+    credentialsPresent: {
+      groq: Boolean(env.GROQ_API_KEY?.trim()),
+      gemini: Boolean(env.GEMINI_API_KEY?.trim()),
+      openrouter: Boolean(env.OPENROUTER_API_KEY?.trim()),
+      twilio: [env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.TWILIO_FROM_NUMBER].every(v => v?.trim()),
+    },
+  };
+}
+
+export type ProviderConfig = ReturnType<typeof providerConfig>;
+
+export function providerSummary(config: ProviderConfig) {
+  const money = (n: number) => "$" + (n / 1_000_000).toFixed(6).replace(/(\.\d{2,}?)0+$/, "$1");
+  return [
+    `Database ${config.database} | Payments ${config.payments}`,
+    "Configured credentials (presence only) " + (Object.entries(config.credentialsPresent)
+      .filter(([, ready]) => ready).map(([name]) => name).join(", ") || "none"),
+    `AI ${config.ai} → ${config.fallback} | ${config.maxOutputTokens} output tokens`,
+    `Voice ${config.voice} | ${config.maxCallSeconds} seconds`,
+    `Paid AI and voice permission ${config.paid ? "on" : "off"}`,
+    ...Object.entries(config.budgets).map(([name, b]) =>
+      `${name} limits ${money(b.dailyMicros)}/IST day, ${money(b.totalMicros)} total`),
+    "M31 validates settings only. AI still uses rules and voice calls remain simulated.",
+  ].join("\n");
+}

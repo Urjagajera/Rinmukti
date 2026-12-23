@@ -11,6 +11,7 @@
     "test:journey": "vitest run packages/api/test/collectionsJourney.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
+    "providers:check": "tsx packages/api/src/checkProviders.ts",
     "api": "tsx packages/api/src/server.ts",
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
