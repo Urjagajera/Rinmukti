@@ -30,3 +30,13 @@ export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   }
   return ran;
 }
+
+/** Cloud instances must never race to change shared schema on cold start. */
+export async function verifyMigrations(db: Db) {
+  const expected = (await readdir(MIGRATIONS_DIR)).filter(name => name.endsWith(".sql"));
+  const { rows } = await db.query<{ name: string }>("select name from schema_migrations");
+  const installed = new Set(rows.map(row => row.name));
+  if (!expected.length || expected.some(name => !installed.has(name))) {
+    throw new Error("Missing migrations. Run npm run db:migrate once before deploying the API.");
+  }
+}

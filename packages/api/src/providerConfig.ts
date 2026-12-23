@@ -61,7 +61,7 @@ export function providerConfig(env: Env) {
     ai, fallback, voice, paid, budgets,
     maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
     maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
-    database: env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
+    database: env.SUPABASE_POOLER_URL ? "Supabase session pooler" : env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
     payments: env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET
       ? (env.RAZORPAY_KEY_ID.startsWith("rzp_test_") ? "Razorpay test" : "Razorpay LIVE") : "mock",
     credentialsPresent: {

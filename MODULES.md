@@ -42,4 +42,5 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M29 | [Daily business briefing and analytics](README.md#m29-daily-business-briefing) | 29 | Local implementation | Ready for review |
 | M30 | [End-to-end collections testing](README.md#m30-end-to-end-collections-testing) | 30 | Local implementation | Ready for review |
 | M31 | [Provider configuration and spending controls](README.md#m31-provider-configuration-and-spending-controls) | 30 | Local implementation | Ready for review |
+| M32 | [Amplify dashboard, Cloud Run API and Supabase](deploy/README.md) | 30 | Local implementation | Cloud deployment pending |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

@@ -6,15 +6,16 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, loadDotEnv, memoryOutbox, migrate, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
+import { connect, loadDotEnv, memoryOutbox, migrate, verifyMigrations, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
 import { providerConfig, providerSummary } from "./providerConfig";
+import { hostingSettings } from "./hosting";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
 if (envFile) console.log(`Settings loaded from ${envFile}`);
 
 console.log(providerSummary(providerConfig(process.env)));
-const port = Number(process.env.PORT || 8787);
+const { port, publicUrl, hosted, timers } = hostingSettings(process.env);
 let secret = process.env.AUTH_SECRET;
 if (!secret) {
   if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET must be set in production");
@@ -26,7 +27,7 @@ const lanIps = Object.values(networkInterfaces())
   .flat()
   .filter((n) => n && n.family === "IPv4" && !n.internal)
   .map((n) => n!.address);
-const publicBaseUrl = process.env.PUBLIC_BASE_URL || `http://${lanIps[0] ?? "localhost"}:${port}`;
+const publicBaseUrl = publicUrl || `http://${lanIps[0] ?? "localhost"}:${port}`;
 const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } = process.env;
 const gateway =
   RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET
@@ -39,7 +40,8 @@ console.log(
 );
 
 const db = await connect();
-await migrate(db);
+if (hosted) await verifyMigrations(db);
+else await migrate(db);
 /** A positive number from the environment, or the fallback (with a warning when the value is not usable). */
 function envNumber(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -68,7 +70,7 @@ async function reminderRun() {
     console.error("Reminder run failed:", e);
   }
 }
-const reminderTimer = process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, intervalMinutes * 60_000);
+const reminderTimer = !timers || process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, intervalMinutes * 60_000);
 
 // Owners opt in separately. Catch up after a restart, including when buyer reminders are disabled.
 let briefingRun: Promise<void> | undefined;
@@ -81,8 +83,9 @@ function checkBriefings() {
     .catch(() => console.error("Daily briefing check failed. Retrying next minute."))
     .finally(() => { briefingRun = undefined; });
 }
-checkBriefings();
-const briefingTimer = setInterval(checkBriefings, 60_000);
+if (timers) checkBriefings();
+else console.log("In-process timers disabled. Scheduled work requires an external scheduler.");
+const briefingTimer = timers ? setInterval(checkBriefings, 60_000) : undefined;
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Rinmukti API on http://localhost:${port}`);

@@ -405,3 +405,9 @@ These are starting limits, independent of the provider balance. Set a budget to 
 ### Adapter integration
 
 Apply migrations with `npm run db:migrate` or restart the API. In `packages/api/src/providerBudget.ts`, use `run` for synchronous requests. For asynchronous calls, `reserve` must succeed with `reserved` before any paid side effect. Supply a stable opaque operation ID and an upper bound in millionths of a US dollar. Include provider billing increments and fees, and enforce the configured duration or token ceiling in the adapter. Reuse the same ID on retries. Call `settle` with the confirmed cost, including zero for confirmed no-charge failures. Uncertain outcomes keep their full reservation until reconciled. Charges count against the reservation date. Overruns are recorded at actual cost. External usage, subscriptions and provider price changes can exceed application estimates.
+
+## M32 AWS Amplify, Cloud Run and Supabase
+
+See the [hosting guide](deploy/README.md) for the local tests, environment variables, deployment steps and rollback. Run `npm run test:hosting` for a disposable PostgreSQL and API check and `npm run test:amplify` for an isolated dashboard build and login page. Neither command deploys.
+
+Hosted instances require an HTTPS API origin, a stable signing secret and a migrated PostgreSQL database. Cloud Run disables background timers. The local dashboard and API still work without cloud accounts.

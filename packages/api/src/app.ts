@@ -59,6 +59,16 @@ export function createApp(opts: ApiOptions) {
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 
+  app.get("/ready", async (c) => {
+    c.header("Cache-Control", "no-store");
+    try {
+      await db.query("select 1 from schema_migrations limit 1");
+      return c.json({ ok: true });
+    } catch {
+      return c.json({ ok: false }, 503);
+    }
+  });
+
   // ---------- gateway webhook: the only way a payment gets confirmed ----------
   app.post("/webhooks/razorpay", async (c) => {
     if (opts.gateway.name !== "razorpay") return c.json({ error: "razorpay is not configured" }, 404);

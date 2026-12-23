@@ -1,0 +1,8 @@
+{
+  "name": "rinmukti-dashboard",
+  "deploy": {
+    "install": "cd ../.. && npm ci --include=dev",
+    "build": "RINMUKTI_AMPLIFY_BUILD=1 npx --yes @aws-amplifygen3/adapter-nextjs@1.1.1",
+    "output_directory": ".amplify"
+  }
+}

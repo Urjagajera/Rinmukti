@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!package*.json
+!apps/dashboard/package.json
+!packages/*/package.json
+!packages/api/src/**
+!packages/db/src/**
+!packages/core/src/**
+!supabase/migrations/*.sql
+**/.env*
+**/*.pem
+**/*.key
