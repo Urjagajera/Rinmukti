@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
 import { loadDotEnv } from "./env";
 
@@ -36,6 +37,8 @@ export function postgresOptions(env: NodeJS.ProcessEnv) {
   }
   if (pooler || /\.supabase\.(com|co)$/.test(url.hostname)) {
     url.searchParams.set("sslmode", "verify-full");
+    // Supabase signs with its own root, which Node does not trust by default. Expires April 2031.
+    url.searchParams.set("sslrootcert", fileURLToPath(new URL("./supabase-ca.crt", import.meta.url)));
   }
   return { connectionString: url.href, max: 4, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 };
 }

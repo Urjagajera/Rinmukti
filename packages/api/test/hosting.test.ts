@@ -1,3 +1,5 @@
+import { X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { fromPglite, migrate, mockGateway, postgresOptions, verifyMigrations } from "@rinmukti/db";
@@ -29,6 +31,9 @@ it("prefers a verified TLS session pooler with limited connections", () => {
     DATABASE_URL: "postgresql://localhost/ignored" })!;
   expect(options.max).toBe(4);
   expect(new URL(options.connectionString).searchParams.get("sslmode")).toBe("verify-full");
+  const root = new X509Certificate(readFileSync(new URL(options.connectionString).searchParams.get("sslrootcert")!));
+  expect(root.subject).toContain("Supabase Root 2021 CA");
+  expect(root.ca).toBe(true);
   expect(() => postgresOptions({ SUPABASE_POOLER_URL: env.SUPABASE_POOLER_URL.replace("5432", "6543") })).toThrow("5432");
   expect(postgresOptions({})).toBeNull();
 });
