@@ -163,18 +163,14 @@ The owner uploads the file their books already give them (.xlsx or .csv, up to 1
 
 ## M19 The Today line: our own design
 One picture answers the owner's first question: which money is late, and which is coming?
-- **Left of today** is late money (coral), split by days late. **Right of today** is money expected in the next 4 weeks
-  (blue). One scale, and every bill is on one side only: a late bill is never also counted as coming.
-- **Coral and blue mean the same everywhere:** on bill tags, the cash chart, the logo and the buyer's payment page.
-  They were checked for colour-blind separation, and words or amounts always stand next to them.
-- The cash warning and the calls that fix it sit directly under the line.
-- Works on phones and in dark mode; the chart has exact amounts on hover or keyboard focus, and a table.
-- Fonts (Bricolage Grotesque, Mukta) are fetched at build time and served by the app, so building needs internet once.
+- In the owner dashboard, overdue money appears in coral on the left. Teal bars show the next four weeks of expected payments. Past-due bills are excluded from the expected amounts.
+- Use the table switch to see exact amounts. Both views support dark mode. The call list appears beside the chart on wide screens and below it on small screens.
+- Bricolage Grotesque and DM Sans are fetched at build time and served by the dashboard.
 
 ## M18 Cash ahead: will I run short?
 The owner types the money in the bank and lists what they have to pay (once, weekly or monthly).
 - **Two cases, day by day:** buyers pay when their record or promise suggests; and the same, but buyers likely to be late
-  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the Today page.
+  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the Overview page.
 - **Whom to call:** the fewest, largest buyers whose due bills would cover the gap in time. Bills not yet due, disputed or
   already promised are not listed. If nothing is enough, the page says so.
 - **Not hopeful on purpose:** a late bill whose expected date has passed is not counted as coming in, and neither are
@@ -211,7 +207,7 @@ npm run dashboard         # terminal 2, then open http://localhost:3000 and sign
 ```
 The owner signs in with the business code and a PIN (`/api/owner/*`).
 
-- **Today:** the Today line (see M19), the cash warning, the calls for today, what buyers owe, likely to be late,
+- **Overview:** the Today line (see M19), the cash warning, the calls for today, what buyers owe, likely to be late,
   received in the last 30 days (books entries and gateway-confirmed payments only), days to get paid (DSO), bills past
   the MSMED 45-day limit, and how the reminders did in the last 7 days.
 - **Bills:** unpaid bills ranked by late-payment risk with the reasons, filter by risk or buyer, expected pay date,
@@ -257,7 +253,7 @@ Server values come from environment variables (see `.env.example`): `PORT`, `PUB
 
 ## M20 Voice agent
 
-Start the API and dashboard as above. The API applies the voice migration on startup. Sign in and open **More → Voice agent** or **Calls → Open voice agent**.
+Start the API and dashboard as above. The API applies the voice migration on startup. Sign in and open **Tools → Voice agent** or **Calls → Open voice agent**.
 
 1. Pick English, Hindi or Gujarati under Practice call. Play the introduction, simulate verification and try “Call me tomorrow”, “बिल गलत है” or “કાલે પૈસા આપીશ”. Use fictional replies. Speech recognition may use a browser vendor service. Typed replies and written prompts work without speech support.
 2. Choose a bill with a phone number and confirm voice permission for that buyer. Schedule two or three days before the due date or choose a future custom time in IST. For a quick test choose the next minute during working hours, wait until it passes and press **Check due calls**. The normal reminder timer checks the same queue.
@@ -269,9 +265,9 @@ Simulation is the default. For opt-in phone delivery see [M34](#m34-twilio-voice
 
 Run the local owner demo, API and dashboard from the quick start with the mock gateway. Restart the API after upgrading so it applies the migration.
 
-1. Under **More → Payments and reminders**, copy a fictional buyer's payment URL from a reminder. Open it in another tab. Anyone with the URL can act as that buyer, so keep real links private.
+1. Under **Collections → Payments & reminders**, copy a fictional buyer's payment URL from a reminder. Open it in another tab. Anyone with the URL can act as that buyer, so keep real links private.
 2. Open **Request an installment plan** on an eligible invoice. Pick two to four increasing dates from tomorrow through day 365 in India. Leave amounts blank for equal shares or enter every amount (at least ₹1 each). The last equal share absorbs rounding. The total must match the unpaid balance.
-3. Under **More → Installments**, approve the plan or decline with suggested changes. The buyer can refresh their link to read the reply and submit a revised request after a decline. A pending request does not suspend reminders. Only one request or plan can be open per invoice.
+3. Under **Collections → Installments**, approve the plan or decline with suggested changes. The buyer can refresh their link to read the reply and submit a revised request after a decline. A pending request does not suspend reminders. Only one request or plan can be open per invoice.
 4. Refresh the buyer page and pay the first installment through test checkout. The next installment appears after payment confirmation. The buyer can settle the full balance early. Payments apply to the earliest unpaid installment first.
 5. The existing reminder run checks for missed payments. An approved plan pauses reminders while current. The first missed date ends the plan and returns an unpaid invoice to **Calls**. The original invoice due date stays unchanged.
 
@@ -281,7 +277,7 @@ The cash forecast counts each unpaid installment on its agreed date (M25). Owner
 
 This is an owner-only simulator. No Meta account, API key or phone is needed. No WhatsApp messages are sent. The conversation and its effects are saved in the current database. Use the fictional TAPI demo on a local database with mock payments. Restart the API to apply the migration.
 
-1. Open **More → WhatsApp agent** and select an overdue fictional bill. Record WhatsApp consent for the demo buyer. Consent is per buyer, not per invoice.
+1. Open **Tools → WhatsApp agent** and select an overdue fictional bill. Record WhatsApp consent for the demo buyer. Consent is per buyer, not per invoice.
 2. Choose English, Hindi or Gujarati. Try **Balance** and **Send payment link**. Open the returned buyer page to pay through the mock checkout or request installments. Keep payment links private.
 3. Try **I will pay tomorrow**. Check the invoice, full balance and proposed date before confirming. Only confirmation saves an M16 promise. For other dates use **Propose date**. Existing promises and installment plans are protected.
 4. Try **I already paid** or **Wrong invoice**. The owner can reply under the flagged message. A claim alone cannot settle an invoice or open a formal dispute.
@@ -293,8 +289,8 @@ The API uses a local text classifier shared with Voice, plus explicit commands a
 
 Restart the API to apply the migration. Use the local TAPI demo with fictional documents.
 
-1. Open a buyer link from **More → Payments and reminders** in another tab. Choose **Report a problem**, select one invoice, give a reason and describe the issue. A WhatsApp dispute suggestion also points to this page. A chat classification alone does not place a hold.
-2. The owner sees the review count on **Today**. Open **More → Disputes & delivery** to review the buyer's report. The affected bill is excluded from reminder messages, collection calls, new payment links and active promises. Other bills remain eligible.
+1. Open a buyer link from **Collections → Payments & reminders** in another tab. Choose **Report a problem**, select one invoice, give a reason and describe the issue. A WhatsApp dispute suggestion also points to this page. A chat classification alone does not place a hold.
+2. The owner sees the review count on **Overview**. Open **Collections → Disputes & delivery** to review the buyer's report. The affected bill is excluded from reminder messages, collection calls, new payment links and active promises. Other bills remain eligible.
 3. Attach a delivery challan, signed acknowledgement, transport receipt or photo. The delivery records panel also accepts proof before a dispute exists. Upload PDF, JPEG or PNG within the configured upload limit (default 5 MB). Files are stored in the database and downloaded through authenticated owner routes. They are private to the business. File types are checked by header, without malware scanning.
 4. **Reply and keep paused** posts the latest update on the buyer page. **Resolve dispute** closes the review and releases any unpaid balance for normal follow-up. Refresh the original buyer page to see the response. Neither action changes the amount owed, issues a refund or marks a bill paid.
 
@@ -302,7 +298,7 @@ A dispute cancels scheduled voice calls, pending or active installment agreement
 
 ## M24 Buyer credit intelligence
 
-Restart the API to apply the credit limit migration. In **Buyers**, select **Check credit** for a buyer or open **More → Buyer credit**. Filter for early warnings, over-limit accounts or limited history. Enter a new order such as ₹5,00,000 and compare exposure before and after the suggested advance. The preview does not create orders, change invoices or contact anyone.
+Restart the API to apply the credit limit migration. In **Buyers**, select **Check credit** for a buyer or open **Insights → Buyer credit**. Filter for early warnings, over-limit accounts or limited history. Enter a new order such as ₹5,00,000 and compare exposure before and after the suggested advance. The preview does not create orders, change invoices or contact anyone.
 
 - The score uses up to six most recently paid bills in the past 180 days for this seller. It excludes bills with a dispute history. Fewer than three qualifying bills gives **Limited history** with no score or suggested limit.
 - From 100, subtract 50 times the fraction paid late (rounded), up to 30 points for days overdue on the oldest undisputed open bill, and 10 per distinct missed promise date in 90 days (maximum 20). Missed installments use M21's broken promise records.
@@ -323,7 +319,7 @@ Open **Cash** and enter your current balance if prompted. Under **What if buyers
 
 Run `npm ci` from the repository root for PDFKit and the bundled Noto fonts. Restart the API and dashboard. No migration or external PDF service is required.
 
-1. Open **Bills → Recovery file** on an unpaid invoice, or go to **More → Recovery assistant**, choose an invoice and select **Review bill**. The oldest due date appears first.
+1. Open **Bills → Recovery file** on an unpaid invoice, or go to **Collections → Recovery assistant**, choose an invoice and select **Review bill**. The oldest due date appears first.
 2. Check the outstanding balance, payment dates, reminders, promises, installment plans and dispute history. The suggested next step uses the recorded status and missed commitments. An open dispute takes priority.
 3. Add proof under **Disputes & delivery**, then reopen the bill. **Download draft PDF** reads a fresh snapshot. Verify the amounts and evidence references before sharing. Keep downloaded copies private.
 
@@ -333,7 +329,7 @@ Generating a file does not contact the buyer, change collection status or file a
 
 ## M27 Ask Rinmukti
 
-Open **Today → Ask Rinmukti** or **More → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
+Open **Overview → Ask Rinmukti** or **Workspace → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
 
 - **Who should I call?** shows up to five distinct buyers from Calls in oldest-task order. Each answer links to the specific task and shows that bill’s balance. Buyers without a phone or with an opt-out or voice stop are excluded. Disputed bills and active promises stay off the list. The owner must still check timing and consent.
 - **How much is overdue?** uses the full dashboard total, including overdue disputed and promised bills. It links to the five largest overdue buyer balances. Bills due today are excluded.
@@ -346,7 +342,7 @@ The assistant matches supported question patterns. Each question stands alone. U
 
 Run `npm ci` at the repository root and restart the API and dashboard. No database migration or cloud OCR key is required. The API host needs Tesseract with English data for scans, plus Poppler (`pdfinfo`, `pdftoppm`) for PDFs. On macOS use `brew install tesseract poppler`. On Debian or Ubuntu use `sudo apt install tesseract-ocr tesseract-ocr-eng poppler-utils`. Spreadsheet imports work without these commands.
 
-Open **More → Upload bills**. The page links to three fictional examples. Use a demo business for testing because saving creates real entries in the selected business and updates reminder plans.
+Open **Tools → Upload bills**. The page links to three fictional examples. Use a demo business for testing because saving creates real entries in the selected business and updates reminder plans.
 
 - **Invoice PDF** — Upload one unpaid INR invoice per single-page PDF, JPEG or PNG. Use a clear, upright image with English labels. The default file limit is 5 MB and the photo limit is 32 megapixels. Inspect the extracted text and correct the buyer, bill number, dates, total and amount still owed. The sample has ₹52,500.50 total and ₹40,000.25 outstanding. Choose **Check invoice**, verify the normalized number and amounts, then **Save reviewed bill**. Editing any field requires another check.
 - **Tally CSV** — Export Bills Receivable with one row per bill. Check reference number, party, date, due date, opening amount and pending amount. The sample has two bills and ₹52,400.25 outstanding.
@@ -358,7 +354,7 @@ These are sample export layouts. Live Tally and Zoho account sync is a separate 
 
 ## M29 Daily business briefing
 
-Restart the API to apply the briefing migration. Open **Today → Daily briefing** or **More → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
+Restart the API to apply the briefing migration. Open **Overview → Daily briefing** or **Workspace → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
 
 - **Try it now.** Select **Save to mock outbox**, then expand the entry. A manual save uses today’s slot, even when automatic generation is off. Refresh after recording a payment to compare the live figures with the unchanged saved summary.
 - **Schedule it.** On a day without an entry, select **Generate daily**, choose a time in India and save the schedule. The default is off with 09:00 IST preselected. For a quick test, choose an earlier time today, wait one minute and refresh. Clear the checkbox and save to pause future runs.
@@ -501,3 +497,11 @@ npm run release:probe -- --api https://api.example.org --dashboard https://app.e
 Add `--scheduler` to require recent successful scheduled work when using Supabase Cron. Without that flag the report explicitly skips scheduling. Use `npm run --silent release:probe -- --api https://api.example.org --dashboard https://app.example.org --scheduler --json` for automation. Exit codes are 0 for checks passed, 1 for a failed check and 2 for invalid arguments.
 
 The check uses anonymous GET requests only. It reads no project environment file, submits no PIN, follows no redirects and never invokes the scheduler tick. It checks API health, database readiness, rejection of anonymous owner requests and the API origin embedded in the dashboard login form. It does not verify a signed-in session or delivery to a buyer. See [deployment troubleshooting](deploy/README.md#m38-deployment-checks).
+
+## M39 Owner dashboard redesign
+
+Sign in with a demo business. Overview links to outstanding bills, overdue buyers, payments and the cash cycle. Upload bills and Ask Rinmukti are available beside the date. Use the sidebar or mobile menu for all 17 destinations. Press Cmd+K or Ctrl+K to find a page by name. Use the moon or sun to change theme and the account menu to sign out.
+
+The shared styles live in [system.css](apps/dashboard/app/system.css) and [globals.css](apps/dashboard/app/globals.css). Reuse the theme variables for text, surface, status and chart colors. Pair status colors with explicit text. Use the shared [Icon](apps/dashboard/components/Icon.tsx) and label icon-only buttons. For responsive records give each table cell a data-label matching the column heading.
+
+For review, open Bills and Buyers at 390px and check that amounts and actions fit each record. Check the collection outlook in both views, open the page finder with the keyboard and dismiss it with Escape. Verify sign-in, theme persistence and sign-out before sharing a demo. The buyer payment pages are served separately by the API.

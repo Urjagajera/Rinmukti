@@ -62,7 +62,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      <div className="sheet scroll-x">
+      <div className="sheet records receivables">
         <table>
           <thead>
             <tr>
@@ -77,26 +77,26 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           <tbody>
             {items.map((i) => (
               <tr key={i.invoiceId}>
-                <td>
+                <td data-label="Bill">
                   {i.invoiceNumber}
                   <div><Link href={`/recovery?invoice=${i.invoiceId}`}>Recovery file</Link></div>
                   <div className="hint">{i.promisedOn ? `Promised by ${day(i.promisedOn)}` : (STATUS_LABEL[i.status] ?? i.status)}</div>
                 </td>
-                <td>
+                <td data-label="Buyer">
                   <Link href={`/receivables?buyer=${encodeURIComponent(i.buyerCode)}`}>{i.buyerName}</Link>
                   <div className="hint">{i.buyerCity}</div>
                 </td>
-                <td className="num">{inr(i.outstanding)}</td>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td data-label="Owed" className="num">{inr(i.outstanding)}</td>
+                <td data-label="Due" style={{ whiteSpace: "nowrap" }}>
                   {day(i.dueDate)}
                   <div><DueTag daysToDue={i.daysToDue} /></div>
                 </td>
-                <td>
+                <td data-label="Payment risk">
                   <BandStatus band={i.band} />
                   <span className="hint"> score {i.score.toFixed(0)} / 100</span>
                   <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => r.text).join("; ")}</div>
                 </td>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td data-label="Expected" style={{ whiteSpace: "nowrap" }}>
                   {day(i.expectedPayDate)}
                   <div className="hint">
                     {i.statutoryDueDate ? `Legal limit ${day(i.statutoryDueDate)}` : "No legal limit"}
@@ -107,7 +107,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
             ))}
             {items.length === 0 && (
               <tr>
-                <td colSpan={5} className="hint">
+                <td colSpan={6} className="hint">
                   No unpaid bills here.
                 </td>
               </tr>

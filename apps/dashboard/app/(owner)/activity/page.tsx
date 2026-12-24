@@ -33,7 +33,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <div className="topbar">
         <div>
           <h1>Payments and reminders</h1>
-          <p className="sub">Money in, newest first, and the messages buyers received.</p>
+          <p className="sub">Payments and simulated messages. SMS and WhatsApp reminders stay in the demo outbox.</p>
         </div>
         <form action={runNow}>
           <button type="submit">Send due reminders now</button>
@@ -43,7 +43,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       {sp.sent !== undefined && (
         <div className={`banner ${Number(sp.sent) ? "good" : "warning"}`}>
           {Number(sp.sent)
-            ? `${sp.sent} messages sent, covering ${sp.covered} invoices.`
+            ? `${sp.sent} messages recorded, covering ${sp.covered} invoices.`
             : "No message went out: nothing was due, or every buyer with a due reminder was already messaged today."}
           {Number(sp.waiting) > 0 &&
             ` ${sp.waiting} buyers wait for allowed hours${sp.next ? ` (next at ${ist(sp.next)} IST)` : ""}.`}
@@ -104,8 +104,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <div className="card">
-          <h2>Reminders sent</h2>
-          {messages.length === 0 && <p className="hint">No reminders sent yet.</p>}
+          <h2>Reminder outbox</h2>
+          {messages.length === 0 && <p className="hint">No reminders recorded yet.</p>}
           <div style={{ display: "grid", gap: 12 }}>
             {messages.map((m, k) => (
               <div key={k} style={{ borderBottom: "1px solid var(--grid)", paddingBottom: 10 }}>

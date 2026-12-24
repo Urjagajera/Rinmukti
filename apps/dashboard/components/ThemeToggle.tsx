@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./Icon";
 import { useState } from "react";
 
 export const THEME_COOKIE = "rmk_theme";
@@ -10,8 +11,7 @@ export function ThemeToggle({ initial }: { initial: "light" | "dark" }) {
   return (
     <button
       type="button"
-      className="ghost"
-      style={{ padding: "4px 10px" }}
+      className="icon-btn"
       aria-label={`Switch to ${next} theme`}
       onClick={() => {
         document.documentElement.dataset.theme = next;
@@ -19,7 +19,7 @@ export function ThemeToggle({ initial }: { initial: "light" | "dark" }) {
         setTheme(next);
       }}
     >
-      {next === "dark" ? "Dark theme" : "Light theme"}
+      <Icon name={next === "dark" ? "moon" : "sun"} size={19} />
     </button>
   );
 }

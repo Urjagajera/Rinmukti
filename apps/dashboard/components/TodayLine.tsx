@@ -1,23 +1,34 @@
+"use client";
+import { useState } from "react";
+import { Icon } from "./Icon";
 import { day } from "@/components/owner";
-import { inr, inrWords } from "@/lib/format";
+import { inr } from "@/lib/format";
 import type { OwnerOverview } from "@/lib/ownerTypes";
 
-const PLOT = 150;
+const PLOT = 152;
 
 /**
  * Late money left of today (oldest furthest away), coming money right of it, on one scale.
  * Every bill is on one side only: past its due date it is late, whatever date it is expected.
  */
 export function TodayLine({ o }: { o: OwnerOverview }) {
+  const [table, setTable] = useState(false);
   const late = o.ageing.slice(1).reverse();
   const coming = o.expectedByWeek;
   const comingTotal = coming.reduce((s, w) => s + w.amount, 0);
   const later = Math.max(0, o.summary.outstanding - o.summary.overdue - comingTotal);
   const max = Math.max(1, ...late.map((b) => b.amount), ...coming.map((w) => w.amount));
+  const scale = Math.pow(10, Math.floor(Math.log10(max / 4)));
+  const step = Math.max(1, Math.ceil(max / 4 / scale) * scale);
+  const tick = (value: number) => {
+    if (value >= 1e5) return inr(value, {compact:true, digits:1}).replace(".0 "," ").replace(" L","L").replace(" Cr","Cr");
+    if (value >= 1000) return "₹" + value / 1000 + "k";
+    return "₹" + value;
+  };
   const bars = [
     ...late.map((b) => ({
       kind: "late" as const,
-      label: b.bucket.replace(/ days late$/, "").replace("–", " to "),
+      label: b.bucket.replace(/ days late$/, "").replace("Over 60","60+"),
       full: b.bucket,
       amount: b.amount,
       note: `${b.invoices} ${b.invoices === 1 ? "bill" : "bills"}`,
@@ -30,26 +41,26 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
       note: "",
     })),
   ];
-  const cols = { gridTemplateColumns: `repeat(${late.length}, minmax(36px, 1fr)) 2px repeat(${coming.length}, minmax(36px, 1fr))` };
+  const cols = { gridTemplateColumns: `repeat(${late.length}, minmax(0, 1fr)) 2px repeat(${coming.length}, minmax(0, 1fr))` };
   const withLine = <T,>(cells: T[], line: T) => [...cells.slice(0, late.length), line, ...cells.slice(late.length)];
 
   return (
-    <section aria-label="Late and coming money">
-      <div className="sides">
-        <div>
-          <p>
-            <i className="key late" aria-hidden /> Late
-          </p>
-          <strong>{inrWords(o.summary.overdue)}</strong>
-        </div>
-        <div className="right">
-          <p>
-            <i className="key come" aria-hidden /> Coming in {coming.length} {coming.length === 1 ? "week" : "weeks"}
-          </p>
-          <strong>{inrWords(comingTotal)}</strong>
+    <section className="card outlook" aria-label="Late and coming money">
+      <div className="section-title">
+        <h2>Collection outlook</h2>
+        <div className="switcher">
+          <button aria-label="Show as chart" aria-pressed={!table} onClick={()=>setTable(false)}><Icon name="bars" size={17}/></button>
+          <button aria-label="Show as table" aria-pressed={table} onClick={()=>setTable(true)}><Icon name="table" size={16}/></button>
         </div>
       </div>
-      <div className="line-scroll">
+      <div className="legend">
+        <span><i className="key late"/>Overdue <b>{inr(o.summary.overdue,{compact:true})}</b></span>
+        <span><i className="key come"/>Expected <b>{inr(comingTotal,{compact:true})}</b></span>
+      </div>
+      {!table ? <div className="line-scroll">
+        <div className="axis-grid" aria-hidden>
+          {[4,3,2,1,0].map(m=><span key={m}>{tick(step*m)}</span>)}
+        </div>
         <div className="line-plot" style={cols}>
           {withLine(
             bars.map((b) => (
@@ -60,12 +71,11 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
                   {b.full}
                   {b.note && ` · ${b.note}`}
                 </span>
-                <span className="val">{b.amount > 0 ? inr(b.amount, { compact: true, digits: 1 }).replace("₹", "") : "0"}</span>
-                <span className="bar" style={{ height: b.amount > 0 ? Math.max(3, Math.round((b.amount / max) * PLOT)) : 0 }} />
+                <span className="bar" style={{ height: b.amount > 0 ? Math.max(3, Math.round((b.amount / (step * 4)) * PLOT)) : 0 }} />
               </div>
             )),
             <div key="today" className="today">
-              <span>Today, {day(o.asOf)}</span>
+              <span>Today</span>
             </div>,
           )}
         </div>
@@ -79,9 +89,7 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
           <span>Days late</span>
           <span>Week from</span>
         </div>
-      </div>
-      <details>
-        <summary>Show as table</summary>
+      </div> : (
         <table style={{ marginTop: 8 }}>
           <thead>
             <tr>
@@ -100,11 +108,11 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
             ))}
           </tbody>
         </table>
+      )}
+      <details><summary>How estimates work</summary>
+        <p className="hint">Expected collections cover the next {coming.length} weeks, based on payment history and promises. Overdue bills are excluded.
+        {later >= 1 && ` Another ${inr(later, { compact: true })} is expected later or has no estimated date.`}</p>
       </details>
-      <p className="hint" style={{ marginTop: 8 }}>
-        Coming money is an estimate from each buyer&apos;s past payments and promises. Late bills are never counted as coming.
-        {later >= 1 && ` Another ${inr(later, { compact: true })} is not late yet but expected later, or has no date we can estimate.`}
-      </p>
     </section>
   );
 }

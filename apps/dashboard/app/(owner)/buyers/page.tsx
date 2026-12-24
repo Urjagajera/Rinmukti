@@ -47,7 +47,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
       </div>
       {sp.saved && <div className="banner good">{sp.saved}: saved. The change is in the audit log.</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
-      <div className="sheet scroll-x">
+      <div className="sheet records buyers">
         <table>
           <thead>
             <tr>
@@ -64,7 +64,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           <tbody>
             {buyers.map((b) => (
               <tr key={b.buyerCode}>
-                <td>
+                <td data-label="Buyer">
                   <Link href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`}><strong>{b.name}</strong></Link>
                   <div className="hint">
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
@@ -83,23 +83,23 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                     </form>
                   </details>
                 </td>
-                <td className="num">
+                <td data-label="Owed" className="num">
                   {inr(b.outstanding)}
                   <div className="hint">{b.openInvoices} open</div>
                 </td>
-                <td className="num">{b.overdue ? <span className="late-tag">{inr(b.overdue)}</span> : "—"}</td>
-                <td>
+                <td data-label="Overdue" className="num">{b.overdue ? <span className="late-tag">{inr(b.overdue)}</span> : "—"}</td>
+                <td data-label="Risk">
                   <BandStatus band={b.worstBand} />
                 </td>
-                <td className="num">{b.paidLast90Days ? inr(b.paidLast90Days) : "—"}</td>
-                <td style={{ whiteSpace: "nowrap" }}>{day(b.lastMessageOn)}</td>
-                <td>
+                <td data-label="Paid, 90 days" className="num">{b.paidLast90Days ? inr(b.paidLast90Days) : "—"}</td>
+                <td data-label="Last reminder" style={{ whiteSpace: "nowrap" }}>{day(b.lastMessageOn)}</td>
+                <td data-label="Reminders">
                   <div className="hint" style={{ marginBottom: 4 }}>
                     {b.optedOut ? "Stopped (buyer asked)" : "On"}
                   </div>
                   <Toggle code={b.buyerCode} field="optedOut" on={b.optedOut} onLabel="Turn back on" offLabel="Stop" />
                 </td>
-                <td>
+                <td data-label="WhatsApp">
                   <div className="hint" style={{ marginBottom: 4 }}>
                     {b.whatsappOptIn ? "Consent given" : "SMS only"}
                   </div>

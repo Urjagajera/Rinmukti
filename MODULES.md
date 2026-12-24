@@ -49,4 +49,5 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M36 | [Supabase Cron and reliable scheduled execution](deploy/README.md#m36-supabase-cron) | 30 | Local implementation | Hosted activation pending |
 | M37 | [Demo release checks](README.md#m37-demo-release-checks) | 30 | Local implementation | Hosted verification pending |
 | M38 | [Read-only deployment verification](README.md#m38-read-only-deployment-verification) | 30 | Local implementation | Hosted checks pending |
+| M39 | [Owner dashboard redesign](README.md#m39-owner-dashboard-redesign) | 30 | Local implementation | Ready for team review |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

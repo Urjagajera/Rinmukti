@@ -1,7 +1,8 @@
+import { Icon, type SymbolName } from "@/components/Icon";
 import Link from "next/link";
 import { CashPanel, contactText, day, daysBetween, DueTag, lateText } from "@/components/owner";
 import { TodayLine } from "@/components/TodayLine";
-import { inr, inrWords, pct } from "@/lib/format";
+import { inr, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
 import type { CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 
@@ -20,14 +21,35 @@ export default async function OwnerOverviewPage() {
   const f = cash.forecast;
   const daysLate = (due: string) => daysBetween(due, o.asOf);
 
+  const metric = (label: string, value: string, caption: string, icon: SymbolName, href: string) => (
+    <Link href={href} className="metric">
+      <span>{label}<i><Icon name={icon} size={19}/></i></span>
+      <strong>{value}</strong><small>{caption}</small>
+    </Link>
+  );
+  const date = new Date(o.asOf + "T00:00:00Z").toLocaleDateString("en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  });
+
   return (
     <>
-      <h1 className="sr-only">Today</h1>
-      <p style={{ margin: "0 0 14px" }}><Link href="/ask">Ask Rinmukti →</Link> {" · "}<Link href="/briefing">Daily briefing →</Link></p>
+      <div className="page-intro">
+        <div><h1>Overview</h1><p className="sub">{date}</p></div>
+        <div className="quick">
+          <Link className="button ghost" href="/upload"><Icon name="upload"/>Upload bills</Link>
+          <Link className="button" href="/ask"><Icon name="spark"/>Ask Rinmukti</Link>
+        </div>
+      </div>
+      <div className="metrics">
+        {metric("Outstanding", inr(s.outstanding), s.openInvoices + " open bills", "wallet", "/receivables")}
+        {metric("Overdue", inr(s.overdue), o.ageing.slice(1).reduce((n,b)=>n+b.invoices,0) + " overdue bills", "clock", "/buyers")}
+        {metric("Received", inr(o.received.last30Days), "In the last 30 days", "received", "/activity")}
+        {metric("Days to get paid", s.dso === null ? "—" : s.dso.toFixed(0) + " days", "Based on " + s.dsoPeriodDays + " days of sales", "calendar", "/cash-cycle")}
+      </div>
       {o.openDisputes > 0 && <div className="banner"><Link href="/disputes">
         Review {o.openDisputes} open {o.openDisputes === 1 ? "dispute" : "disputes"} →
       </Link> Collections are paused for these bills.</div>}
-      <TodayLine o={o} />
+
 
       {f && f.level !== "ok" && <CashPanel f={f} href="/cash" />}
       {!f && (
@@ -41,25 +63,29 @@ export default async function OwnerOverviewPage() {
         </p>
       )}
 
-      <section style={{ marginTop: 28 }}>
-        <h2>Calls for today</h2>
+      <div className="overview-grid">
+        <TodayLine o={o} />
+        <section className="card priorities">
+          <div className="section-title"><h2>Calls for today <span className="count">{tasks.length}</span></h2>
+            <Link href="/tasks">View all <Icon name="arrow" size={15}/></Link>
+          </div>
         {tasks.length === 0 ? (
           <p className="hint">Nothing waiting for you. Reminders are doing their part.</p>
         ) : (
           <ul className="todo">
             {tasks.slice(0, CALLS_SHOWN).map((t) => (
               <li key={t.reminderId}>
-                <div>
-                  <strong>{t.buyerName}</strong> <span className="hint">{t.invoiceNumber}</span>
-                  <br />
+                <span aria-hidden className="avatar">{t.buyerName.split(/\s+/).slice(0,2).map(word=>word[0]).join("")}</span>
+                <div title={t.invoiceNumber}>
+                  <strong>{t.buyerName}</strong>
                   <span className="late-tag">
                     {t.missedPromise ? `Missed the promised ${day(t.missedPromise)}` : lateText(daysLate(t.dueDate))}
                   </span>
                 </div>
                 <span className="amt">{inr(t.outstanding)}</span>
                 {t.buyerPhone ? (
-                  <a className="button ghost" href={`tel:${t.buyerPhone}`} aria-label={`Call ${t.buyerName}`}>
-                    Call
+                  <a className="call-btn" href={`tel:${t.buyerPhone}`} aria-label={`Call ${t.buyerName}`}>
+                    <Icon name="phone" size={16}/>
                   </a>
                 ) : (
                   <Link className="button ghost" href="/buyers" aria-label={`Add a phone number for ${t.buyerName}`}>
@@ -70,53 +96,13 @@ export default async function OwnerOverviewPage() {
             ))}
           </ul>
         )}
-        {tasks.length > 0 && (
-          <p style={{ margin: "4px 0 0" }}>
-            <Link href="/tasks">{tasks.length > CALLS_SHOWN ? `See all ${tasks.length} and note what you did` : "Note what you did"}</Link>
-          </p>
-        )}
-      </section>
-
-      <dl className="facts">
-        <div>
-          <dt>Buyers owe you</dt>
-          <dd>
-            <b>{inrWords(s.outstanding)}</b>
-            <span>{s.openInvoices} open bills</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Likely to be late</dt>
-          <dd>
-            <b>{inrWords(s.atRisk)}</b>
-            <span>{top.items.length} bills flagged</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Received, last 30 days</dt>
-          <dd>
-            <b>{inrWords(o.received.last30Days)}</b>
-            <span>{inr(o.received.viaGateway30Days, { compact: true })} through reminder links</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Days to get paid</dt>
-          <dd>
-            <b>{s.dso === null ? "—" : `${s.dso.toFixed(0)} days`}</b>
-            <span>Last {s.dsoPeriodDays} days of sales</span>
-          </dd>
-        </div>
-      </dl>
-      {o.pastStatutory.invoices > 0 && (
-        <p className="hint">
-          {o.pastStatutory.invoices} bills ({inr(o.pastStatutory.amount)}) are past the MSMED Act 45-day limit: the buyer owes
-          interest under s.16 and you can file a case on the MSME Online Dispute Resolution (ODR) portal.
-        </p>
-      )}
-
-      <section className="grid two" style={{ marginTop: 16 }}>
+        <Link className="brief-link" href="/briefing"><Icon name="file" size={17}/>Daily briefing<Icon name="arrow" size={16}/></Link>
+        </section>
+      </div>
+      <section className="grid two overview-lower">
         <div className="card scroll-x">
-          <h2>Likely to be late</h2>
+          <div className="section-title"><h2>Likely to be late</h2><Link href="/receivables?band=HIGH">View all <Icon name="arrow" size={15}/></Link></div>
+          <p className="hint">{inr(s.atRisk)} across {top.items.length} flagged bills</p>
           {top.items.length === 0 ? (
             <p className="hint">No invoice is flagged right now.</p>
           ) : (
@@ -149,18 +135,14 @@ export default async function OwnerOverviewPage() {
               </tbody>
             </table>
           )}
-          {top.items.length > 6 && (
-            <p style={{ marginTop: 8 }}>
-              <Link href="/receivables?band=HIGH">See all {top.items.length}</Link>
-            </p>
-          )}
         </div>
         <div className="card">
           <h2>Reminders and promises</h2>
+          <p className="hint">{inr(o.received.viaGateway30Days)} via payment links in the last 30 days</p>
           <table>
             <tbody>
               <tr>
-                <td>Messages sent, last 7 days</td>
+                <td>Reminders recorded, last 7 days</td>
                 <td className="num">{r.messages7Days}</td>
               </tr>
               <tr>
@@ -197,11 +179,16 @@ export default async function OwnerOverviewPage() {
             </tbody>
           </table>
           <p className="hint" style={{ marginTop: 8 }}>
-            Reminders go out only {contactText(settings.contact)}, with every due invoice in one message.{" "}
+            Reminders follow these contact hours {contactText(settings.contact)}, with every due invoice in one message.{" "}
             <Link href="/activity">See messages</Link> · <Link href="/settings">Change the rules</Link>
           </p>
         </div>
       </section>
+      {o.pastStatutory.invoices > 0 && (
+        <div className="banner warning">
+          {o.pastStatutory.invoices} bills ({inr(o.pastStatutory.amount)}) are past the 45-day threshold. <Link href="/recovery">Review recovery options</Link>
+        </div>
+      )}
     </>
   );
 }

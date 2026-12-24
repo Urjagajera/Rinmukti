@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 /** Less-used pages and account actions. Closes on a page change, a click elsewhere, or Escape. */
-export function MoreMenu({ children }: { children: React.ReactNode }) {
+export function MoreMenu({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   const box = useRef<HTMLDetailsElement>(null);
   const path = usePathname();
   useEffect(() => {
@@ -27,7 +27,7 @@ export function MoreMenu({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <details className="more" ref={box}>
-      <summary>More</summary>
+      <summary aria-label="Account menu">{label}</summary>
       <div className="more-panel">{children}</div>
     </details>
   );

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Bricolage_Grotesque, Mukta } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import "./globals.css";
+import "./system.css";
 
 // Downloaded once at build time and served by this app: no request to Google from the browser.
 const display = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-display" });
-const body = Mukta({ weight: ["400", "500", "600", "700"], subsets: ["latin", "latin-ext", "devanagari"], variable: "--font-body" });
+const body = DM_Sans({ weight: ["400", "500", "600", "700"], subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
   title: "Rinmukti",
