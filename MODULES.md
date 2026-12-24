@@ -67,3 +67,15 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M46 | [Authentication, registration and onboarding](docs/07-next-milestones.md#m46) | M39 | feat/m40-m48 | Ready for review |
 | M47 | [Multilingual interface and mobile polish](docs/07-next-milestones.md#m47) | M39 | feat/m40-m48 | Ready for review |
 | M48 | [Production testing and deployment](docs/07-next-milestones.md#m48) | M32, M36–M38 and selected release features | feat/m40-m48 | Local rehearsal done. Hosted checks pending |
+
+## Business platform
+
+[Plan, roles and acceptance checks](docs/09-business-platform-plan.md) · Proposed on 24 December 2026. Confirm the three open decisions in the plan before starting M49.
+
+| Module | Scope | Depends on | Owner / PR | Status |
+|---|---|---|---|---|
+| M49 | [Members and roles](docs/09-business-platform-plan.md#m49) | M46 | Open | Proposed |
+| M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | Open | Proposed |
+| M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 | Open | Proposed |
+| M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
+| M53 | [Real delivery and payments](docs/09-business-platform-plan.md#m53) | Provider accounts | Open | Proposed |
