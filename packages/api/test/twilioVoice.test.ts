@@ -10,7 +10,7 @@ import { createTwilioVoice } from "../src/twilioVoice";
 
 const db = fromPglite(new PGlite());
 const env = {
-  VOICE_PROVIDER: "twilio", ALLOW_PAID_PROVIDERS: "on", TWILIO_ACCOUNT_SID: "AC" + "a".repeat(32),
+  VOICE_PROVIDER: "twilio", TWILIO_SPEECH: "on", ALLOW_PAID_PROVIDERS: "on", TWILIO_ACCOUNT_SID: "AC" + "a".repeat(32),
   TWILIO_AUTH_TOKEN: "fixture", TWILIO_FROM_NUMBER: "+12025550123", TWILIO_ALLOWED_NUMBERS: "+919876543210",
   PUBLIC_BASE_URL: "https://api.example.org",
 };
@@ -34,6 +34,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   now = early;
+  await db.exec("delete from provider_spend");
   dial.mockClear();
   seq++;
   const row = (await db.query<{ id: number; buyer: number }>(
@@ -47,11 +48,11 @@ beforeEach(async () => {
 });
 afterAll(async () => { await db.close(); });
 
-function schedule(delivery?: string) {
-  return request("voice", { action: "schedule", invoice, language: "gu", days: 2, time: "11:00", consent: true, delivery });
+function schedule(delivery?: string, speech = false, language = "gu") {
+  return request("voice", { action: "schedule", invoice, speech, language, days: 2, time: "11:00", consent: true, delivery });
 }
-async function plan() {
-  const r = await schedule("twilio");
+async function plan(speech = false, language = "gu") {
+  const r = await schedule("twilio", speech, language);
   expect(r.status).toBe(200);
   now = at;
   return ((await r.json()) as { id: number }).id;
@@ -165,4 +166,109 @@ it("releases a confirmed rejection and keeps provider errors private", async () 
   expect((await state(id)).reason).toContain("rejected");
   expect((await db.query("select charged_micros::int as charged from provider_spend where request_id=$1", ["voice:" + id])).rows)
     .toEqual([{ charged: 0 }]);
+});
+
+async function startSpeech(language = "en") {
+  const id = await plan(true, language);
+  await dispatchVoice(db, seller, at, voice);
+  const menu = await (await callback(id, "answer")).text();
+  expect(menu).toContain('input="dtmf"');
+  expect(menu).toContain("/menu");
+  expect(menu).not.toContain('input="dtmf speech"');
+  const listen = await (await callback(id, "menu", { Digits: "3" })).text();
+  expect(listen).toContain('input="dtmf speech"');
+  expect(listen).toContain('language="' + language + '-IN"');
+  expect(listen).toContain("/listen");
+  return id;
+}
+
+it.each([
+  ["en", "I already paid", "yes", "paid_claim"],
+  ["hi", "बिल गलत है", "हाँ", "dispute"],
+  ["gu", "કાલે પૈસા આપીશ", "હા", "promise"],
+  ["en", "call me later", "yes", "callback"],
+  ["en", "I need more time", "yes", "human"],
+])("confirms %s speech, creates one review task and never saves the transcript (%s)", async (lang, text, yes, outcome) => {
+  const id = await startSpeech(lang!);
+  const fields = { SpeechResult: text!, Confidence: "0.93" };
+  expect((await callback(id, "listen", fields, false)).status).toBe(403);
+  const confirm = await (await callback(id, "listen", fields)).text();
+  expect(confirm).toContain("/confirm");
+  expect((await state(id)).outcome).toBeNull();
+  expect(await (await callback(id, "listen", fields)).text()).not.toContain("Gather");
+  for (let attempt = 0; attempt < 2; attempt++)
+    await callback(id, "confirm", { SpeechResult: yes! });
+  expect((await state(id)).outcome).toBe(outcome);
+  expect((await getOwnerTasks(db, seller)).filter(t => t.invoiceNumber === "B" + seq)).toHaveLength(1);
+  expect((await db.query("select status, amount_paid::int paid from invoices where id=$1", [invoice])).rows)
+    .toEqual([{ status: "open", paid: 0 }]);
+  const saved = await db.query("select * from voice_calls where id=$1", [id]);
+  expect(saved.rows[0]?.speech_intent).toBeNull();
+  expect(JSON.stringify(saved.rows)).not.toContain(text);
+  expect(JSON.stringify((await db.query("select payload from audit_log")).rows)).not.toContain(text);
+  expect((await db.query("select reserved_micros::int amount from provider_spend")).rows).toEqual([{ amount: 160000 }]);
+});
+
+it("does not start recognition without consent and never upgrades a keypad-only job", async () => {
+  expect((await schedule("simulated", true)).status).toBe(409);
+  const id = await plan(true);
+  await dispatchVoice(db, seller, at, voice);
+  for (const event of ["listen", "confirm", "digits"])
+    await callback(id, event, { SpeechResult: "stop calling", Digits: "9" });
+  expect((await state(id)).outcome).toBeNull();
+  await callback(id, "menu", { Digits: "1" });
+  expect((await state(id)).outcome).toBe("acknowledged");
+});
+
+it("gives uncertain replies a keypad exit and does not treat silence as acceptance", async () => {
+  const id = await startSpeech();
+  const fallback = await (await callback(id, "listen", { SpeechResult: "I already paid", Confidence: "0.1" })).text();
+  expect(fallback).toContain('input="dtmf"');
+  expect(fallback).toContain("/fallback");
+  await callback(id, "fallback", {});
+  expect((await state(id)).outcome).toBeNull();
+});
+
+it("accepts a verbal stop immediately and blocks future calls", async () => {
+  const id = await startSpeech("hi");
+  await callback(id, "listen", { SpeechResult: "कॉल बंद करो" });
+  expect((await state(id)).outcome).toBe("stop");
+  expect((await db.query("select voice_stopped from buyers where id=$1", [buyer])).rows[0]?.voice_stopped).toBe(true);
+});
+
+it("leaves declined interpretations unconfirmed", async () => {
+  const id = await startSpeech();
+  await callback(id, "listen", { SpeechResult: "wrong invoice" });
+  await callback(id, "confirm", { SpeechResult: "No." });
+  await callback(id, "confirm", { Digits: "1" });
+  expect((await state(id)).outcome).toBeNull();
+  expect((await getOwnerTasks(db, seller)).some(t => t.invoiceNumber === "B" + seq)).toBe(false);
+});
+
+it("blocks dialing when the speech reserve would exceed the daily cap", async () => {
+  const id = await plan(true);
+  const limited = createTwilioVoice(db, providerConfig({ ...env, TWILIO_DAILY_USD: "0.15" }), env, dial);
+  await dispatchVoice(db, seller, at, limited);
+  expect((await state(id)).state).toBe("skipped");
+  expect(dial).not.toHaveBeenCalled();
+});
+
+it("clears pending claims after hangup and ignores late confirmations", async () => {
+  const id = await startSpeech();
+  await callback(id, "listen", { SpeechResult: "payment done" });
+  await callback(id, "status");
+  await callback(id, "confirm", { SpeechResult: "yes" });
+  const { rows } = await db.query("select state, speech_intent, outcome from voice_calls where id=$1", [id]);
+  expect(rows[0]).toEqual({ state: "closed", speech_intent: null, outcome: null });
+});
+
+it("requires explicit enablement, preserves keypad delivery and rejects an unsafe turn reserve", async () => {
+  expect(() => providerConfig({ ...env, TWILIO_SPEECH_PER_TURN_USD: "0.001" })).toThrow("reserved");
+  const off = createTwilioVoice(db, providerConfig({ ...env, TWILIO_SPEECH: "off" }), env, dial)!;
+  const id = await plan(true);
+  await dispatchVoice(db, seller, at, off);
+  const menu = await (await callback(id, "answer")).text();
+  expect(menu).toContain("/digits");
+  expect(menu).not.toContain("/menu");
+  expect((await db.query("select reserved_micros::int amount from provider_spend")).rows).toEqual([{ amount: 100000 }]);
 });

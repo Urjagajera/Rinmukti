@@ -248,12 +248,12 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/voice", async c => c.json({ ...await voiceDesk(db,c.get("owner").sellerId), twilio: Boolean(opts.voice) }));
+  o.get("/api/owner/voice", async c => c.json({ ...await voiceDesk(db,c.get("owner").sellerId), twilio: Boolean(opts.voice), speechEnabled: opts.voice?.speechEnabled ?? false }));
   o.post("/api/owner/voice", async c => {
     const seller = c.get("owner").sellerId;
     const body = z.discriminatedUnion("action", [
       z.object({action:z.literal("run")}),
-      z.object({action:z.literal("schedule"), delivery:z.enum(["simulated","twilio"]).optional(), invoice:idParam, language:z.enum(["en","hi","gu"]),
+      z.object({action:z.literal("schedule"), speech:z.boolean().optional(), delivery:z.enum(["simulated","twilio"]).optional(), invoice:idParam, language:z.enum(["en","hi","gu"]),
         days:z.union([z.literal(2),z.literal(3),z.null()]), date:z.iso.date().optional(),
         time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), consent:z.literal(true)}),
       z.object({action:z.literal("finish"), id:idParam,

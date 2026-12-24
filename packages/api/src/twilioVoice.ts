@@ -1,4 +1,5 @@
 import twilio from "twilio";
+import { dialogueXml, nextTurn, type Intent, type Step } from "./voiceDialogue";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { appendAudit, eligibleForVoice, requestVoiceFollowUp, type Db } from "@rinmukti/db";
@@ -42,10 +43,10 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
   const send: Dial = mockDial ?? (input => client!.calls.create(input));
   const base = (id: number) => origin + "/webhooks/twilio/voice/" + id;
 
-  async function dial(id: number, phone: string) {
+  async function dial(id: number, phone: string, speech: boolean) {
     const key = "voice:" + id;
     // A worker crash or timeout must never cause a second PSTN call.
-    const reservation = allows(phone) ? await budget.reserve("twilio", key, maximum) : "disabled";
+    const reservation = allows(phone) ? await budget.reserve("twilio", key, maximum + (speech ? 2 * config.speechTurnMicros : 0)) : "disabled";
     if (reservation === "duplicate") return;
     let sid: string | null = null;
     let reason = "Twilio blocked by configuration or budget";
@@ -86,7 +87,7 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
   function register(app: Hono) {
     app.post("/webhooks/twilio/voice/:id/:event", bodyLimit({ maxSize: 16384 }), async c => {
       const { id, event } = c.req.param();
-      if (!/^[1-9]\d{0,9}$/.test(id) || !["answer", "digits", "status"].includes(event)) return c.body(null, 404);
+      if (!/^[1-9]\d{0,9}$/.test(id) || !["answer", "digits", "status", "menu", "listen", "confirm", "fallback"].includes(event)) return c.body(null, 404);
       if (!c.req.header("content-type")?.startsWith("application/x-www-form-urlencoded")) return c.body(null, 415);
       const params = new URLSearchParams(await c.req.text());
       const fields = Object.fromEntries(params);
@@ -101,8 +102,9 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
       if (event === "status" && !finalStatuses.has(status)) return c.body(null, 204);
       const result = await db.transaction(async tx => {
         const row = (await tx.query<{
+          speech_step: Step | null; speech_intent: Intent | null;
           language: Language; buyer: number; outcome: string | null; state: string; eligible: boolean;
-        }>(`select v.language,i.buyer_id::int as buyer,v.outcome,v.state,
+        }>(`select v.speech_step,v.speech_intent,v.language,i.buyer_id::int as buyer,v.outcome,v.state,
             (${eligibleForVoice} and b.phone=v.consent_phone) as eligible
           from voice_calls v join invoices i on i.id=v.invoice_id
           join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id
@@ -111,15 +113,34 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
           for update of b,i,v`, [id, fields.To, sid])).rows[0];
         if (!row) return null;
         if (row.state === "dialing") await tx.query("update voice_calls set twilio_sid=$2 where id=$1 and twilio_sid is null", [id, sid]);
+        const active = row.state === "dialing" && row.eligible && allows(fields.To!) && !row.outcome;
+        const root = base(Number(id));
         if (event === "answer") {
-          return row.state === "dialing" && row.eligible && allows(fields.To!) && !row.outcome
-            ? instructions(row.language, base(Number(id)) + "/digits") : instructions();
+          if (!active) return instructions();
+          if (!row.speech_step) return instructions(row.language, root + "/digits");
+          return row.speech_step === "menu" && config.speechEnabled
+            ? dialogueXml(row.language, root, { step: "menu" }) : instructions();
         }
-        const outcome = fields.Digits === "1" ? "acknowledged" : fields.Digits === "2" ? "human"
-          : fields.Digits === "9" ? "stop" : null;
-        if (event === "digits") {
-          if (!outcome || row.outcome) return instructions();
-          if (outcome === "human" && row.eligible) await requestVoiceFollowUp(tx, Number(id));
+        let reply = instructions();
+        let outcome: string | undefined;
+        if (event !== "status") {
+          if (row.outcome) return reply;
+          if (row.speech_step) {
+            if (event !== row.speech_step || !config.speechEnabled) return reply;
+            const turn = nextTurn(row.speech_step, row.speech_intent, fields);
+            if (!active && !(turn.step === "done" && turn.outcome === "stop")) return reply;
+            await tx.query("update voice_calls set speech_step=$2,speech_intent=$3 where id=$1",
+              [id, turn.step, turn.step === "confirm" ? turn.intent : null]);
+            reply = dialogueXml(row.language, root, turn);
+            if (turn.step !== "done" || !turn.outcome) return reply;
+            outcome = turn.outcome;
+          } else {
+            if (event !== "digits") return reply;
+            outcome = fields.Digits === "1" ? "acknowledged" : fields.Digits === "2" ? "human"
+              : fields.Digits === "9" ? "stop" : undefined;
+            if (!outcome) return reply;
+          }
+          if (outcome !== "stop" && outcome !== "acknowledged" && row.eligible) await requestVoiceFollowUp(tx, Number(id));
           if (outcome === "stop") {
             await tx.query("update buyers set voice_stopped=true where id=$1", [row.buyer]);
             await tx.query(`update voice_calls set state='cancelled',reason='Buyer stopped voice calls'
@@ -128,17 +149,17 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
           await tx.query("update voice_calls set outcome=$2 where id=$1", [id, outcome]);
         } else {
           if (row.state === "closed") return instructions();
-          await tx.query("update voice_calls set state='closed',reason=$2 where id=$1", [id, "Twilio · " + status]);
+          await tx.query("update voice_calls set state='closed',reason=$2,speech_intent=null where id=$1", [id, "Twilio · " + status]);
         }
         await appendAudit(tx, { actor: "twilio", action: "voice_" + event, entityType: "voice_call", entityId: id,
-          payload: event === "digits" ? { outcome } : { status } });
-        return instructions();
+          payload: event === "status" ? { status } : { outcome } });
+        return reply;
       });
       if (!result) return c.body(null, 403);
       if (event === "status") return c.body(null, 204);
       return c.body(result, 200, { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-store" });
     });
   }
-  return { allows, dial, register };
+  return { allows, dial, register, speechEnabled: config.speechEnabled };
 }
 export type TwilioVoice = ReturnType<typeof createTwilioVoice>;

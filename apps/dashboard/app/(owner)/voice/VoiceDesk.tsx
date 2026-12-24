@@ -14,10 +14,11 @@ type Call = {
   state: string;
   reason: string | null;
   delivery: "simulated" | "twilio";
+  speech: boolean;
   outcome: Outcome | "acknowledged" | null;
   callback: string | null;
 };
-export type Desk = { twilio: boolean; bills: Bill[]; history: Call[] };
+export type Desk = { speechEnabled: boolean; twilio: boolean; bills: Bill[]; history: Call[] };
 const stamp = (value: string) =>
   new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 const languages = (
@@ -75,6 +76,7 @@ type SpeechWindow = Window & {
 export default function VoiceDesk({ data, update }: { data: Desk; update: (body: unknown) => Promise<string> }) {
   const [busy, start] = useTransition();
   const [message, setMessage] = useState("");
+  const [speech, setSpeech] = useState(false);
   const [live, setLive] = useState(false);
   const [billId, setBillId] = useState("");
   const [offset, setOffset] = useState("3");
@@ -117,6 +119,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
           reset(null, lang);
           setBillId("");
           setLive(false);
+          setSpeech(false);
         }
       } catch {
         setMessage("Could not confirm the change. Refresh before trying again.");
@@ -218,6 +221,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
               {
                 action: "schedule",
                 delivery: live ? "twilio" : "simulated",
+                speech: live && speech,
                 invoice: Number(f.get("invoice")),
                 language: f.get("lang"),
                 days: offset ? Number(offset) : null,
@@ -234,7 +238,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
             <>
               <label>
                 Open bill
-                <select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); }}>
+                <select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); setSpeech(false); }}>
                   <option value="" disabled>
                     Choose a buyer and bill
                   </option>
@@ -270,12 +274,18 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
               </div>
               {data.twilio && (
                 <label style={{ display: "block" }}>
-                  <input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} /> Place a real call with Twilio
+                  <input type="checkbox" checked={live} onChange={e => { setLive(e.target.checked); setSpeech(false); }} /> Place a real call with Twilio
                 </label>
               )}
+              {live && data.speechEnabled && (
+                <label style={{ display: "block" }}>
+                  <input type="checkbox" checked={speech} onChange={e => setSpeech(e.target.checked)} /> Offer spoken replies
+                </label>
+              )}
+              {live && speech && <p className={styles.note}>The buyer can press 3 to allow Twilio transcription. Two speech turns cost extra. Confirmed replies go to Calls for review.</p>}
               {live && <p className={styles.note}>The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.</p>}
               <label style={{ display: "block" }}>
-                <input type="checkbox" key={billId + live} name="consent" required /> This buyer agreed to voice reminders.
+                <input type="checkbox" key={billId + live + speech} name="consent" required /> This buyer agreed to voice reminders.
               </label>
               <button disabled={busy}>{live ? "Schedule live Twilio call" : "Schedule simulated call"}</button>
             </>
@@ -430,7 +440,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                 {c.name} · {c.bill}
               </strong>
               <div>
-                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && "Twilio · "}{c.state}
+                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && (c.speech ? "Twilio voice · " : "Twilio keypad · ")}{c.state}
               </div>
               <div className={styles.note}>
                 {c.outcome === "acknowledged" ? "Reminder acknowledged" : c.outcome ? labels[c.outcome] : c.reason}

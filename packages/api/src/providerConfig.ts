@@ -59,6 +59,10 @@ export function providerConfig(env: Env) {
       throw new Error("Twilio requires an HTTPS PUBLIC_BASE_URL origin");
     if (!/^\+[1-9]\d{6,14}$/.test(env.TWILIO_FROM_NUMBER!)) throw new Error("TWILIO_FROM_NUMBER must use E.164");
   }
+  const speechEnabled = choice(env, "TWILIO_SPEECH", ["off", "on"]) === "on";
+  const speechTurnMicros = micros(env, "TWILIO_SPEECH_PER_TURN_USD", "0.03");
+  if (speechEnabled && (voice !== "twilio" || speechTurnMicros < 30000))
+    throw new Error("Speech requires Twilio and at least 0.03 USD reserved per turn");
   const voiceMinuteMicros = micros(env, "TWILIO_RESERVE_PER_MINUTE_USD", "0.10");
   if (voice === "twilio" && voiceMinuteMicros < 100000)
     throw new Error("TWILIO_RESERVE_PER_MINUTE_USD must be at least 0.10");
@@ -75,7 +79,7 @@ export function providerConfig(env: Env) {
   return {
     ai, fallback, aiRoute, voice, paid, budgets,
     maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
-    voiceMinuteMicros,
+    voiceMinuteMicros, speechEnabled, speechTurnMicros,
     maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
     database: env.SUPABASE_POOLER_URL ? "Supabase session pooler" : env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
     payments: env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET
@@ -98,7 +102,7 @@ export function providerSummary(config: ProviderConfig) {
     "Configured credentials (presence only) " + (Object.entries(config.credentialsPresent)
       .filter(([, ready]) => ready).map(([name]) => name).join(", ") || "none"),
     `AI ${[...config.aiRoute, "rules"].join(" → ")} | ${config.maxOutputTokens} output tokens`,
-    `Voice ${config.voice} | ${config.maxCallSeconds} seconds`,
+    `Voice ${config.voice} | ${config.maxCallSeconds} seconds | spoken replies ${config.speechEnabled ? "optional" : "off"}`,
     `Paid AI and voice permission ${config.paid ? "on" : "off"}`,
     ...Object.entries(config.budgets).map(([name, b]) =>
       `${name} limits ${money(b.dailyMicros)}/IST day, ${money(b.totalMicros)} total`),

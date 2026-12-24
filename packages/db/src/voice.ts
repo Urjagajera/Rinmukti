@@ -11,6 +11,7 @@ type Schedule = {
   date?: string;
   time: string;
   consent: true;
+  speech?: boolean;
   delivery?: "simulated" | "twilio";
 };
 type Finish = {
@@ -36,7 +37,7 @@ export async function voiceDesk(db: Db, seller: number) {
   );
   const history = await db.query(
     `select v.id::int, b.name, i.invoice_number as bill, v.language as lang,
-    v.scheduled_at as scheduled, v.attempted_at as attempted, v.state, v.delivery, v.reason, v.outcome, v.callback_at as callback
+    v.scheduled_at as scheduled, v.attempted_at as attempted, v.state, v.delivery, v.speech_step is not null as speech, v.reason, v.outcome, v.callback_at as callback
     from ${calls} where i.seller_id=$1 order by (v.state in ('scheduled','simulated','dialing')) desc,v.id desc`,
     [seller],
   );
@@ -52,7 +53,8 @@ function future(local: string, now: Date) {
 
 export interface VoiceDialer {
   allows(phone: string): boolean;
-  dial(id: number, phone: string): Promise<void>;
+  speechEnabled: boolean;
+  dial(id: number, phone: string, speech: boolean): Promise<void>;
 }
 
 export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date, dialer?: VoiceDialer) {
@@ -67,13 +69,15 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
     if (!bill || !input.consent) throw new RuleError("Bill unavailable or voice permission missing.");
     if (input.delivery === "twilio" && !dialer?.allows(bill.phone))
       throw new RuleError("Live calls require Twilio and an approved test number.");
+    if (input.speech && (input.delivery !== "twilio" || !dialer?.speechEnabled))
+      throw new RuleError("Spoken replies require an enabled Twilio speech reminder.");
     const date = input.days ? addDays(bill.due, -input.days) : input.date;
     const at = future(date + "T" + input.time, now);
     const row = (
       await tx.query<{ id: number }>(
-        `insert into voice_calls(invoice_id,consent_phone,language,scheduled_at,created_at,delivery)
-      values ($1,$2,$3,$4,$5,$6) on conflict do nothing returning id::int`,
-        [input.invoice, bill.phone, input.language, at, now, input.delivery ?? "simulated"],
+        `insert into voice_calls(invoice_id,consent_phone,language,scheduled_at,created_at,delivery,speech_step)
+      values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing returning id::int`,
+        [input.invoice, bill.phone, input.language, at, now, input.delivery ?? "simulated", input.speech ? "menu" : null],
       )
     ).rows[0];
     if (!row) throw new RuleError("This bill already has a pending call.");
@@ -114,11 +118,11 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
   if (!due.rows.length) return;
   const policy = (await loadSellerSettings(db, seller)).contact;
   for (const { id } of due.rows) {
-    const phone = await db.transaction(async (tx) => {
+    const job = await db.transaction(async (tx) => {
       const call = (
-        await tx.query<{ ok: boolean; buyer: number; delivery: string; phone: string }>(
+        await tx.query<{ ok: boolean; buyer: number; delivery: string; speech: boolean; phone: string }>(
           `select (${eligibleForVoice} and b.phone=v.consent_phone) as ok,
-      b.id::int as buyer, v.delivery,v.consent_phone as phone from ${calls} where i.seller_id=$1 and v.id=$2 and v.state='scheduled'
+      b.id::int as buyer, v.delivery,v.speech_step is not null as speech,v.consent_phone as phone from ${calls} where i.seller_id=$1 and v.id=$2 and v.state='scheduled'
       and v.scheduled_at <= $3 for update of b,i,v`,
           [seller, id, now],
         )
@@ -152,8 +156,8 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
       }
       await tx.query(
         `update voice_calls set state=$2, reason=$3, scheduled_at=coalesce($4,scheduled_at),
-      attempted_at=$5 where id=$1`,
-        [id, state, reason, retry, state === "simulated" || state === "dialing" ? now : null],
+      attempted_at=$5, speech_step=case when $6 then speech_step else null end where id=$1`,
+        [id, state, reason, retry, state === "simulated" || state === "dialing" ? now : null, dialer?.speechEnabled ?? false],
       );
       await appendAudit(tx, {
         actor: "scheduler",
@@ -163,9 +167,9 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
         payload: { state, reason, retry },
         at: now,
       });
-      return state === "dialing" ? call.phone : undefined;
+      return state === "dialing" ? call : undefined;
     });
-    if (phone && dialer) await dialer.dial(id, phone);
+    if (job && dialer) await dialer.dial(id, job.phone, job.speech && dialer.speechEnabled);
   }
 }
 

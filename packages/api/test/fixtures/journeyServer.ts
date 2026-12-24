@@ -19,7 +19,7 @@ await migrate(db);
 await setOwnerPin(db, await upsertSeller(db, DEMO_SELLER), "2468");
 const fixture = { AI_PROVIDER: "groq", GROQ_API_KEY: "fixture" };
 const voiceFixture = {
-  VOICE_PROVIDER: "twilio", ALLOW_PAID_PROVIDERS: "on", TWILIO_ACCOUNT_SID: "AC" + "a".repeat(32),
+  VOICE_PROVIDER: "twilio", TWILIO_SPEECH: "on", ALLOW_PAID_PROVIDERS: "on", TWILIO_ACCOUNT_SID: "AC" + "a".repeat(32),
   TWILIO_AUTH_TOKEN: "fixture", TWILIO_FROM_NUMBER: "+12025550123", TWILIO_ALLOWED_NUMBERS: "+919876543210",
   PUBLIC_BASE_URL: "https://example.invalid",
 };
