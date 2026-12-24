@@ -108,3 +108,32 @@ it("runs the installed Cron command against local Vault and pg_net stand-ins", a
     { url: base + path, headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" } },
   ]);
 });
+
+it("reports aggregate scheduler health without executing work or exposing records", async () => {
+  const endpoint = "/health/scheduler";
+  const status = async () => {
+    const result = await app().request(endpoint);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toEqual({ ok: result.status === 200 });
+    return result.status;
+  };
+  expect((await app(false).request(endpoint)).status).toBe(404);
+  await db.exec("update scheduler_jobs set last_success=null, last_started=null");
+  expect(await status()).toBe(503);
+  expect((await db.query("select job from scheduler_jobs where last_started is not null")).rows).toEqual([]);
+  expect((await post()).status).toBe(200);
+  expect(await status()).toBe(200);
+  await db.exec("update scheduler_jobs set failures=1 where job='reminders'");
+  expect(await status()).toBe(503);
+  const briefingsOnly = createApp({
+    db, authSecret: new Uint8Array(32), gateway: mockGateway({ publicBaseUrl: base }),
+    scheduler: { secret, reminders: false, tick: createScheduler(db, base, undefined, 15, false) },
+  });
+  expect((await briefingsOnly.request(endpoint)).status).toBe(200);
+  await db.exec("update scheduler_jobs set failures=0, next_due=now()-interval '3 minutes' where job='briefings'");
+  expect(await status()).toBe(503);
+  await db.exec("update scheduler_jobs set failures=0, next_due=now(), lease_id=gen_random_uuid(), lease_until=now()-interval '1 second'");
+  expect(await status()).toBe(503);
+  await db.exec("update scheduler_jobs set lease_id=null, lease_until=null");
+  expect(await status()).toBe(200);
+});

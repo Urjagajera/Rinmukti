@@ -77,3 +77,17 @@ export function registerScheduler(app: Hono, secret: string, tick: ReturnType<ty
     return c.json(result, result.ok ? 200 : 503);
   });
 }
+
+// Allow two missed minute ticks for cold starts. Use the DB clock like runJob.
+// A fresh installation must complete each enabled job before reporting healthy.
+export async function schedulerHealthy(db: Db, reminders: boolean): Promise<boolean> {
+  const { rows } = await db.query<{ healthy: boolean }>(
+    `select count(*) = $1 and bool_and(
+       last_success is not null and failures = 0
+       and next_due >= now() - interval '2 minutes'
+       and (lease_until is null or lease_until > now())
+     ) as healthy
+     from scheduler_jobs where job='briefings' or (job='reminders' and $2::boolean)`,
+    [reminders ? 2 : 1, reminders]);
+  return rows[0]?.healthy === true;
+}

@@ -60,8 +60,9 @@ const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
 const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
 const voice = createTwilioVoice(db, providers, process.env);
-const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, process.env.REMINDERS_SCHEDULE !== "off");
-const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick } : undefined;
+const reminders = process.env.REMINDERS_SCHEDULE !== "off";
+const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders);
+const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick, reminders } : undefined;
 const app = createApp({ db, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.

@@ -31,7 +31,7 @@ docker exec "$name-api" node --input-type=module -e '
     if (res?.ok && (await res.json()).ok) break;
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  for (const [path, code] of [["/health",200], ["/ready",200], ["/api/owner/overview",401]]) {
+  for (const [path, code] of [["/health",200], ["/ready",200], ["/health/scheduler",503], ["/api/owner/overview",401]]) {
     const res = await fetch("http://127.0.0.1:8090" + path);
     console.log(path, res.status);
     if (res.status !== code) process.exit(1);
@@ -43,7 +43,9 @@ docker exec "$name-api" node --input-type=module -e '
   const results = await Promise.all(Array.from({ length: 4 }, async () =>
     (await tick(process.env.SCHEDULER_SECRET)).json()));
   if (!results.every(r => r.ok) || results.filter(r => r.reminders === "ok").length !== 1) process.exit(1);
-  console.log("Concurrent scheduler requests passed");
+  const health = await fetch("http://127.0.0.1:8090/health/scheduler");
+  if (health.status !== 200 || (await health.json()).ok !== true) process.exit(1);
+  console.log("Concurrent scheduler requests and read-only health check passed");
   ' || { docker logs "$name-api"; exit 1; }
 docker exec "$name-db" psql -U postgres -v ON_ERROR_STOP=1 -c \
   "create role smoke_reader; grant usage on schema public to smoke_reader;

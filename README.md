@@ -489,3 +489,15 @@ The check reads the root `.env` and respects shell overrides. For the hosted reh
 Resolve failures before rehearsal. In particular, use simulated calls and mock or test checkout. Review warnings about external AI, database selection and scheduling. These checks report configuration and do not disable providers or change settings. A passing check does not confirm connectivity, migrations, provider balances or Cron installation.
 
 For a release candidate, run the [Docker and Amplify checks](deploy/README.md#reproduce-the-local-checks), verify the [hosted database](deploy/README.md#prepare-a-separate-supabase-demo-project) and inspect [scheduler completion](deploy/README.md#check-execution) if enabled. Rehearse the [team demo](docs/06-team-plan.md#integration-and-demo) with synthetic records.
+
+## M38 Read-only deployment verification
+
+After deploying the M38 dashboard and API, replace both examples with your team's public HTTPS origins.
+
+```sh
+npm run release:probe -- --api https://api.example.org --dashboard https://app.example.org
+```
+
+Add `--scheduler` to require recent successful scheduled work when using Supabase Cron. Without that flag the report explicitly skips scheduling. Use `npm run --silent release:probe -- --api https://api.example.org --dashboard https://app.example.org --scheduler --json` for automation. Exit codes are 0 for checks passed, 1 for a failed check and 2 for invalid arguments.
+
+The check uses anonymous GET requests only. It reads no project environment file, submits no PIN, follows no redirects and never invokes the scheduler tick. It checks API health, database readiness, rejection of anonymous owner requests and the API origin embedded in the dashboard login form. It does not verify a signed-in session or delivery to a buyer. See [deployment troubleshooting](deploy/README.md#m38-deployment-checks).

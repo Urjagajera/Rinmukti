@@ -79,3 +79,17 @@ order by created desc limit 10;
 Run `select cron.unschedule('rinmukti-minute');` in SQL Editor. Already queued work may finish. Remove the `SCHEDULER_SECRET` binding from Cloud Run and verify the endpoint returns 404. Omitting the deployment flag on later deployments preserves existing secret bindings. For rotation update Secret Manager, deploy a fresh revision and update Vault before reinstalling the job.
 
 See the Supabase guides to [Cron jobs](https://supabase.com/docs/guides/cron/quickstart), [scheduled HTTP requests with Vault](https://supabase.com/docs/guides/functions/schedule-functions) and [pg_net responses](https://supabase.com/docs/guides/database/extensions/pg_net).
+
+## M38 deployment checks
+
+Run the [deployment probe](../README.md#m38-read-only-deployment-verification) against a deployment you control. Use the final HTTPS origins without paths. Each request has a 15-second timeout. A cold start may require a second run. These requests can start a Cloud Run instance.
+
+| Failed check | What to inspect |
+|---|---|
+| API | Check the service URL and revision startup logs. The health endpoint must return HTTP 200 with JSON `ok` set to true. |
+| Database | Check the session pooler, TLS and migration ledger. Readiness only checks that the API can query the ledger. |
+| Owner access | Expect HTTP 401 with the API's unauthorized response. If anonymous access succeeds, stop sharing the demo and review access controls. |
+| Dashboard | Confirm the login page is accessible. Rebuild Amplify with the M38 login form and the expected public `RINMUKTI_API_URL`. |
+| Scheduler | A 404 indicates an unavailable route or disabled external scheduling. On 503 check [scheduler completion](#check-execution), database access and recent errors. |
+
+The external scheduler adds a public, uncached `GET /health/scheduler` returning only an aggregate `ok` boolean. Briefings and enabled reminders must each have a successful run, zero outstanding failures, no expired lease and a next due time at most two minutes overdue. A fresh installation returns 503 until those jobs complete. This measures shared job state. It cannot establish which worker triggered the run or confirm provider delivery. Keep the scheduler bearer token private.

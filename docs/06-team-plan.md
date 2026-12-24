@@ -79,7 +79,7 @@ Derive seller access from the authenticated session or verified provider mapping
 
 ## Integration and demo
 
-Run `npm run release:verify` before rehearsing. Use the [demo release checks](../README.md#m37-demo-release-checks) to distinguish local checks from hosted verification.
+Run `npm run release:verify` before rehearsing. Use the [demo release checks](../README.md#m37-demo-release-checks) to check local settings. After deployment run the [read-only verification](../README.md#m38-read-only-deployment-verification) before sharing the demo link.
 
 Aim for feature code by 28 December. Use 29 December to integrate M29, polish the dashboard and rehearse. On 30 December verify the hosted demo if available, run regression checks and prepare the presentation. Keep a local demo ready. Record whether each external path is live, sandboxed, simulated or unavailable.
 

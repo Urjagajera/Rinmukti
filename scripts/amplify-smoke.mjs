@@ -42,7 +42,8 @@ try {
       let ready = false;
       for (let i = 0; i < 40 && serverProcess.exitCode === null; i++) {
         const res = await fetch("http://" + endpoint + "/login", { signal: AbortSignal.timeout(5000) }).catch(() => null);
-        if (res?.ok && (await res.text()).includes("Sign in")) {
+        const html = res?.ok ? await res.text() : "";
+        if (html.includes("Sign in") && html.includes(`data-api-origin="${api}"`)) {
           ready = true;
           break;
         }

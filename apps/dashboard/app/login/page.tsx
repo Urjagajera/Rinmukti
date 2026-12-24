@@ -37,7 +37,7 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
   const { error, expired } = await searchParams;
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
-      <form action={signIn} className="card" style={{ width: "100%", maxWidth: 360, display: "grid", gap: 12 }}>
+      <form data-api-origin={URL.parse(API_URL)?.origin} action={signIn} className="card" style={{ width: "100%", maxWidth: 360, display: "grid", gap: 12 }}>
         <div>
           <h1 style={{ fontSize: "inherit" }}>
             <Logo />

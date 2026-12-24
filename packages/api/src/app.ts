@@ -1,4 +1,4 @@
-import { registerScheduler, type createScheduler } from "./scheduler";
+import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
 import type { TwilioVoice } from "./twilioVoice";
 import type { AskAi } from "./askAi";
 import { Hono } from "hono";
@@ -38,7 +38,7 @@ export interface ApiOptions {
   publicBaseUrl?: string;
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
-  scheduler?: { secret: string; tick: ReturnType<typeof createScheduler> };
+  scheduler?: { reminders?: boolean; secret: string; tick: ReturnType<typeof createScheduler> };
   voice?: TwilioVoice;
   askAi?: AskAi;
   now?: () => Date;
@@ -66,6 +66,16 @@ export function createApp(opts: ApiOptions) {
   registerOwnerRoutes(app, { db, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
+
+  // External scheduling is optional. Expose only aggregate readiness, never job details.
+  if (opts.scheduler) {
+    const reminders = opts.scheduler.reminders ?? true;
+    app.get("/health/scheduler", async c => {
+      c.header("Cache-Control", "no-store");
+      const ok = await schedulerHealthy(db, reminders).catch(() => false);
+      return c.json({ ok }, ok ? 200 : 503);
+    });
+  }
 
   app.get("/ready", async (c) => {
     c.header("Cache-Control", "no-store");
