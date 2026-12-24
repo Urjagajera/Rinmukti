@@ -508,3 +508,18 @@ Sign in with a demo business. Overview links to outstanding bills, overdue buyer
 The shared styles live in [system.css](apps/dashboard/app/system.css) and [globals.css](apps/dashboard/app/globals.css). Reuse the theme variables for text, surface, status and chart colors. Pair status colors with explicit text. Use the shared [Icon](apps/dashboard/components/Icon.tsx) and label icon-only buttons. For responsive records give each table cell a data-label matching the column heading.
 
 For review, open Bills and Buyers at 390px and check that amounts and actions fit each record. Check the collection outlook in both views, open the page finder with the keyboard and dismiss it with Escape. Verify sign-in, theme persistence and sign-out before sharing a demo. The buyer payment pages are served separately by the API.
+
+## M40–M47 Owner workspace
+
+Restart the API to apply the M44 and M46 migrations locally. A hosted database needs `npm run db:migrate` first. To try everything without touching the database in `.env`, use the `api-local` entry in `.claude/launch.json`. It runs on a separate local database with all providers simulated.
+
+- **Overview (M40).** Received compares the last 30 days with the 30 before, in rupees. With no older payment it says there is nothing to compare. **Overdue** opens exactly the bills in that total.
+- **Search and filters (M41).** Press ⌘K or Ctrl+K to find buyers by name or code and bills by number, paid ones too. Bill numbers match with or without dashes and slashes. Filters on **Bills** combine, stay in the address and show the matching count and amount.
+- **Buyer page (M42).** Balance, credit warnings, unpaid bills and the latest 100 events, newest first.
+- **Add or correct a bill (M43).** **Bills → Add bill** works for buyers you already have. Sending the form twice saves one bill. Open a bill to correct its dates or total with a reason, which is audited. Money received cannot be edited. Settled, disputed, promised and planned bills are locked. Changing a total first cancels any payment link the buyer has open. If the gateway does not confirm, nothing changes.
+- **Notifications and calendar (M44).** Worked out from live records, so a paid bill leaves by itself. Each bill appears once. Dates are for India. Marking as read sends nothing.
+- **Connections (M45).** **Settings → Connections** shows Simulated, Not verified, Working, Off or Needs attention. Working needs a recorded event from the provider. Keys, phone numbers and addresses are never sent to the dashboard.
+- **Registration and recovery (M46).** **Register a business** creates an empty account with a 6 to 8 digit PIN and a recovery code shown once. The code allows one PIN reset within 15 minutes, which signs out other devices. Existing businesses can make a code under **Settings → Recovery code**. Registration is off on hosted servers unless `ALLOW_REGISTRATION=on`. The Udyam number is not checked against the government register.
+- **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. **Still English:** score reasons and error messages from the API, the buyer, bill, notification and calendar pages, and all other pages. A fluent speaker should review the Hindi and Gujarati before release.
+
+Run `npm test -- search buyersAndBills agenda accounts dashboardLabels` for these modules. See the [release checklist](docs/08-release-checklist.md) for M48.

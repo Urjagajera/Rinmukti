@@ -62,8 +62,8 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M41 | [Global search and advanced filters](docs/07-next-milestones.md#m41) | M39 | feat/m40-m48 | Ready for review |
 | M42 | [Buyer profiles and activity timeline](docs/07-next-milestones.md#m42) | M39 | feat/m40-m48 | Ready for review |
 | M43 | [Invoice creation and management](docs/07-next-milestones.md#m43) | M39 | feat/m40-m48 | Ready for review |
-| M44 | [Notification centre and payment calendar](docs/07-next-milestones.md#m44) | M36, M39 | Open | Proposed |
-| M45 | [Integration management](docs/07-next-milestones.md#m45) | M31, M36–M39 | Open | Proposed |
-| M46 | [Authentication, registration and onboarding](docs/07-next-milestones.md#m46) | M39 | Open | Proposed |
-| M47 | [Multilingual interface and mobile polish](docs/07-next-milestones.md#m47) | M39 | Open | Proposed |
-| M48 | [Production testing and deployment](docs/07-next-milestones.md#m48) | M32, M36–M38 and selected release features | Open | Proposed |
+| M44 | [Notification centre and payment calendar](docs/07-next-milestones.md#m44) | M36, M39 | feat/m40-m48 | Ready for review |
+| M45 | [Integration management](docs/07-next-milestones.md#m45) | M31, M36–M39 | feat/m40-m48 | Ready for review |
+| M46 | [Authentication, registration and onboarding](docs/07-next-milestones.md#m46) | M39 | feat/m40-m48 | Ready for review |
+| M47 | [Multilingual interface and mobile polish](docs/07-next-milestones.md#m47) | M39 | feat/m40-m48 | Ready for review |
+| M48 | [Production testing and deployment](docs/07-next-milestones.md#m48) | M32, M36–M38 and selected release features | feat/m40-m48 | Local rehearsal done. Hosted checks pending |

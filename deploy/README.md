@@ -39,6 +39,8 @@ These steps create billable resources and publish an internet-accessible API. Re
 
 Cloud Run disables the in-process reminder and briefing timers because CPU can be suspended between requests. Manual runs are available. For automatic runs use the optional M36 setup below. Keep live calling disabled for a demo.
 
+**Registration.** A hosted API refuses new businesses unless `ALLOW_REGISTRATION=on` is set on the service. Registration limits are kept in memory per instance. Leave it off for a judged demo and use a prepared business.
+
 ## AWS Amplify dashboard
 
 Connect this repository to an **Amplify Gen 3** app. Select the branch containing M32 and the app root `apps/dashboard`. Keep the full repository checkout available. The build installs from the root lockfile and uses modules in `packages/core`. The Gen 3 Next.js adapter and output directory are configured in `apps/dashboard/amplify.jsonc`. Use Node 22+ during the build. [Next.js adapter](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html)
