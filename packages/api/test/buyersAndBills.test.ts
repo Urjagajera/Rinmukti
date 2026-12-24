@@ -123,6 +123,19 @@ it("corrects an unpaid bill once: balance, future reminders and one audit entry"
   expect((await call("OTHER", `/api/owner/bills/${id}`)).status).toBe(404);
 });
 
+it("keeps the total while the buyer holds a payment link for it", async () => {
+  const { id } = (await call("TAPI", "/api/owner/bills", bill(6))).body;
+  const token = (await db.query<{ t: string }>("select pay_token as t from buyers where seller_id = $1 and buyer_code = 'B1'", [mine])).rows[0]!.t;
+  await createInvoicePaymentLink(db, gateway, token, [id], NOW);
+  const fix = { invoiceDate: "2026-12-20", dueDate: "2027-01-25", amount: "1,00,000", reason: "Wrong total typed" };
+  const refused = await call("TAPI", `/api/owner/bills/${id}/correct`, fix);
+  expect(refused.status).toBe(409);
+  expect(refused.body.message).toContain("open payment link");
+  expect((await call("TAPI", `/api/owner/bills/${id}/correct`, { ...fix, amount: "1,25,000" })).body).toEqual({ changed: true }); // dates only
+  await db.query("update invoice_payment_links set expires_at = $2 where $1 = any(invoice_ids)", [id, NOW]);
+  expect((await call("TAPI", `/api/owner/bills/${id}/correct`, fix)).body).toEqual({ changed: true });
+});
+
 it("refuses to change settled, disputed and promised bills", async () => {
   const { id } = (await call("TAPI", "/api/owner/bills", bill(5))).body;
   const fix = { invoiceDate: "2026-12-20", dueDate: "2027-01-20", amount: "1", reason: "Test change" };

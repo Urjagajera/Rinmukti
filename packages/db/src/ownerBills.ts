@@ -111,6 +111,16 @@ export async function correctBill(db: Db, sellerId: number, id: number, to: Bill
     const after = { invoiceDate: to.invoiceDate, dueDate: to.dueDate, amount: to.amount };
     if (JSON.stringify(before) === JSON.stringify(after)) return { changed: false };
 
+    if (Math.round(before.amount * 100) !== Math.round(after.amount * 100)) {
+      // A link the buyer already opened still charges the old amount, and only the gateway can stop it.
+      const link = (await tx.query<{ until: string }>(
+        `select to_char(max(expires_at) at time zone 'Asia/Kolkata', 'DD Mon, HH24:MI') as until from invoice_payment_links
+          where $1::bigint = any(invoice_ids) and status in ('created', 'partially_paid') and expires_at > $2 having count(*) > 0`,
+        [id, at],
+      )).rows[0];
+      if (link) throw new RuleError(`The buyer has an open payment link for the old amount. Change the total after it expires (${link.until} IST).`);
+    }
+
     // Goods counted as accepted on the bill date move with it; a later acceptance date stays.
     await tx.query(
       `update invoices set acceptance_date = case when acceptance_date = invoice_date then $2::date else greatest(acceptance_date, $2::date) end,

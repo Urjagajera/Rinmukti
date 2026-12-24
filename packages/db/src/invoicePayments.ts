@@ -179,11 +179,22 @@ export async function createInvoicePaymentLink(
   const referenceId = `RMI${b.id}-${randomBytes(6).toString("hex")}`;
   const validDays = (await loadSellerSettings(db, Number(b.seller_id))).collections.paymentLinkValidDays;
   const expiresAt = new Date(now.getTime() + validDays * 24 * 60 * 60_000);
-  const inserted = await db.query<{ id: number }>(
-    `insert into invoice_payment_links (seller_id, buyer_id, invoice_ids, provider, reference_id, amount_paise, expires_at)
-     values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-    [b.seller_id, b.id, invoiceIds, gateway.name, referenceId, amountPaise, expiresAt],
-  );
+  const inserted = await db.transaction(async (tx) => {
+    // The page was read before this: a bill corrected or paid since must not be charged at its old balance.
+    const now = await tx.query<{ paise: string }>(
+      `select ((amount - amount_paid) * 100)::bigint::text as paise from invoices
+        where id = any($1::bigint[]) and buyer_id = $2 order by id for update`,
+      [invoiceIds, b.id],
+    );
+    if (now.rows.reduce((s, r) => s + Number(r.paise), 0) !== chosen.reduce((s, i) => s + i.outstandingPaise, 0)) {
+      throw new PaymentError("The amount changed. Refresh the payment page.");
+    }
+    return tx.query<{ id: number }>(
+      `insert into invoice_payment_links (seller_id, buyer_id, invoice_ids, provider, reference_id, amount_paise, expires_at)
+       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+      [b.seller_id, b.id, invoiceIds, gateway.name, referenceId, amountPaise, expiresAt],
+    );
+  });
   const linkId = Number(inserted.rows[0]!.id);
 
   let created: { providerLinkId: string; shortUrl: string };
