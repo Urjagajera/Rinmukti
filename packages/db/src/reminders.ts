@@ -99,6 +99,8 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
          on conflict (invoice_id, tone, offset_days) do update
            set status = 'planned', planned_for = excluded.planned_for, decided_at = null
            where invoice_reminders.status = 'cancelled'
+              -- A corrected due date moves the steps still waiting; steps already sent stay as they were.
+              or (invoice_reminders.status = 'planned' and invoice_reminders.planned_for <> excluded.planned_for)
          returning id`,
         [inv.id, s.offsetDays, s.tone, s.date],
       );

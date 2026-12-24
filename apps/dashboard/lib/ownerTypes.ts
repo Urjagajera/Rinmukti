@@ -160,6 +160,14 @@ export interface ImportCheck extends ImportChoice {
 }
 
 export const BAND_LABEL: Record<Band, string> = { HIGH: "Likely late", MEDIUM: "Watch", LOW: "On track" };
+export const STATUS_LABEL: Record<string, string> = {
+  open: "Open",
+  part_paid: "Part paid",
+  promise_to_pay: "Promised",
+  disputed: "Disputed",
+  paid: "Paid",
+  written_off: "Written off",
+};
 export const LANG_LABEL: Record<string, string> = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
 export const TONE_LABEL: Record<string, string> = {
   FRIENDLY: "Friendly",

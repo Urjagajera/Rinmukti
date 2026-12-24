@@ -46,6 +46,10 @@ import {
   saveSellerSettings,
   ownerLogin,
   searchOwner,
+  getBuyerProfile,
+  createBill,
+  correctBill,
+  getOwnerBill,
   setBuyerContactPreference,
   type Db,
   type OwnerProfile,
@@ -74,6 +78,21 @@ const amountText = z.string().max(40).transform((s, ctx) => {
   if (n === null) ctx.addIssue({ code: "custom", message: "Enter an amount, for example 1,25,000." });
   return n ?? 0;
 });
+const newBillBody = z.object({
+  submission: z.uuid(),
+  buyerCode,
+  number: z.string().trim().min(1).max(60),
+  invoiceDate: z.iso.date(),
+  dueDate: z.iso.date(),
+  amount: z.string().trim().min(1).max(40),
+  received: z.string().trim().max(40).optional(),
+}).strict();
+const correctionBody = z.object({
+  invoiceDate: z.iso.date(),
+  dueDate: z.iso.date(),
+  amount: amountText.pipe(z.number().positive().max(999_999_999_999)),
+  reason: z.string().max(300),
+}).strict();
 const balanceBody = z.object({ balance: amountText });
 const outgoingBody = z.object({
   name: z.string().trim().min(1, "Say what the payment is for.").max(80),
@@ -302,6 +321,11 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/buyers", async (c) => c.json({ buyers: await getOwnerBuyers(db, c.get("owner").sellerId, today()) }));
 
+  o.get("/api/owner/buyers/:code", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await getBuyerProfile(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), today()));
+  });
+
   o.post("/api/owner/buyers/:code/contact", async (c) => {
     const body = contactBody.parse(await c.req.json());
     const me = c.get("owner");
@@ -386,6 +410,19 @@ export function registerOwnerRoutes(
   o.get("/api/owner/payments", async (c) => c.json({ payments: await getOwnerPayments(db, c.get("owner").sellerId) }));
 
   o.get("/api/owner/messages", async (c) => c.json({ messages: await getOwnerMessages(db, c.get("owner").sellerId) }));
+
+  /** One bill typed by the owner, and corrections to an unpaid one (M43). */
+  o.post("/api/owner/bills", async (c) => {
+    const me = c.get("owner");
+    const { submission, ...bill } = newBillBody.parse(await c.req.json());
+    return c.json(await createBill(db, me.sellerId, bill, submission, today(), actor(me)));
+  });
+  o.get("/api/owner/bills/:id", async (c) => c.json(await getOwnerBill(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")))));
+  o.post("/api/owner/bills/:id/correct", async (c) => {
+    const me = c.get("owner");
+    const body = correctionBody.parse(await c.req.json());
+    return c.json(await correctBill(db, me.sellerId, idParam.parse(c.req.param("id")), body, today(), actor(me), now()));
+  });
 
   const scanLimit = opts.maxUploadBytes ?? 5_000_000;
   o.post("/api/owner/invoices/scan", bodyLimit({ maxSize: Math.ceil(scanLimit / 3) * 4 + 4096 }), async c => {

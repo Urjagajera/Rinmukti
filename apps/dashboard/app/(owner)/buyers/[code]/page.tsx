@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BandStatus, day, DueTag } from "@/components/owner";
+import { Icon, type SymbolName } from "@/components/Icon";
+import { inr } from "@/lib/format";
+import { ownerGet } from "@/lib/ownerApi";
+import { LANG_LABEL, STATUS_LABEL } from "@/lib/ownerTypes";
+import type { BuyerProfile } from "../../../../../../packages/db/src/buyerProfile";
+
+const EVENTS: Record<BuyerProfile["events"][number]["kind"], [string, SymbolName]> = {
+  bill: ["Bill issued", "bill"], payment: ["Payment", "received"], reminder: ["Reminder", "chat"], call: ["Call", "phone"],
+  whatsapp: ["WhatsApp conversation, simulated", "chat"], task: ["You followed up", "people"], promise: ["Promised a date", "calendar"],
+  promise_result: ["Promise", "calendar"], plan: ["Installment plan", "calendar"], dispute: ["Dispute raised", "flag"],
+  dispute_resolved: ["Dispute resolved", "flag"],
+};
+
+/** "24 Dec 2026, 12:00" from the API's IST text. */
+const when = (at: string) =>
+  new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
+  (at.length > 10 ? `, ${at.slice(11)}` : "");
+
+export default async function BuyerPage({ params }: { params: Promise<{ code: string }> }) {
+  const code = decodeURIComponent((await params).code);
+  if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
+  const p = await ownerGet<BuyerProfile>(`/api/owner/buyers/${code}`);
+  const b = p.buyer;
+  const promised = p.bills.filter((i) => i.promisedOn);
+  const disputed = p.bills.filter((i) => i.status === "disputed");
+  return (
+    <>
+      <p className="crumb"><Link href="/buyers">Buyers</Link> / {b.code}</p>
+      <div className="topbar">
+        <div>
+          <h1>{b.name}</h1>
+          <p className="sub">
+            {[b.city, b.contact, LANG_LABEL[b.language] ?? b.language].filter(Boolean).join(" · ")}
+            {" · "}{b.optedOut ? "Reminders stopped" : b.whatsappOptIn ? "Reminders by WhatsApp" : "Reminders by SMS"}
+          </p>
+        </div>
+        <div className="quick">
+          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a>
+            : <Link className="button ghost" href="/buyers">Add phone</Link>}
+          <Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link>
+        </div>
+      </div>
+
+      <dl className="facts">
+        <div><dt>Owed</dt><dd><b>{inr(p.outstanding)}</b><span>{p.bills.length} unpaid {p.bills.length === 1 ? "bill" : "bills"}</span></dd></div>
+        <div><dt>Overdue</dt><dd><b>{inr(p.overdue)}</b><span>Past the due date</span></dd></div>
+        <div><dt>Credit score</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? "Limited history" : "Out of 100"}</span></dd></div>
+        <div><dt>Credit limit</dt><dd><b>{p.credit.limit === null ? "—" : inr(p.credit.limit)}</b>
+          <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>Review credit</Link></span></dd></div>
+      </dl>
+
+      {p.credit.warnings.length > 0 && <div className="banner warning">
+        <strong>Credit warnings</strong>
+        <ul>{p.credit.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+      </div>}
+      {disputed.length > 0 && <div className="banner"><Link href="/disputes">{disputed.length} {disputed.length === 1 ? "bill is" : "bills are"} in dispute</Link>. Collection is on hold for {disputed.length === 1 ? "it" : "them"}.</div>}
+      {promised.length > 0 && <div className="banner good">Promised: {promised.map((i) => `${i.invoiceNumber} by ${day(i.promisedOn)}`).join(", ")}.</div>}
+
+      <h2>Unpaid bills</h2>
+      <div className="sheet records">
+        <table>
+          <thead><tr><th>Bill</th><th className="num">Owed</th><th>Due</th><th>Risk</th><th>Expected</th></tr></thead>
+          <tbody>
+            {p.bills.map((i) => <tr key={i.invoiceId}>
+              <td data-label="Bill"><Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link><div className="hint">{STATUS_LABEL[i.status] ?? i.status}</div></td>
+              <td data-label="Owed" className="num">{inr(i.outstanding)}</td>
+              <td data-label="Due">{day(i.dueDate)} <DueTag daysToDue={i.daysToDue}/></td>
+              <td data-label="Risk"><BandStatus band={i.band}/></td>
+              <td data-label="Expected">{day(i.expectedPayDate)}</td>
+            </tr>)}
+            {p.bills.length === 0 && <tr><td colSpan={5} className="hint">Nothing owed. {b.paidBills > 0 && `${b.paidBills} ${b.paidBills === 1 ? "bill" : "bills"} paid so far.`}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 style={{ marginTop: 28 }}>Activity</h2>
+      {p.events.length === 0 ? <p className="hint">No activity yet. Bills, payments, reminders and promises will appear here.</p> :
+        <ol className="timeline">
+          {p.events.map((e, n) => <li key={n}>
+            <Icon name={EVENTS[e.kind][1]} size={16}/>
+            <div><strong>{EVENTS[e.kind][0]}{e.amount !== null && ` · ${inr(e.amount)}`}</strong>
+              <div className="hint">{[e.detail, e.bill].filter(Boolean).join(" · ")}</div></div>
+            <time dateTime={e.at.replace(" ", "T")}>{when(e.at)}</time>
+          </li>)}
+        </ol>}
+      {p.moreEvents && <p className="hint">Showing the latest {p.events.length} entries.</p>}
+    </>
+  );
+}

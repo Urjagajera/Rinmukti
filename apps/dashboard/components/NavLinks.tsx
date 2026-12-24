@@ -74,7 +74,7 @@ export function Navigation({ company, owner, code, theme, calls, disputes, child
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
   function item([href, label, icon]: typeof settings) {
-    return <Link key={href} href={href} onClick={close} aria-current={path === href ? "page" : undefined}>
+    return <Link key={href} href={href} onClick={close} aria-current={path === href ? "page" : href !== "/" && path.startsWith(href + "/") ? "true" : undefined}>
       <Icon name={icon}/>{label}{!!counts[href] && <span className="count">{counts[href]}</span>}
     </Link>;
   }
@@ -113,12 +113,12 @@ export function Navigation({ company, owner, code, theme, calls, disputes, child
         {matches.map(item)}
         {records && records !== "failed" && <>
           {records.buyers.length > 0 && <h3>Buyers</h3>}
-          {records.buyers.map(b => <Link key={b.buyerCode} href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`} onClick={close}>
+          {records.buyers.map(b => <Link key={b.buyerCode} href={`/buyers/${encodeURIComponent(b.buyerCode)}`} onClick={close}>
             <Icon name="people"/><span>{b.name}</span><small>{b.buyerCode} · {inr(b.outstanding)} owed</small>
           </Link>)}
           {records.bills.length > 0 && <h3>Bills</h3>}
           {records.bills.map(b => <Link key={b.invoiceNumber} onClick={close}
-            href={b.status === "paid" || b.status === "written_off" ? `/receivables?buyer=${encodeURIComponent(b.buyerCode)}` : `/receivables?q=${encodeURIComponent(b.invoiceNumber)}`}>
+            href={b.status === "paid" || b.status === "written_off" ? `/buyers/${encodeURIComponent(b.buyerCode)}` : `/receivables?q=${encodeURIComponent(b.invoiceNumber)}`}>
             <Icon name="bill"/><span>{b.invoiceNumber}</span><small>{b.buyerName} · {b.status === "paid" ? "Paid" : b.status === "written_off" ? "Written off" : inr(b.outstanding)}</small>
           </Link>)}
         </>}

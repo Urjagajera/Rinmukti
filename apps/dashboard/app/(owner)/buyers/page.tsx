@@ -65,7 +65,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
             {buyers.map((b) => (
               <tr key={b.buyerCode}>
                 <td data-label="Buyer">
-                  <Link href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`}><strong>{b.name}</strong></Link>
+                  <Link href={`/buyers/${encodeURIComponent(b.buyerCode)}`}><strong>{b.name}</strong></Link>
                   <div className="hint">
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>

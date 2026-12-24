@@ -12,6 +12,8 @@ export * from "./reminders";
 export * from "./promises";
 export * from "./invoicePayments";
 export * from "./owner";
+export * from "./buyerProfile";
+export * from "./ownerBills";
 export * from "./settings";
 export * from "./cash";
 export * from "./voice";

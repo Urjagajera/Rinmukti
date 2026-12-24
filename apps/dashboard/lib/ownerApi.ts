@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { API_URL } from "./api";
 
 /** The business owner's session. */
@@ -17,6 +17,7 @@ export async function ownerGet<T>(path: string): Promise<T> {
     throw new Error(`The Rinmukti API at ${API_URL} is not reachable. Start it with: npm run api`);
   }
   if (res.status === 401) redirect("/login?expired=1");
+  if (res.status === 404) notFound();
   if (!res.ok) throw new Error(`API error ${res.status}`);
   return (await res.json()) as T;
 }

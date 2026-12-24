@@ -2,14 +2,9 @@ import Link from "next/link";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { Band, Receivable, ReceivablesSummary } from "@/lib/ownerTypes";
+import { STATUS_LABEL, type Band, type Receivable, type ReceivablesSummary } from "@/lib/ownerTypes";
 
-const STATUS_LABEL: Record<string, string> = {
-  open: "Open",
-  part_paid: "Part paid",
-  promise_to_pay: "Promised",
-  disputed: "Disputed",
-};
+const UNPAID = ["open", "part_paid", "promise_to_pay", "disputed"];
 
 const FILTERS = ["q", "status", "due", "from", "to"] as const;
 type Search = Partial<Record<(typeof FILTERS)[number] | "band" | "buyer", string>>;
@@ -20,7 +15,7 @@ function cleanFilters(sp: Search) {
   const one = (k: (typeof FILTERS)[number]) => (typeof sp[k] === "string" ? sp[k].trim() : "");
   return {
     q: one("q").slice(0, 80),
-    status: Object.hasOwn(STATUS_LABEL, one("status")) ? one("status") : "",
+    status: UNPAID.includes(one("status")) ? one("status") : "",
     due: ["overdue", "week"].includes(one("due")) ? one("due") : "",
     from: isDate(one("from")) ? one("from") : "",
     to: isDate(one("to")) ? one("to") : "",
@@ -80,6 +75,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           {tab("Likely late", "HIGH")}
           {tab("Watch", "MEDIUM")}
           {tab("On track", "LOW")}
+          <Link className="button" href="/receivables/new">Add bill</Link>
         </div>
       </div>
 
@@ -97,7 +93,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <label>Status
           <select name="status" key={filters.status} defaultValue={filters.status}>
             <option value="">Any status</option>
-            {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {UNPAID.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
           </select>
         </label>
         <label>Due from<input type="date" name="from" key={filters.from} defaultValue={filters.from} /></label>
@@ -122,12 +118,12 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
             {items.map((i) => (
               <tr key={i.invoiceId}>
                 <td data-label="Bill">
-                  {i.invoiceNumber}
+                  <Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link>
                   <div><Link href={`/recovery?invoice=${i.invoiceId}`}>Recovery file</Link></div>
                   <div className="hint">{i.promisedOn ? `Promised by ${day(i.promisedOn)}` : (STATUS_LABEL[i.status] ?? i.status)}</div>
                 </td>
                 <td data-label="Buyer">
-                  <Link href={`/receivables?buyer=${encodeURIComponent(i.buyerCode)}`}>{i.buyerName}</Link>
+                  <Link href={`/buyers/${encodeURIComponent(i.buyerCode)}`}>{i.buyerName}</Link>
                   <div className="hint">{i.buyerCity}</div>
                 </td>
                 <td data-label="Owed" className="num">{inr(i.outstanding)}</td>

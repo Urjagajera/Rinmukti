@@ -60,8 +60,8 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 |---|---|---|---|---|
 | M40 | [Dashboard analytics and navigation](docs/07-next-milestones.md#m40) | M39 | feat/m40-m48 | Ready for review |
 | M41 | [Global search and advanced filters](docs/07-next-milestones.md#m41) | M39 | feat/m40-m48 | Ready for review |
-| M42 | [Buyer profiles and activity timeline](docs/07-next-milestones.md#m42) | M39 | Open | Proposed |
-| M43 | [Invoice creation and management](docs/07-next-milestones.md#m43) | M39 | Open | Proposed |
+| M42 | [Buyer profiles and activity timeline](docs/07-next-milestones.md#m42) | M39 | feat/m40-m48 | Ready for review |
+| M43 | [Invoice creation and management](docs/07-next-milestones.md#m43) | M39 | feat/m40-m48 | Ready for review |
 | M44 | [Notification centre and payment calendar](docs/07-next-milestones.md#m44) | M36, M39 | Open | Proposed |
 | M45 | [Integration management](docs/07-next-milestones.md#m45) | M31, M36–M39 | Open | Proposed |
 | M46 | [Authentication, registration and onboarding](docs/07-next-milestones.md#m46) | M39 | Open | Proposed |
