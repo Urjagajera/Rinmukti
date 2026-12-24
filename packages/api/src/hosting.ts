@@ -12,6 +12,9 @@ export function hostingSettings(env: NodeJS.ProcessEnv) {
       throw new Error("PUBLIC_BASE_URL must be the HTTPS API origin");
     }
   }
+  if (env.SCHEDULER_SECRET && (!/^[A-Za-z0-9_-]{32,128}$/.test(env.SCHEDULER_SECRET) || env.SCHEDULER_SECRET === env.AUTH_SECRET)) {
+    throw new Error("SCHEDULER_SECRET must be a separate 32–128 character URL-safe token");
+  }
   // Cloud Run can suspend CPU between requests. Keep the local scheduler for development.
-  return { hosted, port, publicUrl, timers: !env.K_SERVICE && env.BACKGROUND_TIMERS !== "off" };
+  return { hosted, port, publicUrl, timers: !env.SCHEDULER_SECRET && !env.K_SERVICE && env.BACKGROUND_TIMERS !== "off" };
 }

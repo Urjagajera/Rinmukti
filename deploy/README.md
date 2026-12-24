@@ -35,7 +35,7 @@ These steps create billable resources and publish an internet-accessible API. Re
 3. Review `gcloud meta list-files-for-upload` from the repository root. Confirm the Dockerfile, all workspace manifests, API/core/db sources and migrations are present and no local environment files or user data appear. Review `bash deploy/cloud-run.sh` first. Only the explicit `bash deploy/cloud-run.sh --deploy` command publishes the service. It uses Cloud Build for Linux, injects secret references and checks `/ready`. [Cloud Run source deployment](https://cloud.google.com/run/docs/deploying-source-code) · [Service URLs](https://cloud.google.com/run/docs/triggering/https-request)
 4. Check `/health` for liveness and `/ready` for database access. An unauthenticated request to `/api/owner/overview` should return 401. A failed readiness check after deployment does not roll back traffic automatically. Use the Cloud Run Revisions tab to route traffic to the previous compatible revision.
 
-Cloud Run disables the in-process reminder and briefing timers because CPU can be suspended between requests. Manual runs are available. Automated delivery requires a separate scheduler and authenticated trigger in the scheduling milestone. Paid AI and telephony remain disconnected.
+Cloud Run disables the in-process reminder and briefing timers because CPU can be suspended between requests. Manual runs are available. For automatic runs use the optional M36 setup below. Keep live calling disabled for a demo.
 
 ## AWS Amplify dashboard
 
@@ -44,3 +44,36 @@ Connect this repository to an **Amplify Gen 3** app. Select the branch containin
 Set `RINMUKTI_API_URL` to the HTTPS origin printed by the deployment script. Optionally set `RINMUKTI_PUBLIC_URL` to a separate public API origin for receipts. These values are included in the build. Redeploy after changing them. Never set database, PIN, signing or payment secrets in Amplify.
 
 After publishing, sign in, import a synthetic bill, open its buyer link, confirm a simulated payment and verify the balance. Check that links use the public API origin. For rollback, redeploy the last compatible Amplify build. Keep the database migration history intact.
+
+## M36 Supabase Cron
+
+Use a dedicated demo project with synthetic buyers. The first authenticated tick can immediately dispatch due live Twilio jobs if you already enabled live calling. Check pending jobs and provider settings first. Set `REMINDERS_SCHEDULE=off` in the API to run only opted-in owner briefings. Manual actions remain available.
+
+1. Apply migrations through M36 using the migration instructions above. Review the API origin and Cloud Run costs. One tick per minute means 1,440 requests per day even without buyers.
+2. Generate a separate random value with `openssl rand -hex 32`. Store it in Google Secret Manager as `rinmukti-scheduler` and grant the runtime service account access to this secret. Use the identical value in Supabase Vault as `rinmukti_scheduler_secret`. Store the exact HTTPS API origin without a trailing slash, path or port as `rinmukti_api_url` in Vault. Restrict access to Vault, Cron and the net schema to trusted operators. Do not expose these schemas via the Data API.
+3. Preview with `ENABLE_SCHEDULER=on bash deploy/cloud-run.sh`. Add `--deploy` after review. This maps the secret to `SCHEDULER_SECRET` in the API and disables local timers. Verify readiness. A POST to `/internal/scheduler/tick` without credentials returns 401 when configured and 404 when disabled.
+4. Enable Supabase Cron (pg_cron) and pg_net, then run [install.sql](../supabase/cron/install.sql) in SQL Editor as an administrator. Reinstall with the same role and job name to replace the schedule. It reads both Vault values at execution time and sends a bearer token in the Authorization header. Keep the scheduler token out of SQL, URLs, browser code and logs.
+
+### Check execution
+
+After two minutes inspect the database. Cron success only confirms that the HTTP request was queued. The response list may include other jobs. Check the scheduler rows for actual completion.
+
+```sql
+select job, last_started, last_finished, last_success, failures, next_due, lease_until
+from public.scheduler_jobs;
+select start_time, status from cron.job_run_details
+where jobid=(select jobid from cron.job where jobname='rinmukti-minute')
+order by start_time desc limit 5;
+select id, created, status_code, timed_out from net._http_response
+order by created desc limit 10;
+```
+
+- Expect HTTP 200 for completed, busy, waiting or disabled work. Check both secret versions on 401. On 503 inspect failures and database availability. A failed seller leaves other sellers eligible. Failed jobs retry on the next minute. Track repeated failures, expired leases and overdue jobs. Review Cron history retention periodically.
+- Each job uses the database clock and a ten-minute lease renewed before each seller. A crashed worker becomes eligible again after expiry. A stale worker cannot finalize a newer run. Keep each seller below the lease duration and the batch under the 55-second HTTP timeout. A timeout may occur after work started. Check job state before intervening. External delivery is not guaranteed exactly once.
+- Briefings check each minute for today's IST briefing. Reminder and voice checks default to every 15 minutes, with one-minute resolution. Missed intervals collapse into one current check. The existing consent, contact windows and provider limits still apply. Local development waits one reminder interval after startup. Configuring the external token disables local timers even outside Cloud Run.
+
+### Pause or remove
+
+Run `select cron.unschedule('rinmukti-minute');` in SQL Editor. Already queued work may finish. Remove the `SCHEDULER_SECRET` binding from Cloud Run and verify the endpoint returns 404. Omitting the deployment flag on later deployments preserves existing secret bindings. For rotation update Secret Manager, deploy a fresh revision and update Vault before reinstalling the job.
+
+See the Supabase guides to [Cron jobs](https://supabase.com/docs/guides/cron/quickstart), [scheduled HTTP requests with Vault](https://supabase.com/docs/guides/functions/schedule-functions) and [pg_net responses](https://supabase.com/docs/guides/database/extensions/pg_net).

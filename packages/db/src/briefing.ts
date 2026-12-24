@@ -167,7 +167,7 @@ export async function generateBriefing(db: Db, seller: number, at: Date, origin:
   }
 }
 
-export async function runScheduledBriefings(db: Db, at: Date) {
+export async function runScheduledBriefings(db: Db, at: Date, beforeSeller?: () => Promise<void>) {
   const due = await db.query<{ id: string }>(
     `select id from sellers s where owner_pin_hash is not null
  and briefing_enabled and briefing_time<=$1 and not exists
@@ -177,6 +177,7 @@ export async function runScheduledBriefings(db: Db, at: Date) {
   let created = 0,
     failed = 0;
   for (const row of due.rows) {
+    await beforeSeller?.();
     try {
       if ((await generateBriefing(db, Number(row.id), at, "scheduled")) === "created") created++;
     } catch {

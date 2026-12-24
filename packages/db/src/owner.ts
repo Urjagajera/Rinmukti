@@ -494,9 +494,18 @@ export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox
 }
 
 /** Every seller whose owner has signed up (has a PIN). */
-export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string, dialer?: VoiceDialer) {
+export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string,
+  dialer?: VoiceDialer, hooks?: { beforeSeller: () => Promise<void>; onFailure: () => void }) {
   const sellers = await db.query<{ id: number; code: string }>("select id, code from sellers where owner_pin_hash is not null order by id");
   const out: Array<{ code: string } & ReminderRunSummary> = [];
-  for (const s of sellers.rows) out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl, dialer)) });
+  for (const s of sellers.rows) {
+    await hooks?.beforeSeller();
+    try {
+      out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl, dialer)) });
+    } catch (error) {
+      if (!hooks) throw error;
+      hooks.onFailure();
+    }
+  }
   return out;
 }

@@ -1,0 +1,79 @@
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import type { Hono } from "hono";
+import { memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db } from "@rinmukti/db";
+import type { TwilioVoice } from "./twilioVoice";
+
+type Job = "briefings" | "reminders";
+type State = "ok" | "busy" | "waiting" | "failed" | "off";
+type Worker = (at: Date, renew: () => Promise<void>) => Promise<number>;
+
+// Use the database clock across replicas. Never keep a connection locked during a provider call.
+export async function runJob(db: Db, job: Job, minutes: number, work: Worker): Promise<State> {
+  const token = randomUUID();
+  try {
+    const claim = await db.query<{ last_started: Date }>(
+      `update scheduler_jobs set lease_id=$2, lease_until=now()+interval '10 minutes', last_started=now()
+       where job=$1 and next_due<=now() and (lease_until is null or lease_until<=now())
+       returning last_started`, [job, token]);
+    if (!claim.rows.length) {
+      const check = await db.query<{ busy: boolean }>("select lease_id is not null as busy from scheduler_jobs where job=$1", [job]);
+      if (!check.rows.length) return "failed";
+      return check.rows[0]!.busy ? "busy" : "waiting";
+    }
+    const renew = async () => {
+      const result = await db.query(
+        `update scheduler_jobs set lease_until=now()+interval '10 minutes'
+         where job=$1 and lease_id=$2 and lease_until>now() returning job`, [job, token]);
+      if (!result.rows.length) throw new Error("Scheduler lease expired");
+    };
+    let success = false;
+    try {
+      success = (await work(claim.rows[0]!.last_started, renew)) === 0;
+    } catch {
+      // Leave provider errors and customer data out of the database, response and logs.
+    }
+    const done = await db.query(
+      `update scheduler_jobs set lease_id=null, lease_until=null, last_finished=now(),
+       last_success=case when $3 then now() else last_success end,
+       failures=case when $3 then 0 else failures+1 end,
+       next_due=date_trunc('minute',last_started)+$4::double precision*interval '1 minute'
+       where job=$1 and lease_id=$2 and lease_until>now() returning job`,
+      [job, token, success, success ? minutes : 1]);
+    return done.rows.length && success ? "ok" : "failed";
+  } catch {
+    return "failed"; // A lost connection leaves a bounded lease for crash recovery.
+  }
+}
+
+export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean) {
+  const briefings = () => runJob(db, "briefings", 1, async (at, renew) =>
+    (await runScheduledBriefings(db, at, renew)).failed);
+  const reminderRun = () => runJob(db, "reminders", interval, async (at, renew) => {
+    let failures = 0;
+    await runScheduledReminders(db, at, memoryOutbox(), baseUrl, voice, {
+      beforeSeller: renew, onFailure: () => { failures++; },
+    });
+    return failures;
+  });
+  return async (includeReminders = true) => {
+    const [briefingState, reminderState] = await Promise.all([
+      briefings(), reminders && includeReminders ? reminderRun() : "off" as const,
+    ]);
+    const ok = briefingState !== "failed" && reminderState !== "failed";
+    if (!ok) console.warn("Scheduled execution failed", { briefings: briefingState, reminders: reminderState });
+    return { ok, briefings: briefingState, reminders: reminderState };
+  };
+}
+
+export function registerScheduler(app: Hono, secret: string, tick: ReturnType<typeof createScheduler>) {
+  const expected = Buffer.from("Bearer " + secret);
+  app.post("/internal/scheduler/tick", async c => {
+    c.header("Cache-Control", "no-store");
+    const provided = Buffer.from(c.req.header("Authorization") ?? "");
+    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    const result = await tick();
+    return c.json(result, result.ok ? 200 : 503);
+  });
+}

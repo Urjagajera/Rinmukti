@@ -23,7 +23,7 @@ run npm run db:migrate
 run npm run db:migrate
 run npm run db:check
 docker run -d --name "$name-api" --network "$name" "${db[@]}" -e K_SERVICE=local \
-  -e PORT=8090 -e AUTH_SECRET="$(openssl rand -hex 32)" -e PUBLIC_BASE_URL=https://api.example.invalid "$image" >/dev/null
+  -e SCHEDULER_SECRET="$(openssl rand -hex 32)" -e PORT=8090 -e AUTH_SECRET="$(openssl rand -hex 32)" -e PUBLIC_BASE_URL=https://api.example.invalid "$image" >/dev/null
 docker exec "$name-api" sh -ec 'test ! -e /app/.env && tesseract --list-langs | grep -x eng && pdfinfo -v && pdftoppm -v'
 docker exec "$name-api" node --input-type=module -e '
   for (let i = 0; i < 40; i++) {
@@ -35,7 +35,16 @@ docker exec "$name-api" node --input-type=module -e '
     const res = await fetch("http://127.0.0.1:8090" + path);
     console.log(path, res.status);
     if (res.status !== code) process.exit(1);
-  }' || { docker logs "$name-api"; exit 1; }
+  }
+  const tick = (token) => fetch("http://127.0.0.1:8090/internal/scheduler/tick", {
+    method: "POST", headers: { Authorization: "Bearer " + token },
+  });
+  if ((await tick("invalid")).status !== 401) process.exit(1);
+  const results = await Promise.all(Array.from({ length: 4 }, async () =>
+    (await tick(process.env.SCHEDULER_SECRET)).json()));
+  if (!results.every(r => r.ok) || results.filter(r => r.reminders === "ok").length !== 1) process.exit(1);
+  console.log("Concurrent scheduler requests passed");
+  ' || { docker logs "$name-api"; exit 1; }
 docker exec "$name-db" psql -U postgres -v ON_ERROR_STOP=1 -c \
   "create role smoke_reader; grant usage on schema public to smoke_reader;
    grant select on all tables in schema public to smoke_reader;

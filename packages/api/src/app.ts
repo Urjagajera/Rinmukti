@@ -1,3 +1,4 @@
+import { registerScheduler, type createScheduler } from "./scheduler";
 import type { TwilioVoice } from "./twilioVoice";
 import type { AskAi } from "./askAi";
 import { Hono } from "hono";
@@ -37,6 +38,7 @@ export interface ApiOptions {
   publicBaseUrl?: string;
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
+  scheduler?: { secret: string; tick: ReturnType<typeof createScheduler> };
   voice?: TwilioVoice;
   askAi?: AskAi;
   now?: () => Date;
@@ -59,6 +61,7 @@ export function createApp(opts: ApiOptions) {
     return c.json({ error: "server_error" }, 500);
   });
 
+  if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
   registerOwnerRoutes(app, { db, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 

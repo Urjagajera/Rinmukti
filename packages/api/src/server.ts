@@ -6,11 +6,12 @@
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { serve } from "@hono/node-server";
-import { connect, loadDotEnv, memoryOutbox, migrate, verifyMigrations, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
+import { connect, loadDotEnv, migrate, verifyMigrations, mockGateway, razorpayGateway } from "@rinmukti/db";
 import { providerConfig, providerSummary } from "./providerConfig";
 import { hostingSettings } from "./hosting";
 import { createTwilioVoice } from "./twilioVoice";
 import { createAskAi } from "./askAi";
+import { createScheduler } from "./scheduler";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -59,37 +60,21 @@ const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
 const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
 const voice = createTwilioVoice(db, providers, process.env);
-const app = createApp({ db, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, process.env.REMINDERS_SCHEDULE !== "off");
+const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick } : undefined;
+const app = createApp({ db, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
-// MSME reminders: every REMINDERS_INTERVAL_MINUTES, for every seller whose owner has signed up. Each
-// seller's contact rules (Settings page) decide what may go out: hours, working days, limits per buyer,
-// opt-outs, consent. With no WhatsApp/SMS provider configured, messages are only recorded (shown on the
-// owner dashboard), not delivered.
-async function reminderRun() {
-  try {
-    for (const r of await runScheduledReminders(db, new Date(), memoryOutbox(), publicBaseUrl, voice)) {
-      if (r.messagesSent || r.ownerTasks) console.log(`Reminders ${r.code}: ${r.messagesSent} messages, ${r.ownerTasks} owner tasks`);
-    }
-  } catch (e) {
-    console.error("Reminder run failed:", e);
-  }
+// Keep the local startup grace period before contacting buyers.
+const firstReminder = Date.now() + intervalMinutes * 60_000;
+const active = new Set<Promise<unknown>>();
+function checkSchedule() {
+  const run = tick(Date.now() >= firstReminder);
+  active.add(run);
+  void run.finally(() => active.delete(run));
 }
-const reminderTimer = !timers || process.env.REMINDERS_SCHEDULE === "off" ? null : setInterval(reminderRun, intervalMinutes * 60_000);
-
-// Owners opt in separately. Catch up after a restart, including when buyer reminders are disabled.
-let briefingRun: Promise<void> | undefined;
-function checkBriefings() {
-  if (briefingRun) return;
-  briefingRun = runScheduledBriefings(db, new Date())
-    .then(({ failed }) => {
-      if (failed) console.warn(`Daily briefing failed for ${failed} businesses. Retrying next minute.`);
-    })
-    .catch(() => console.error("Daily briefing check failed. Retrying next minute."))
-    .finally(() => { briefingRun = undefined; });
-}
-if (timers) checkBriefings();
-else console.log("In-process timers disabled. Scheduled work requires an external scheduler.");
-const briefingTimer = timers ? setInterval(checkBriefings, 60_000) : undefined;
+if (timers) checkSchedule();
+else console.log(scheduler ? "External scheduler enabled" : "Scheduled work disabled");
+const timer = timers ? setInterval(checkSchedule, 60_000) : undefined;
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Rinmukti API on http://localhost:${port}`);
@@ -104,14 +89,11 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     if (stopping) return;
     stopping = true;
     console.log("Stopping: closing the database…");
-    if (reminderTimer) clearInterval(reminderTimer);
-    clearInterval(briefingTimer);
-    server.close();
-    Promise.resolve(briefingRun).then(() => db.close())
-      .then(() => process.exit(0))
-      .catch((e) => {
-        console.error(e);
-        process.exit(1);
-      });
+    clearInterval(timer);
+    server.close(() => {
+      Promise.allSettled(active).then(() => db.close())
+        .then(() => process.exit(0))
+        .catch(() => process.exit(1));
+    });
   });
 }

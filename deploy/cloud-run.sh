@@ -7,11 +7,15 @@ cd "$(dirname "$0")/.."
 region=${GCP_REGION:-asia-south1}
 service=rinmukti-api
 origin="https://$service-$GCP_PROJECT_NUMBER.$region.run.app"
+secrets="SUPABASE_POOLER_URL=rinmukti-pooler:latest,AUTH_SECRET=rinmukti-auth:latest"
+if [[ ${ENABLE_SCHEDULER:-off} == on ]]; then
+  secrets+=",SCHEDULER_SECRET=rinmukti-scheduler:latest"
+fi
 args=(run deploy "$service" --project="$GCP_PROJECT" --region="$region" --source=.
   --service-account="rinmukti-api@$GCP_PROJECT.iam.gserviceaccount.com"
   --port=8080 --min-instances=0 --max-instances=2 --cpu=1 --memory=1Gi --concurrency=8
   --update-env-vars="PUBLIC_BASE_URL=$origin,BACKGROUND_TIMERS=off"
-  --update-secrets="SUPABASE_POOLER_URL=rinmukti-pooler:latest,AUTH_SECRET=rinmukti-auth:latest"
+  --update-secrets="$secrets"
   --allow-unauthenticated)
 if [[ ${1:-} != --deploy ]]; then
   printf 'Dry run only. Public demo service, billable cloud resources.\n'

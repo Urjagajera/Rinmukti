@@ -466,3 +466,9 @@ This opt-in extension to [M34](#m34-twilio-voice-reminders) handles one short sp
 Rinmukti stores the dialogue step and an intent category, without audio or transcript text. Twilio and its recognition provider process the spoken reply. Use synthetic data with a consenting tester and check provider data handling before a wider rollout. Test each locale on the actual route. See [Twilio Gather](https://www.twilio.com/docs/voice/twiml/gather).
 
 **Cost control.** Each selected speech call reserves two turns up front, even if the buyer chooses keypad only. The default `TWILIO_SPEECH_PER_TURN_USD=0.03` adds $0.06 to the default $0.10 one-minute reservation. This is an estimate. Check [Twilio rates](https://www.twilio.com/en-us/voice/pricing/in) and increase the configured reserves if needed. The existing time limit and daily and total caps still apply.
+
+## M36 Supabase Cron and reliable scheduled execution
+
+Cloud Run can now run reminders, due voice jobs and daily briefings via one authenticated POST per minute. [Setup, monitoring and rollback](deploy/README.md#m36-supabase-cron) are opt-in. The migration only creates scheduler state. Local timers remain the default in development.
+
+Run `npm test -- packages/api/test/scheduler.test.ts` without credentials. Run `npm run test:hosting` with Docker for concurrent requests against PostgreSQL. Neither command sends real reminders.
