@@ -16,6 +16,8 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 
 **December sprint** · Read the [team handoff](docs/06-team-plan.md) and [claim a module](MODULES.md#december-sprint) for the 30 December 2026 demo.
 
+**Next work** · [Claim M40–M48](MODULES.md#next-milestones) · [Scope, dependencies and acceptance checks](docs/07-next-milestones.md)
+
 ## Status
 | Part | State |
 |---|---|
@@ -27,7 +29,8 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 | M11 owner dashboard: overview, who owes what, tasks, buyers, payments and reminders, CSV upload | done, tested |
 | M12 cash cycle (DSO by month, before vs since reminders), reminders on schedule and on demand, late invoices never "On track" | done, tested |
 | M14 settings: every business rule editable per business on the Settings page; server values from environment variables | done, tested |
-| Deployment | not started |
+| M39 | Owner dashboard redesign implemented locally |
+| Deployment | Local hosting checks passed. Hosted deployment and verification pending |
 
 ## Requirements
 - Node.js 22+

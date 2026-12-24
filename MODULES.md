@@ -51,3 +51,19 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M38 | [Read-only deployment verification](README.md#m38-read-only-deployment-verification) | 30 | Local implementation | Hosted checks pending |
 | M39 | [Owner dashboard redesign](README.md#m39-owner-dashboard-redesign) | 30 | Local implementation | Ready for team review |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |
+
+## Next milestones
+
+[Team plan and acceptance checks](docs/07-next-milestones.md) · Claim an open row with your GitHub handle and branch or PR. Dates and assignments are open. The December demo remains a separate release target.
+
+| Module | Scope | Depends on | Owner / PR | Status |
+|---|---|---|---|---|
+| M40 | [Dashboard analytics and navigation](docs/07-next-milestones.md#m40) | M39 | Open | Proposed |
+| M41 | [Global search and advanced filters](docs/07-next-milestones.md#m41) | M39 | Open | Proposed |
+| M42 | [Buyer profiles and activity timeline](docs/07-next-milestones.md#m42) | M39 | Open | Proposed |
+| M43 | [Invoice creation and management](docs/07-next-milestones.md#m43) | M39 | Open | Proposed |
+| M44 | [Notification centre and payment calendar](docs/07-next-milestones.md#m44) | M36, M39 | Open | Proposed |
+| M45 | [Integration management](docs/07-next-milestones.md#m45) | M31, M36–M39 | Open | Proposed |
+| M46 | [Authentication, registration and onboarding](docs/07-next-milestones.md#m46) | M39 | Open | Proposed |
+| M47 | [Multilingual interface and mobile polish](docs/07-next-milestones.md#m47) | M39 | Open | Proposed |
+| M48 | [Production testing and deployment](docs/07-next-milestones.md#m48) | M32, M36–M38 and selected release features | Open | Proposed |

@@ -1,6 +1,6 @@
 # Rinmukti team handoff · 22–30 December 2026
 
-**Goal for 30 December** — Demonstrate one small business collecting an overdue invoice, responding to a broken promise and deciding whether to extend more credit. All ten modules are in scope for the prototype. The [module tracker](../MODULES.md#december-sprint) records owners and progress. M20–M29 are planned work.
+**Goal for 30 December** — Demonstrate one small business collecting an overdue invoice, responding to a broken promise and deciding whether to extend more credit. The original M20–M29 prototype plan is preserved below. The repository now includes work through M39. [Claim M40–M48](../MODULES.md#next-milestones) and read the [next team plan](07-next-milestones.md) for current scope and dependencies.
 
 ## Start here
 
@@ -12,7 +12,7 @@ This branch is MSME-only. The lender app is archived at the `lender-version` tag
 
 ### Run the baseline
 
-Use Node 22+ and a fresh checkout with DATABASE_URL unset for local PGlite. Run these from the repository root. The demo sets the local TAPI PIN and creates fictional data. Keep it off shared databases.
+Use Node 22+ and a fresh checkout without a root `.env` and with both `DATABASE_URL` and `SUPABASE_POOLER_URL` unset for local PGlite. Run these from the repository root. The demo sets the local TAPI PIN and creates fictional data. Keep it off shared databases.
 
 ```sh
 npm ci
