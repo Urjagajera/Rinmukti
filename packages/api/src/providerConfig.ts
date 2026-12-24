@@ -1,4 +1,5 @@
 type Env = Record<string, string | undefined>;
+export type AiProvider = "groq" | "gemini" | "openrouter";
 export type MeteredProvider = "openrouter" | "twilio";
 export type Budget = { dailyMicros: number; totalMicros: number };
 
@@ -28,9 +29,10 @@ function micros(env: Env, name: string, fallback: string) {
 /** Safe to print. Credentials stay in the server environment. */
 export function providerConfig(env: Env) {
   const ai = choice(env, "AI_PROVIDER", ["rules", "groq", "gemini", "openrouter"]);
-  const fallback = choice(env, "AI_FALLBACK", ["rules", "openrouter"]);
+  const fallback = choice(env, "AI_FALLBACK", ["rules", "gemini", "openrouter", "gemini,openrouter"]);
   const voice = choice(env, "VOICE_PROVIDER", ["simulated", "twilio"]);
   const paid = choice(env, "ALLOW_PAID_PROVIDERS", ["off", "on"]) === "on";
+  if (fallback.startsWith("gemini") && ai !== "groq") throw new Error("Gemini fallback requires Groq as primary");
   if (fallback === "openrouter" && (ai === "rules" || ai === "openrouter")) {
     throw new Error("AI_FALLBACK=openrouter requires a groq or gemini primary");
   }
@@ -38,9 +40,12 @@ export function providerConfig(env: Env) {
     const missing = names.filter(name => !env[name]?.trim());
     if (missing.length) throw new Error("Missing " + missing.join(", "));
   };
-  if (ai === "groq") required("GROQ_API_KEY");
-  if (ai === "gemini") required("GEMINI_API_KEY");
-  const router = ai === "openrouter" || fallback === "openrouter";
+  const aiRoute: AiProvider[] = ai === "rules" ? [] : [ai];
+  if (fallback.startsWith("gemini")) aiRoute.push("gemini");
+  if (fallback.endsWith("openrouter")) aiRoute.push("openrouter");
+  if (aiRoute.includes("groq")) required("GROQ_API_KEY");
+  if (aiRoute.includes("gemini")) required("GEMINI_API_KEY");
+  const router = aiRoute.includes("openrouter");
   if (!paid && (router || voice === "twilio")) throw new Error("OpenRouter and Twilio require ALLOW_PAID_PROVIDERS=on");
   if (router) required("OPENROUTER_API_KEY");
   if (voice === "twilio") {
@@ -58,7 +63,7 @@ export function providerConfig(env: Env) {
     },
   };
   return {
-    ai, fallback, voice, paid, budgets,
+    ai, fallback, aiRoute, voice, paid, budgets,
     maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
     maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
     database: env.SUPABASE_POOLER_URL ? "Supabase session pooler" : env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
@@ -81,11 +86,11 @@ export function providerSummary(config: ProviderConfig) {
     `Database ${config.database} | Payments ${config.payments}`,
     "Configured credentials (presence only) " + (Object.entries(config.credentialsPresent)
       .filter(([, ready]) => ready).map(([name]) => name).join(", ") || "none"),
-    `AI ${config.ai} → ${config.fallback} | ${config.maxOutputTokens} output tokens`,
+    `AI ${[...config.aiRoute, "rules"].join(" → ")} | ${config.maxOutputTokens} output tokens`,
     `Voice ${config.voice} | ${config.maxCallSeconds} seconds`,
     `Paid AI and voice permission ${config.paid ? "on" : "off"}`,
     ...Object.entries(config.budgets).map(([name, b]) =>
       `${name} limits ${money(b.dailyMicros)}/IST day, ${money(b.totalMicros)} total`),
-    "M31 validates settings only. AI still uses rules and voice calls remain simulated.",
+    "Ask uses local rules first. AI matching requires owner opt-in. Voice calls remain simulated.",
   ].join("\n");
 }

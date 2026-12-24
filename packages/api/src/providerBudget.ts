@@ -5,13 +5,13 @@ function validAmount(n: number) {
   return Number.isSafeInteger(n) && n >= 0;
 }
 
-/** Future paid adapters must supply an upper bound, including rounding and fees.
+/** Paid adapters must supply an upper bound, including rounding and fees.
  * Never hold a DB transaction across network I/O. Ambiguous failures keep their reservation.
  */
 export function providerBudget(db: Db, config: ProviderConfig, now = () => new Date()) {
   async function reserve(provider: MeteredProvider, id: string, maximumMicros: number) {
     if (!config.paid || !(provider === "twilio" ? config.voice === "twilio"
-      : config.ai === "openrouter" || config.fallback === "openrouter")) return "disabled";
+      : config.aiRoute.includes("openrouter"))) return "disabled";
     if (!validAmount(maximumMicros) || !maximumMicros || !/^[a-zA-Z0-9:_-]{1,128}$/.test(id)) {
       throw new Error("Invalid provider reservation");
     }

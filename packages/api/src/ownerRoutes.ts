@@ -1,3 +1,4 @@
+import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { bodyLimit } from "hono/body-limit";
@@ -91,6 +92,7 @@ export function registerOwnerRoutes(
   app: Hono<any>,
   opts: {
     db: Db;
+    askAi?: AskAi;
     authSecret: Uint8Array;
     tokenTtl?: string;
     now: () => Date;
@@ -159,9 +161,19 @@ export function registerOwnerRoutes(
   });
 
   o.post("/api/owner/ask", bodyLimit({ maxSize: 4096 }), async c => {
-    const { question } = z.object({ question: z.string().trim().min(1).max(240) }).strict().parse(await c.req.json());
+    const { question, suggestId } = z.object({
+      question: z.string().trim().min(1).max(240), suggestId: z.uuid().optional(),
+    }).strict().parse(await c.req.json());
     c.header("Cache-Control", "private, no-store");
-    return c.json(await askOwner(db, c.get("owner").sellerId, today(), question));
+    const seller = c.get("owner").sellerId;
+    const answer = await askOwner(db, seller, today(), question);
+    if (!opts.askAi || answer.status !== "unsupported" || !eligibleQuestion(question)) return c.json(answer);
+    if (!suggestId) return c.json({ ...answer, aiOptions: opts.askAi.providers });
+    const suggestion = await opts.askAi.suggest(question, "ask:" + seller + ":" + suggestId);
+    return c.json(suggestion ? {
+      ...answer, suggestion, headline: "Did you mean this question?",
+      detail: "Check the wording before viewing your business totals.",
+    } : { ...answer, detail: "No AI suggestion available. Choose a question below or try different wording." });
   });
 
   o.get("/api/owner/recovery", async c => {

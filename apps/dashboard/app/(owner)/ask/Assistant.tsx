@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { questions, type Answer } from "../../../../../packages/core/src/ask";
 import styles from "./ask.module.css";
 
-export default function Assistant({ ask }: { ask: (question: string) => Promise<Answer | null> }) {
+export default function Assistant({ ask }: { ask: (question: string, suggestId?: string) => Promise<Answer | null> }) {
   const [value, setValue] = useState("");
   const [result, setResult] = useState<{ question: string; answer: Answer | null } | null>(null);
   const [pending, start] = useTransition();
@@ -14,12 +14,12 @@ export default function Assistant({ ask }: { ask: (question: string) => Promise<
     const rect = output.current.getBoundingClientRect();
     if (rect.top < 0 || rect.top > window.innerHeight - 150) output.current.scrollIntoView({ block: "start" });
   }, [result, pending]);
-  function submit(input: string) {
+  function submit(input: string, suggestId?: string) {
     const question = input.trim();
     if (!question || pending) return;
     setValue(question);
     start(async () => {
-      const answer = await ask(question).catch(() => null);
+      const answer = await ask(question, suggestId).catch(() => null);
       setResult({ question, answer });
     });
   }
@@ -70,6 +70,25 @@ export default function Assistant({ ask }: { ask: (question: string) => Promise<
               </div>
               <h2>{data.headline}</h2>
               <p className="sub">{data.detail}</p>
+              {data.aiOptions && (
+                <div>
+                  <p className="hint">
+                    AI matching shares the question above with {data.aiOptions.join(", then ")} if needed.
+                    Leave out names and private details. Your business records stay here.
+                  </p>
+                  <button className="ghost" onClick={() => submit(result.question, crypto.randomUUID())}>
+                    Suggest a question with AI
+                  </button>
+                </div>
+              )}
+              {data.suggestion && (
+                <div>
+                  <p className="hint">Suggested by {data.suggestion.provider}</p>
+                  <button onClick={() => submit(questions[data.suggestion!.topic])}>
+                    {questions[data.suggestion.topic]}
+                  </button>
+                </div>
+              )}
               {data.records.length > 0 && (
                 <ul>
                   {data.records.map((row, i) => (

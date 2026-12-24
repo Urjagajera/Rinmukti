@@ -9,12 +9,14 @@ import { serve } from "@hono/node-server";
 import { connect, loadDotEnv, memoryOutbox, migrate, verifyMigrations, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
 import { providerConfig, providerSummary } from "./providerConfig";
 import { hostingSettings } from "./hosting";
+import { createAskAi } from "./askAi";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
 if (envFile) console.log(`Settings loaded from ${envFile}`);
 
-console.log(providerSummary(providerConfig(process.env)));
+const providers = providerConfig(process.env);
+console.log(providerSummary(providers));
 const { port, publicUrl, hosted, timers } = hostingSettings(process.env);
 let secret = process.env.AUTH_SECRET;
 if (!secret) {
@@ -55,7 +57,7 @@ const intervalMinutes = envNumber("REMINDERS_INTERVAL_MINUTES", 15);
 const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
 const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
-const app = createApp({ db, authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const app = createApp({ db, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // MSME reminders: every REMINDERS_INTERVAL_MINUTES, for every seller whose owner has signed up. Each
 // seller's contact rules (Settings page) decide what may go out: hours, working days, limits per buyer,

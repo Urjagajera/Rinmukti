@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fromPglite, migrate, upsertSeller, setOwnerPin, mockGateway } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
+import { providerConfig } from "../../src/providerConfig";
+import { createAskAi } from "../../src/askAi";
 import { createApp } from "../../src/app";
 
 const [clock, portText] = process.argv.slice(2);
@@ -14,7 +16,10 @@ const publicBaseUrl = `http://127.0.0.1:${port}`;
 const db = fromPglite(new PGlite());
 await migrate(db);
 await setOwnerPin(db, await upsertSeller(db, DEMO_SELLER), "2468");
+const fixture = { AI_PROVIDER: "groq", GROQ_API_KEY: "fixture" };
 const app = createApp({
+  askAi: createAskAi(db, providerConfig(fixture), fixture, async () =>
+    Response.json({ choices: [{ finish_reason: "stop", message: { content: "overdue" } }] })),
   db,
   authSecret: randomBytes(32),
   publicBaseUrl,

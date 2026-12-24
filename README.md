@@ -393,7 +393,7 @@ Copy the M31 section from `.env.example` into your root `.env`. Keep keys on the
 
 The default demo uses rules, simulated calls and no paid AI or voice access. The API validates settings at startup. To prepare Groq, set `AI_PROVIDER=groq` and `GROQ_API_KEY`. For Gemini use `gemini` and `GEMINI_API_KEY`. Choose free-tier accounts for these providers. M31 does not meter their usage. Setting `AI_FALLBACK=openrouter` or `AI_PROVIDER=openrouter` requires its key and `ALLOW_PAID_PROVIDERS=on`. Selecting `VOICE_PROVIDER=twilio` requires the same opt-in, account SID, auth token and E.164 caller ID.
 
-**Live AI and calls remain disconnected.** M31 prepares configuration and a spending guard for future adapters. It does not change Razorpay behavior. Run `npm test -- providers.test.ts` to exercise the guard with a disposable database.
+M33 uses this guard for OpenRouter. Voice calls remain simulated. It does not change Razorpay behavior. Run `npm test -- providers.test.ts` to exercise the guard with a disposable database.
 
 | Provider | Daily USD | Total USD | Initial request limit |
 |---|---:|---:|---|
@@ -411,3 +411,26 @@ Apply migrations with `npm run db:migrate` or restart the API. In `packages/api/
 See the [hosting guide](deploy/README.md) for the local tests, environment variables, deployment steps and rollback. Run `npm run test:hosting` for a disposable PostgreSQL and API check and `npm run test:amplify` for an isolated dashboard build and login page. Neither command deploys.
 
 Hosted instances require an HTTPS API origin, a stable signing secret and a migrated PostgreSQL database. Cloud Run disables background timers. The local dashboard and API still work without cloud accounts.
+
+## M33 AI question matching and fallback
+
+Open **Ask Rinmukti** and try “What money is past its due date?” With a provider configured, select **Suggest a question with AI** and check the suggested wording before selecting it. A match such as “How much is overdue?” runs the same read-only query as the corresponding preset. A suggestion may be wrong, especially for dates, filters and translations. The model can select only one of nine existing questions. It cannot supply amounts, SQL, links, buyer identifiers or actions.
+
+Known questions and buyer lookups stay local. The default `AI_PROVIDER=rules` never contacts a model. To try Groq alone, set `AI_PROVIDER=groq`, `AI_FALLBACK=rules` and `GROQ_API_KEY` in the API environment. Run `npm run providers:check` and restart the API. No new migration is needed after M32.
+
+| Primary | Allowed AI_FALLBACK values | Required primary key |
+|---|---|---|
+| rules | rules | None |
+| groq | rules, gemini, openrouter or the literal `gemini,openrouter` | GROQ_API_KEY |
+| gemini | rules or openrouter | GEMINI_API_KEY |
+| openrouter | rules | OPENROUTER_API_KEY |
+
+Each fallback needs its own key. An unavailable provider, timeout (five seconds per attempt) or malformed response advances to the next configured provider. An explicit unknown stops the chain. If no match is available, use the local presets. The browser sends a UUID as `suggestId` only on opt-in. API clients must reuse this ID for retries of the same request to prevent another OpenRouter charge.
+
+**Privacy.** Only the typed question and a fixed list of topics and instructions go to external models. No invoice records or login tokens are appended. Questions with digits, email addresses and many identifier formats are ineligible. Names and sensitive free text can still pass this filter. Use fictional examples, particularly with free-tier accounts. Keep all keys on the API server.
+
+**Costs.** Groq and Gemini are unmetered by Rinmukti. Verify their account billing settings before enabling them. OpenRouter also needs `ALLOW_PAID_PROVIDERS=on`. It uses the M31 limits ($0.10 per IST day and $1 total by default), reserves for up to 4,096 input tokens and the configured output ceiling, and sends per-million-token price ceilings of $0.25 input and $0.50 output. A confirmed response settles at reported cost rounded up to microdollars. Missing usage or uncertain failures consume the reservation. Use a dedicated capped provider key as well.
+
+The adapter uses [Groq chat completions](https://console.groq.com/docs/api-reference) and [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b) with GPT-OSS 20B, plus [Gemini's OpenAI-compatible interface](https://ai.google.dev/gemini-api/docs/openai) with Gemini 3.1 Flash-Lite. See [OpenRouter price filters](https://openrouter.ai/docs/features/provider-routing).
+
+Run `npm test -- askAi.test.ts providers.test.ts` or the M30 browser check for simulated responses without API keys.

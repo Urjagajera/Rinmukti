@@ -1,3 +1,4 @@
+import type { AskAi } from "./askAi";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
@@ -35,6 +36,7 @@ export interface ApiOptions {
   publicBaseUrl?: string;
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
+  askAi?: AskAi;
   now?: () => Date;
 }
 
@@ -55,7 +57,7 @@ export function createApp(opts: ApiOptions) {
     return c.json({ error: "server_error" }, 500);
   });
 
-  registerOwnerRoutes(app, { db, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  registerOwnerRoutes(app, { db, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

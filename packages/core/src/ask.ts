@@ -12,6 +12,8 @@ export const questions = {
 } as const;
 export type Topic = keyof typeof questions;
 export type Answer = {
+  aiOptions?: string[];
+  suggestion?: { topic: Topic; provider: string };
   asOf: string;
   topic: Topic | "buyer" | "unknown";
   status: "answer" | "missing" | "unsupported";
