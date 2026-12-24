@@ -1,3 +1,4 @@
+import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
@@ -92,6 +93,7 @@ export function registerOwnerRoutes(
   app: Hono<any>,
   opts: {
     db: Db;
+    voice?: TwilioVoice;
     askAi?: AskAi;
     authSecret: Uint8Array;
     tokenTtl?: string;
@@ -246,20 +248,20 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/voice", async c => c.json(await voiceDesk(db,c.get("owner").sellerId)));
+  o.get("/api/owner/voice", async c => c.json({ ...await voiceDesk(db,c.get("owner").sellerId), twilio: Boolean(opts.voice) }));
   o.post("/api/owner/voice", async c => {
     const seller = c.get("owner").sellerId;
     const body = z.discriminatedUnion("action", [
       z.object({action:z.literal("run")}),
-      z.object({action:z.literal("schedule"), invoice:idParam, language:z.enum(["en","hi","gu"]),
+      z.object({action:z.literal("schedule"), delivery:z.enum(["simulated","twilio"]).optional(), invoice:idParam, language:z.enum(["en","hi","gu"]),
         days:z.union([z.literal(2),z.literal(3),z.null()]), date:z.iso.date().optional(),
         time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), consent:z.literal(true)}),
       z.object({action:z.literal("finish"), id:idParam,
         outcome:z.enum(["callback","stop","paid_claim","dispute","promise","human","no_answer","cancel"]),
         callback:z.string().max(16).optional()}),
     ]).parse(await c.req.json());
-    if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now()));
-    if (body.action==="run") await dispatchVoice(db,seller,now());
+    if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now(),opts.voice));
+    if (body.action==="run") await dispatchVoice(db,seller,now(),opts.voice);
     else await finishVoice(db,seller,body,now());
     return c.json({ok:true});
   });
@@ -349,7 +351,7 @@ export function registerOwnerRoutes(
    * answer says when it will. Messages go to the mock outbox until a WhatsApp/SMS provider is set up.
    */
   o.post("/api/owner/reminders/run", async (c) => {
-    return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl));
+    return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl, opts.voice));
   });
 
   /** The business's rules: contact hours and limits, reminder schedule, late-payment bands, cash views. */

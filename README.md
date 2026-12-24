@@ -263,7 +263,7 @@ Start the API and dashboard as above. The API applies the voice migration on sta
 2. Choose a bill with a phone number and confirm voice permission for that buyer. Schedule two or three days before the due date or choose a future custom time in IST. For a quick test choose the next minute during working hours, wait until it passes and press **Check due calls**. The normal reminder timer checks the same queue.
 3. Review the simulated attempt. The local example-based classifier suggests an outcome for owner review. Confirm a callback time to queue another attempt. Stop blocks further voice simulations for that buyer. Other outcomes are notes only and never settle payments, create promises or open disputes.
 
-No telephony provider is connected. A scheduled run records a simulated attempt without starting browser audio. Voice checks recent messages and simulated calls against the seller’s contact limits. Simulations do not consume the real messaging allowance. The history stores reviewed outcomes, not raw speech or transcripts.
+Simulation is the default. For opt-in phone delivery see [M34](#m34-twilio-voice-reminders). Simulated attempts do not start browser audio. Voice checks recent messages and simulated calls against the seller’s contact limits. Simulations do not consume the real messaging allowance. The history stores reviewed outcomes, not raw speech or transcripts.
 
 ## M21 Installment plans
 
@@ -391,9 +391,9 @@ With Chrome installed, you can skip the Chromium download and run `PLAYWRIGHT_CH
 
 Copy the M31 section from `.env.example` into your root `.env`. Keep keys on the API server. Never add keys to dashboard variables, Git or screenshots. Run `npm run providers:check` before starting the API. It validates local settings and reports which credentials are present without printing their values, contacting providers or opening the database. It cannot verify balances or key validity.
 
-The default demo uses rules, simulated calls and no paid AI or voice access. The API validates settings at startup. To prepare Groq, set `AI_PROVIDER=groq` and `GROQ_API_KEY`. For Gemini use `gemini` and `GEMINI_API_KEY`. Choose free-tier accounts for these providers. M31 does not meter their usage. Setting `AI_FALLBACK=openrouter` or `AI_PROVIDER=openrouter` requires its key and `ALLOW_PAID_PROVIDERS=on`. Selecting `VOICE_PROVIDER=twilio` requires the same opt-in, account SID, auth token and E.164 caller ID.
+The default demo uses rules, simulated calls and no paid AI or voice access. The API validates settings at startup. To prepare Groq, set `AI_PROVIDER=groq` and `GROQ_API_KEY`. For Gemini use `gemini` and `GEMINI_API_KEY`. Choose free-tier accounts for these providers. M31 does not meter their usage. Setting `AI_FALLBACK=openrouter` or `AI_PROVIDER=openrouter` requires its key and `ALLOW_PAID_PROVIDERS=on`. Selecting `VOICE_PROVIDER=twilio` also requires the M34 settings below.
 
-M33 uses this guard for OpenRouter. Voice calls remain simulated. It does not change Razorpay behavior. Run `npm test -- providers.test.ts` to exercise the guard with a disposable database.
+M33 uses this guard for OpenRouter and M34 uses it for live Twilio reminders. It does not change Razorpay behavior. Run `npm test -- providers.test.ts` to exercise the guard with a disposable database.
 
 | Provider | Daily USD | Total USD | Initial request limit |
 |---|---:|---:|---|
@@ -434,3 +434,19 @@ Each fallback needs its own key. An unavailable provider, timeout (five seconds 
 The adapter uses [Groq chat completions](https://console.groq.com/docs/api-reference) and [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b) with GPT-OSS 20B, plus [Gemini's OpenAI-compatible interface](https://ai.google.dev/gemini-api/docs/openai) with Gemini 3.1 Flash-Lite. See [OpenRouter price filters](https://openrouter.ai/docs/features/provider-routing).
 
 Run `npm test -- askAi.test.ts providers.test.ts` or the M30 browser check for simulated responses without API keys.
+
+## M34 Twilio voice reminders
+
+**Safe local test.** Run `npm ci` and `npm test -- twilioVoice.test.ts voice.test.ts providers.test.ts`. The M30 browser test also exercises the scheduling form using an injected fake dialer. No Twilio account or network call is needed for these tests. The M34 migration keeps all existing calls and browser callbacks simulated. Development startup migrates automatically. Hosted deployments require `npm run db:migrate` before release.
+
+**Before a live test**, use a private test business, synthetic invoices and a consenting team member’s approved mobile number. Confirm the account permits calling India, the recipient is verified if required, and voice geographic permissions and caller ID are set. Check [India voice guidelines](https://www.twilio.com/en-us/guidelines/in/voice) and [trial restrictions](https://www.twilio.com/docs/usage/tutorials/how-to-use-your-free-trial-account). Check your actual route, voice and tax charges before enabling paid calls. A balance alone does not establish eligibility.
+
+1. On the API server set `PUBLIC_BASE_URL` to the public HTTPS API origin, without a path, and supply `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER` (non-Indian E.164). Set `TWILIO_ALLOWED_NUMBERS` to a comma-separated list of consented Indian mobile numbers in +91 format. The list applies across the deployment. Keep all credentials out of Amplify and Git.
+2. Set `VOICE_PROVIDER=twilio` and `ALLOW_PAID_PROVIDERS=on`. Run `npm run providers:check` and restart the API. The check validates configuration locally. It cannot confirm account access. The default mode is simulated. Live calls still require selecting real delivery and checking consent for each bill.
+3. In **Voice agent**, select an eligible invoice and English, Hindi or Gujarati. Choose two or three days before the due date or a future custom time in India. Choose **Place a real call with Twilio**, confirm consent and schedule. Cancel in the queue before dispatch. Changing the number invalidates consent. Paid bills, disputes, contact holds and active promises block calls. Contact windows and frequency limits also apply.
+4. The API checks due reminders every 15 minutes by default. **Run due calls, including live** and **Send due reminders now** can both dial due live jobs. Cloud Run disables in-process timers, so use manual dispatch there until external scheduling is configured. Refresh the Voice page for callback updates.
+5. The automated prompt omits customer names, amounts and invoice identifiers. Press 1 to acknowledge, 2 to request a human follow-up in Calls, or 9 to stop this buyer's voice calls. No recording is requested and no keypad response marks a bill paid. Completed calls without a digit are not acknowledgments.
+
+Twilio receives the answer and status URLs when the API creates the call. Allow form POSTs to `/webhooks/twilio/voice/<id>/answer`, `/webhooks/twilio/voice/<id>/digits` and `/webhooks/twilio/voice/<id>/status` without redirects. The API checks [Twilio signatures](https://www.twilio.com/docs/usage/webhooks/webhooks-security), account, phone pair and call SID. A changed public URL or auth token can invalidate in-flight callbacks.
+
+**Spending.** Each call reserves `TWILIO_RESERVE_PER_MINUTE_USD` (default $0.10) times the configured time limit rounded up to whole minutes. The default `TWILIO_MAX_CALL_SECONDS` is 60, with a $1 daily IST limit and $3 total across the shared database. Raise the reserve if the all-in cost may exceed it. These are local estimates, not Twilio billing records. A confirmed rejection releases the reservation. Accepted calls and uncertain failures retain the full reservation, including after a normal completion. If delivery is uncertain, check Twilio's call log before further action. The scheduler never automatically retries a claimed call. Use a shared database and account-level spending controls.

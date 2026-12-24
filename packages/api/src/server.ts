@@ -9,6 +9,7 @@ import { serve } from "@hono/node-server";
 import { connect, loadDotEnv, memoryOutbox, migrate, verifyMigrations, mockGateway, razorpayGateway, runScheduledBriefings, runScheduledReminders } from "@rinmukti/db";
 import { providerConfig, providerSummary } from "./providerConfig";
 import { hostingSettings } from "./hosting";
+import { createTwilioVoice } from "./twilioVoice";
 import { createAskAi } from "./askAi";
 import { createApp } from "./app";
 
@@ -57,7 +58,8 @@ const intervalMinutes = envNumber("REMINDERS_INTERVAL_MINUTES", 15);
 const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
 const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
-const app = createApp({ db, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const voice = createTwilioVoice(db, providers, process.env);
+const app = createApp({ db, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // MSME reminders: every REMINDERS_INTERVAL_MINUTES, for every seller whose owner has signed up. Each
 // seller's contact rules (Settings page) decide what may go out: hours, working days, limits per buyer,
@@ -65,7 +67,7 @@ const app = createApp({ db, askAi: createAskAi(db, providers, process.env), auth
 // owner dashboard), not delivered.
 async function reminderRun() {
   try {
-    for (const r of await runScheduledReminders(db, new Date(), memoryOutbox(), publicBaseUrl)) {
+    for (const r of await runScheduledReminders(db, new Date(), memoryOutbox(), publicBaseUrl, voice)) {
       if (r.messagesSent || r.ownerTasks) console.log(`Reminders ${r.code}: ${r.messagesSent} messages, ${r.ownerTasks} owner tasks`);
     }
   } catch (e) {

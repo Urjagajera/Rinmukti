@@ -1,0 +1,144 @@
+import twilio from "twilio";
+import type { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { appendAudit, eligibleForVoice, requestVoiceFollowUp, type Db } from "@rinmukti/db";
+import { providerBudget } from "./providerBudget";
+import type { ProviderConfig } from "./providerConfig";
+
+type Language = "en" | "hi" | "gu";
+const prompts = {
+  en: "Hello. This is an automated reminder from Rinmukti. Please check your invoice for the payment due date. Press 1 to acknowledge, 2 to request a call from the business, or 9 to stop voice reminders.",
+  hi: "नमस्ते। यह ऋणमुक्ति का स्वचालित संदेश है। भुगतान की अंतिम तारीख के लिए अपना बिल देखें। संदेश मिलने की पुष्टि के लिए एक, व्यापारी से बात करने के लिए दो, या आगे से कॉल बंद करने के लिए नौ दबाएँ।",
+  gu: "નમસ્તે. આ ઋણમુક્તિનો આપમેળે મોકલેલો સંદેશ છે. ચુકવણીની છેલ્લી તારીખ માટે તમારું બિલ જુઓ. સંદેશ મળ્યાની ખાતરી માટે એક, વેપારી સાથે વાત કરવા માટે બે, અથવા ફોન બંધ કરવા માટે નવ દબાવો.",
+};
+const finalStatuses = new Set(["completed", "busy", "failed", "no-answer", "canceled"]);
+const sidPattern = /^CA[a-f0-9]{32}$/i;
+type Dial = (input: {
+  to: string; from: string; url: string; method: "POST"; timeout: number; timeLimit: number;
+  statusCallback: string; statusCallbackMethod: "POST"; record: false;
+}) => Promise<{ sid: string }>;
+
+function instructions(language?: Language, action?: string) {
+  const response = new twilio.twiml.VoiceResponse();
+  if (language && action) {
+    const gather = response.gather({ input: ["dtmf"], numDigits: 1, timeout: 5, action, method: "POST" });
+    gather.say({ voice: `Google.${language}-IN-Standard-A`, language: `${language}-IN` }, prompts[language]);
+  }
+  response.hangup();
+  return response.toString();
+}
+
+export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.ProcessEnv, mockDial?: Dial) {
+  if (config.voice !== "twilio" || !config.paid) return undefined;
+  const account = env.TWILIO_ACCOUNT_SID!;
+  const token = env.TWILIO_AUTH_TOKEN!;
+  const from = env.TWILIO_FROM_NUMBER!;
+  const origin = env.PUBLIC_BASE_URL!.replace(/\/$/, "");
+  const allowed = new Set(env.TWILIO_ALLOWED_NUMBERS!.split(",").map(n => n.trim()));
+  const allows = (phone: string) => allowed.has(phone);
+  const budget = providerBudget(db, config);
+  const maximum = Math.ceil(config.maxCallSeconds / 60) * config.voiceMinuteMicros;
+  const client = mockDial ? null : twilio(account, token, { autoRetry: false, timeout: 8000 });
+  const send: Dial = mockDial ?? (input => client!.calls.create(input));
+  const base = (id: number) => origin + "/webhooks/twilio/voice/" + id;
+
+  async function dial(id: number, phone: string) {
+    const key = "voice:" + id;
+    // A worker crash or timeout must never cause a second PSTN call.
+    const reservation = allows(phone) ? await budget.reserve("twilio", key, maximum) : "disabled";
+    if (reservation === "duplicate") return;
+    let sid: string | null = null;
+    let reason = "Twilio blocked by configuration or budget";
+    let state = "skipped";
+    if (reservation === "reserved") {
+      state = "dialing";
+      try {
+        const result = await send({
+          to: phone, from, url: base(id) + "/answer", method: "POST",
+          statusCallback: base(id) + "/status", statusCallbackMethod: "POST",
+          timeout: 20, timeLimit: config.maxCallSeconds, record: false,
+        });
+        if (!sidPattern.test(result.sid)) throw new Error("Invalid call reference");
+        sid = result.sid;
+        reason = "Accepted by Twilio. Waiting for the final call status.";
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        if (status && [400, 401, 403, 404, 429].includes(status)) {
+          await budget.settle("twilio", key, 0);
+          state = "closed";
+          reason = "Twilio rejected this call. Check the account, destination and permissions.";
+        } else {
+          reason = "Delivery uncertain. Check Twilio before scheduling another call.";
+        }
+      }
+    }
+    await db.transaction(async tx => {
+      const changed = await tx.query(
+        `update voice_calls set state=$2,reason=$3,twilio_sid=coalesce(twilio_sid,$4),
+           attempted_at=case when $2='skipped' then null else attempted_at end
+         where id=$1 and state='dialing' and delivery='twilio' and (twilio_sid is null or twilio_sid=$4) returning id`,
+        [id, state, reason, sid]);
+      if (changed.rows.length) await appendAudit(tx, { actor: "scheduler", action: "voice_dispatch",
+        entityType: "voice_call", entityId: id, payload: { state, reason } });
+    });
+  }
+
+  function register(app: Hono) {
+    app.post("/webhooks/twilio/voice/:id/:event", bodyLimit({ maxSize: 16384 }), async c => {
+      const { id, event } = c.req.param();
+      if (!/^[1-9]\d{0,9}$/.test(id) || !["answer", "digits", "status"].includes(event)) return c.body(null, 404);
+      if (!c.req.header("content-type")?.startsWith("application/x-www-form-urlencoded")) return c.body(null, 415);
+      const params = new URLSearchParams(await c.req.text());
+      const fields = Object.fromEntries(params);
+      const signature = c.req.header("x-twilio-signature") ?? "";
+      if (params.size !== Object.keys(fields).length || !signature || new URL(c.req.url).search ||
+          !twilio.validateRequest(token, signature, base(Number(id)) + "/" + event, fields) ||
+          fields.AccountSid !== account || fields.From !== from || !sidPattern.test(fields.CallSid ?? "")) {
+        return c.body(null, 403);
+      }
+      const sid = fields.CallSid!;
+      const status = fields.CallStatus ?? "";
+      if (event === "status" && !finalStatuses.has(status)) return c.body(null, 204);
+      const result = await db.transaction(async tx => {
+        const row = (await tx.query<{
+          language: Language; buyer: number; outcome: string | null; state: string; eligible: boolean;
+        }>(`select v.language,i.buyer_id::int as buyer,v.outcome,v.state,
+            (${eligibleForVoice} and b.phone=v.consent_phone) as eligible
+          from voice_calls v join invoices i on i.id=v.invoice_id
+          join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id
+          where v.id=$1 and v.delivery='twilio' and v.state in ('dialing','closed')
+            and v.consent_phone=$2 and (v.twilio_sid=$3 or (v.twilio_sid is null and v.state='dialing'))
+          for update of b,i,v`, [id, fields.To, sid])).rows[0];
+        if (!row) return null;
+        if (row.state === "dialing") await tx.query("update voice_calls set twilio_sid=$2 where id=$1 and twilio_sid is null", [id, sid]);
+        if (event === "answer") {
+          return row.state === "dialing" && row.eligible && allows(fields.To!) && !row.outcome
+            ? instructions(row.language, base(Number(id)) + "/digits") : instructions();
+        }
+        const outcome = fields.Digits === "1" ? "acknowledged" : fields.Digits === "2" ? "human"
+          : fields.Digits === "9" ? "stop" : null;
+        if (event === "digits") {
+          if (!outcome || row.outcome) return instructions();
+          if (outcome === "human" && row.eligible) await requestVoiceFollowUp(tx, Number(id));
+          if (outcome === "stop") {
+            await tx.query("update buyers set voice_stopped=true where id=$1", [row.buyer]);
+            await tx.query(`update voice_calls set state='cancelled',reason='Buyer stopped voice calls'
+              where state='scheduled' and invoice_id in (select id from invoices where buyer_id=$1)`, [row.buyer]);
+          }
+          await tx.query("update voice_calls set outcome=$2 where id=$1", [id, outcome]);
+        } else {
+          if (row.state === "closed") return instructions();
+          await tx.query("update voice_calls set state='closed',reason=$2 where id=$1", [id, "Twilio · " + status]);
+        }
+        await appendAudit(tx, { actor: "twilio", action: "voice_" + event, entityType: "voice_call", entityId: id,
+          payload: event === "digits" ? { outcome } : { status } });
+        return instructions();
+      });
+      if (!result) return c.body(null, 403);
+      if (event === "status") return c.body(null, 204);
+      return c.body(result, 200, { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-store" });
+    });
+  }
+  return { allows, dial, register };
+}
+export type TwilioVoice = ReturnType<typeof createTwilioVoice>;

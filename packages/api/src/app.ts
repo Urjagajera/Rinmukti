@@ -1,3 +1,4 @@
+import type { TwilioVoice } from "./twilioVoice";
 import type { AskAi } from "./askAi";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -36,6 +37,7 @@ export interface ApiOptions {
   publicBaseUrl?: string;
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
+  voice?: TwilioVoice;
   askAi?: AskAi;
   now?: () => Date;
 }
@@ -57,7 +59,8 @@ export function createApp(opts: ApiOptions) {
     return c.json({ error: "server_error" }, 500);
   });
 
-  registerOwnerRoutes(app, { db, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  opts.voice?.register(app);
+  registerOwnerRoutes(app, { db, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

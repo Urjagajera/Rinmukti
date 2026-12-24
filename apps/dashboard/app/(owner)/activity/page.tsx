@@ -52,8 +52,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
-        Reminders also run on their own. The button uses the same rules: {contactText(settings.contact)}; never to a buyer who
-        asked to stop, WhatsApp only with consent. <Link href="/settings">Change the rules</Link>
+        This also runs due <Link href="/voice">voice reminders</Link>, including scheduled live calls. Contact hours follow {contactText(settings.contact)}. Opt-outs apply and WhatsApp requires consent. <Link href="/settings">Change the rules</Link>
       </p>
       <section className="grid two">
         <div className="card scroll-x">

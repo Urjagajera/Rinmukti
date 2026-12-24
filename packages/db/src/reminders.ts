@@ -242,7 +242,9 @@ export async function dispatchReminders(
       if (sendable.length === 0) return;
 
       const recent = await tx.query<{ sent_at: Date | string }>(
-        "select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2",
+        `select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2
+         union all select attempted_at from voice_calls v join invoices i on i.id=v.invoice_id
+           where i.buyer_id=$1 and v.delivery='twilio' and attempted_at>$2`,
         [buyerId, new Date(now.getTime() - 7 * 86_400_000)],
       );
       const ctx = {

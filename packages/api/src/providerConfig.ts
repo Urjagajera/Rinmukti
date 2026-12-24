@@ -49,9 +49,19 @@ export function providerConfig(env: Env) {
   if (!paid && (router || voice === "twilio")) throw new Error("OpenRouter and Twilio require ALLOW_PAID_PROVIDERS=on");
   if (router) required("OPENROUTER_API_KEY");
   if (voice === "twilio") {
-    required("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER");
+    required("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER", "TWILIO_ALLOWED_NUMBERS", "PUBLIC_BASE_URL");
+    if (!/^AC[0-9a-f]{32}$/i.test(env.TWILIO_ACCOUNT_SID!)) throw new Error("Invalid TWILIO_ACCOUNT_SID");
+    if (env.TWILIO_FROM_NUMBER!.startsWith("+91")) throw new Error("India calls need a non-Indian TWILIO_FROM_NUMBER");
+    if (!env.TWILIO_ALLOWED_NUMBERS!.split(",").every(n => /^\+91[6-9]\d{9}$/.test(n.trim())))
+      throw new Error("TWILIO_ALLOWED_NUMBERS must list +91 mobile numbers");
+    const url = URL.parse(env.PUBLIC_BASE_URL!);
+    if (!url || url.protocol !== "https:" || url.origin !== env.PUBLIC_BASE_URL!.replace(/\/$/, ""))
+      throw new Error("Twilio requires an HTTPS PUBLIC_BASE_URL origin");
     if (!/^\+[1-9]\d{6,14}$/.test(env.TWILIO_FROM_NUMBER!)) throw new Error("TWILIO_FROM_NUMBER must use E.164");
   }
+  const voiceMinuteMicros = micros(env, "TWILIO_RESERVE_PER_MINUTE_USD", "0.10");
+  if (voice === "twilio" && voiceMinuteMicros < 100000)
+    throw new Error("TWILIO_RESERVE_PER_MINUTE_USD must be at least 0.10");
   const budgets: Record<MeteredProvider, Budget> = {
     openrouter: {
       dailyMicros: micros(env, "OPENROUTER_DAILY_USD", "0.10"),
@@ -65,6 +75,7 @@ export function providerConfig(env: Env) {
   return {
     ai, fallback, aiRoute, voice, paid, budgets,
     maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
+    voiceMinuteMicros,
     maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
     database: env.SUPABASE_POOLER_URL ? "Supabase session pooler" : env.DATABASE_URL ? "PostgreSQL" : "local PGlite",
     payments: env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET
@@ -91,6 +102,6 @@ export function providerSummary(config: ProviderConfig) {
     `Paid AI and voice permission ${config.paid ? "on" : "off"}`,
     ...Object.entries(config.budgets).map(([name, b]) =>
       `${name} limits ${money(b.dailyMicros)}/IST day, ${money(b.totalMicros)} total`),
-    "Ask uses local rules first. AI matching requires owner opt-in. Voice calls remain simulated.",
+    "Ask uses local rules first. AI matching requires owner opt-in. Phone calls require an explicitly scheduled Twilio reminder.",
   ].join("\n");
 }

@@ -11,6 +11,7 @@ type Schedule = {
   date?: string;
   time: string;
   consent: true;
+  delivery?: "simulated" | "twilio";
 };
 type Finish = {
   id: number;
@@ -20,6 +21,7 @@ type Finish = {
 
 export const eligibleForVoice = `i.status in ('open','part_paid') and i.amount > i.amount_paid
   and b.opted_out_at is null and not b.voice_stopped and b.phone is not null
+  and not exists (select 1 from invoice_disputes d where d.invoice_id=i.id and d.resolved_at is null)
   and not exists (select 1 from invoice_promises p where p.invoice_id=i.id and p.status='active')`;
 const source = "invoices i join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id";
 const calls = source + " join voice_calls v on v.invoice_id=i.id";
@@ -28,14 +30,14 @@ export async function voiceDesk(db: Db, seller: number) {
   const bills = await db.query(
     `select i.id::int, i.invoice_number as bill, b.name, i.due_date::text as due,
       b.preferred_language as lang from ${source} where i.seller_id=$1 and ${eligibleForVoice}
-      and not exists (select 1 from voice_calls v where v.invoice_id=i.id and state in ('scheduled','simulated'))
+      and not exists (select 1 from voice_calls v where v.invoice_id=i.id and state in ('scheduled','simulated','dialing'))
       order by i.due_date desc,i.id`,
     [seller],
   );
   const history = await db.query(
     `select v.id::int, b.name, i.invoice_number as bill, v.language as lang,
-    v.scheduled_at as scheduled, v.attempted_at as attempted, v.state, v.reason, v.outcome, v.callback_at as callback
-    from ${calls} where i.seller_id=$1 order by (v.state in ('scheduled','simulated')) desc,v.id desc`,
+    v.scheduled_at as scheduled, v.attempted_at as attempted, v.state, v.delivery, v.reason, v.outcome, v.callback_at as callback
+    from ${calls} where i.seller_id=$1 order by (v.state in ('scheduled','simulated','dialing')) desc,v.id desc`,
     [seller],
   );
   return { bills: bills.rows, history: history.rows };
@@ -48,7 +50,12 @@ function future(local: string, now: Date) {
   return at;
 }
 
-export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date) {
+export interface VoiceDialer {
+  allows(phone: string): boolean;
+  dial(id: number, phone: string): Promise<void>;
+}
+
+export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date, dialer?: VoiceDialer) {
   return db.transaction(async (tx) => {
     const bill = (
       await tx.query<{ due: string; phone: string }>(
@@ -58,13 +65,15 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
       )
     ).rows[0];
     if (!bill || !input.consent) throw new RuleError("Bill unavailable or voice permission missing.");
+    if (input.delivery === "twilio" && !dialer?.allows(bill.phone))
+      throw new RuleError("Live calls require Twilio and an approved test number.");
     const date = input.days ? addDays(bill.due, -input.days) : input.date;
     const at = future(date + "T" + input.time, now);
     const row = (
       await tx.query<{ id: number }>(
-        `insert into voice_calls(invoice_id,consent_phone,language,scheduled_at,created_at)
-      values ($1,$2,$3,$4,$5) on conflict do nothing returning id::int`,
-        [input.invoice, bill.phone, input.language, at, now],
+        `insert into voice_calls(invoice_id,consent_phone,language,scheduled_at,created_at,delivery)
+      values ($1,$2,$3,$4,$5,$6) on conflict do nothing returning id::int`,
+        [input.invoice, bill.phone, input.language, at, now, input.delivery ?? "simulated"],
       )
     ).rows[0];
     if (!row) throw new RuleError("This bill already has a pending call.");
@@ -80,8 +89,23 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
   });
 }
 
-// Recheck under the same buyer lock as messages. No network or audio side effects.
-export async function dispatchVoice(db: Db, seller: number, now: Date) {
+/** Called inside the signed keypad webhook transaction, with the buyer and invoice locked. */
+export async function requestVoiceFollowUp(tx: Db, callId: number) {
+  await tx.query(
+    `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for, status, decided_at)
+     select i.id, dates.day-i.due_date, 'ESCALATE', dates.day, 'owner_action', now()
+       from voice_calls v join invoices i on i.id=v.invoice_id
+       cross join (select (now() at time zone 'Asia/Kolkata')::date as day) dates
+      where v.id=$1 and not exists (
+        select 1 from invoice_reminders r where r.invoice_id=i.id and r.status='owner_action' and r.owner_done_at is null
+      )
+     on conflict (invoice_id,tone,offset_days) do update
+       set status='owner_action', planned_for=excluded.planned_for, decided_at=excluded.decided_at,
+           owner_done_at=null, owner_note=null`, [callId]);
+}
+
+// Claim once under the buyer lock. Only the winning worker dials, after commit.
+export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: VoiceDialer) {
   const due = await db.query<{ id: number }>(
     `select v.id::int from ${calls} where i.seller_id=$1
     and v.state='scheduled' and v.scheduled_at <= $2 order by v.scheduled_at,v.id`,
@@ -89,12 +113,12 @@ export async function dispatchVoice(db: Db, seller: number, now: Date) {
   );
   if (!due.rows.length) return;
   const policy = (await loadSellerSettings(db, seller)).contact;
-  for (const { id } of due.rows)
-    await db.transaction(async (tx) => {
+  for (const { id } of due.rows) {
+    const phone = await db.transaction(async (tx) => {
       const call = (
-        await tx.query<{ ok: boolean; buyer: number }>(
+        await tx.query<{ ok: boolean; buyer: number; delivery: string; phone: string }>(
           `select (${eligibleForVoice} and b.phone=v.consent_phone) as ok,
-      b.id::int as buyer from ${calls} where i.seller_id=$1 and v.id=$2 and v.state='scheduled'
+      b.id::int as buyer, v.delivery,v.consent_phone as phone from ${calls} where i.seller_id=$1 and v.id=$2 and v.state='scheduled'
       and v.scheduled_at <= $3 for update of b,i,v`,
           [seller, id, now],
         )
@@ -103,7 +127,9 @@ export async function dispatchVoice(db: Db, seller: number, now: Date) {
       let state = "skipped",
         reason: string | null = "Bill or contact no longer eligible";
       let retry: Date | null = null;
-      if (call.ok) {
+      if (call.ok && call.delivery === "twilio" && !dialer?.allows(call.phone)) {
+        reason = "Live calling disabled or number no longer approved";
+      } else if (call.ok) {
         const recent = await tx.query<{ at: Date }>(
           `select sent_at as at from reminder_messages where buyer_id=$1 and sent_at>$2
         union all select attempted_at from voice_calls v join invoices i on i.id=v.invoice_id where i.buyer_id=$1 and attempted_at>$2`,
@@ -121,13 +147,13 @@ export async function dispatchVoice(db: Db, seller: number, now: Date) {
           policy,
         );
         retry = gate.nextAllowedAt;
-        state = gate.allowed ? "simulated" : retry ? "scheduled" : "skipped";
+        state = gate.allowed ? (call.delivery === "twilio" ? "dialing" : "simulated") : retry ? "scheduled" : "skipped";
         reason = gate.blockedBy.join(", ") || null;
       }
       await tx.query(
         `update voice_calls set state=$2, reason=$3, scheduled_at=coalesce($4,scheduled_at),
       attempted_at=$5 where id=$1`,
-        [id, state, reason, retry, state === "simulated" ? now : null],
+        [id, state, reason, retry, state === "simulated" || state === "dialing" ? now : null],
       );
       await appendAudit(tx, {
         actor: "scheduler",
@@ -137,7 +163,10 @@ export async function dispatchVoice(db: Db, seller: number, now: Date) {
         payload: { state, reason, retry },
         at: now,
       });
+      return state === "dialing" ? call.phone : undefined;
     });
+    if (phone && dialer) await dialer.dial(id, phone);
+  }
 }
 
 export async function finishVoice(db: Db, seller: number, input: Finish, now: Date) {

@@ -76,11 +76,11 @@ def run():
         def click(name):
             owner.get_by_role("button", name=name, exact=True).click()
 
-        def upload(balance, status, paid_on, save):
+        def upload(balance, status, paid_on, save, number="RM-30", due="2026-12-14"):
             go("/upload")
             csv = ("Invoice Number,Customer Name,Customer Code,Customer Phone,Invoice Date,"
                    "Due Date,Total,Balance,Invoice Status,Paid On\n"
-                   "RM-30,Lotus Mills,L30,9876543210,2026-12-01,2026-12-14,200000,"
+                   f"{number},Lotus Mills,L30,9876543210,2026-12-01,{due},200000,"
                    f"{balance},{status},{paid_on}")
             owner.locator("input[type=file]").set_input_files(
                 {"name": "journey.csv", "mimeType": "text/csv", "buffer": csv.encode()}
@@ -148,6 +148,20 @@ def run():
         expect(owner.locator("#outbox summary")).to_contain_text("₹1,50,000 overdue")
         go("/tasks")
         expect(owner.get_by_text("Nobody to call right now.")).to_be_visible()
+        # This fixture has an injected fake dialer. No Twilio network or secrets.
+        upload("200000", "Sent", "", "1 bill added", "RM-34", "2026-12-26")
+        go("/voice")
+        owner.locator("select[name=invoice]").select_option(index=1)
+        expect(owner.get_by_role("button", name="Schedule simulated call")).to_be_visible()
+        owner.locator("[name=consent]").check()
+        owner.get_by_label("Place a real call with Twilio").check()
+        expect(owner.locator("[name=consent]")).not_to_be_checked()
+        owner.locator("[name=consent]").check()
+        click("Schedule live Twilio call")
+        expect(owner.get_by_text("Live Twilio reminder scheduled.")).to_be_visible()
+        clock.write_text("2026-12-23")
+        click("Run due calls, including live")
+        expect(owner.get_by_text("Accepted by Twilio.", exact=False)).to_be_visible()
         assert not errors, errors
         print("Collections browser journey passed")
 

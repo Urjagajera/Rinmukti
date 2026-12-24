@@ -12,7 +12,7 @@
  */
 import type { Db } from "./client";
 import { expectedTotal, loadCashBills } from "./cashBills";
-import { dispatchVoice } from "./voice";
+import { dispatchVoice, type VoiceDialer } from "./voice";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
@@ -478,9 +478,9 @@ export interface ReminderRunSummary {
 }
 
 /** Fresh scores, then every due step through the contact rules. Messages go to the given outbox. */
-export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string): Promise<ReminderRunSummary> {
+export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string, dialer?: VoiceDialer): Promise<ReminderRunSummary> {
   const settled = await db.transaction((tx) => refreshCollections(tx, sellerId, istDate(at), at));
-  await dispatchVoice(db, sellerId, at);
+  await dispatchVoice(db, sellerId, at, dialer);
   const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl });
   return {
     messagesSent: r.messagesSent,
@@ -494,9 +494,9 @@ export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox
 }
 
 /** Every seller whose owner has signed up (has a PIN). */
-export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string) {
+export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string, dialer?: VoiceDialer) {
   const sellers = await db.query<{ id: number; code: string }>("select id, code from sellers where owner_pin_hash is not null order by id");
   const out: Array<{ code: string } & ReminderRunSummary> = [];
-  for (const s of sellers.rows) out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl)) });
+  for (const s of sellers.rows) out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl, dialer)) });
   return out;
 }

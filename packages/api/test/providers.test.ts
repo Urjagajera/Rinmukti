@@ -11,7 +11,8 @@ afterAll(async () => { await db.close(); });
 const env = {
   AI_PROVIDER: "groq", GROQ_API_KEY: "secret-value", AI_FALLBACK: "openrouter",
   OPENROUTER_API_KEY: "secret-value", ALLOW_PAID_PROVIDERS: "on",
-  VOICE_PROVIDER: "twilio", TWILIO_ACCOUNT_SID: "secret-value",
+  VOICE_PROVIDER: "twilio", TWILIO_ACCOUNT_SID: "AC" + "a".repeat(32),
+  PUBLIC_BASE_URL: "https://example.org", TWILIO_ALLOWED_NUMBERS: "+919876543210",
   TWILIO_AUTH_TOKEN: "secret-value", TWILIO_FROM_NUMBER: "+12025550123",
 };
 

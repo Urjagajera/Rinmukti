@@ -13,10 +13,11 @@ type Call = {
   attempted: string | null;
   state: string;
   reason: string | null;
-  outcome: Outcome | null;
+  delivery: "simulated" | "twilio";
+  outcome: Outcome | "acknowledged" | null;
   callback: string | null;
 };
-export type Desk = { bills: Bill[]; history: Call[] };
+export type Desk = { twilio: boolean; bills: Bill[]; history: Call[] };
 const stamp = (value: string) =>
   new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 const languages = (
@@ -74,6 +75,7 @@ type SpeechWindow = Window & {
 export default function VoiceDesk({ data, update }: { data: Desk; update: (body: unknown) => Promise<string> }) {
   const [busy, start] = useTransition();
   const [message, setMessage] = useState("");
+  const [live, setLive] = useState(false);
   const [billId, setBillId] = useState("");
   const [offset, setOffset] = useState("3");
   const [lang, setLang] = useState<Lang>("en");
@@ -114,6 +116,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
         if (!error) {
           reset(null, lang);
           setBillId("");
+          setLive(false);
         }
       } catch {
         setMessage("Could not confirm the change. Refresh before trying again.");
@@ -189,14 +192,16 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
       <div className="topbar">
         <div>
           <h1>Voice agent</h1>
-          <p className="sub">Browser simulation · Phone provider disconnected · All times IST</p>
+          <p className="sub">{data.twilio ? "Twilio enabled" : "Browser simulation"} · All times IST</p>
         </div>
         <button disabled={busy} onClick={() => submit({ action: "run" }, "Checked due voice reminders.")}>
-          Check due calls
+          {data.twilio ? "Run due calls, including live" : "Check due calls"}
         </button>
       </div>
       <p className={styles.note}>
-        No phone numbers are dialled. The scheduler records simulated attempts. Review a reply to log its outcome.
+        {data.twilio
+          ? "Live reminders call approved numbers and use Twilio credit. Practice calls and simulations stay local."
+          : "No phone numbers are dialled. The scheduler records simulated attempts. Review a reply to log its outcome."}
       </p>
       {message && (
         <div className="banner" role="status">
@@ -212,6 +217,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
             submit(
               {
                 action: "schedule",
+                delivery: live ? "twilio" : "simulated",
                 invoice: Number(f.get("invoice")),
                 language: f.get("lang"),
                 days: offset ? Number(offset) : null,
@@ -219,7 +225,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                 time: f.get("time"),
                 consent: f.has("consent"),
               },
-              "Voice reminder scheduled.",
+              live ? "Live Twilio reminder scheduled." : "Simulated reminder scheduled.",
             );
           }}
         >
@@ -228,7 +234,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
             <>
               <label>
                 Open bill
-                <select name="invoice" required value={billId} onChange={(e) => setBillId(e.target.value)}>
+                <select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); }}>
                   <option value="" disabled>
                     Choose a buyer and bill
                   </option>
@@ -262,10 +268,16 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                   Language<select name="lang">{languages}</select>
                 </label>
               </div>
+              {data.twilio && (
+                <label style={{ display: "block" }}>
+                  <input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} /> Place a real call with Twilio
+                </label>
+              )}
+              {live && <p className={styles.note}>The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.</p>}
               <label style={{ display: "block" }}>
-                <input type="checkbox" key={billId} name="consent" required /> This buyer agreed to voice reminders.
+                <input type="checkbox" key={billId + live} name="consent" required /> This buyer agreed to voice reminders.
               </label>
-              <button disabled={busy}>Schedule simulated call</button>
+              <button disabled={busy}>{live ? "Schedule live Twilio call" : "Schedule simulated call"}</button>
             </>
           ) : (
             <p>No eligible bills. Check buyer contact details and existing reminders.</p>
@@ -418,10 +430,11 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                 {c.name} · {c.bill}
               </strong>
               <div>
-                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.state}
+                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && "Twilio · "}{c.state}
               </div>
               <div className={styles.note}>
-                {c.outcome ? labels[c.outcome] : c.reason}
+                {c.outcome === "acknowledged" ? "Reminder acknowledged" : c.outcome ? labels[c.outcome] : c.reason}
+                {c.outcome && c.delivery === "twilio" && c.reason && " · " + c.reason}
                 {c.callback && " · " + stamp(c.callback)}
               </div>
             </div>
