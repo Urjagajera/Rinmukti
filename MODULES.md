@@ -47,4 +47,5 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | M34 | [Twilio voice reminders](README.md#m34-twilio-voice-reminders) | 30 | Local implementation | Live account testing pending |
 | M35 | [Conversational voice reminders](README.md#m35-conversational-voice-reminders) | 30 | Local implementation | Live speech testing pending |
 | M36 | [Supabase Cron and reliable scheduled execution](deploy/README.md#m36-supabase-cron) | 30 | Local implementation | Hosted activation pending |
+| M37 | [Demo release checks](README.md#m37-demo-release-checks) | 30 | Local implementation | Hosted verification pending |
 | Release | Regression tests, hosting, demo and presentation | 30 | Open | Planned |

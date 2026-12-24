@@ -62,7 +62,7 @@ Eligibility: B.Tech/B.E. students, any year, teams of 2-3, leader submits and ca
    DSO before vs after and "send due reminders now" followed in M12.
 4. ~~**M12 finish:**~~ done. late invoices never "On track", cash-cycle page, reminders on a 15-minute schedule and on
    demand, `owner:demo -- --simulate-payments N` for the demo video.
-5. **Deploy** (steps in `docs/06-go-online.md`) for the prototype link (Vercel for the dashboard, Supabase for the database, a free host for the API)
+5. **Deploy** using the [hosting guide](../deploy/README.md) for the prototype link (Amplify dashboard, Supabase database and Cloud Run API)
    and record the demo video on the deployed app.
 6. ~~Fix lender wording on the receipt page.~~ Invoice receipts use the seller's name; the loan receipt left with the lender app (M13).
 7. ~~**M14 Settings:**~~ done. Every business rule (contact hours and limits, reminder schedule, late-payment bands,

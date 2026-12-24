@@ -1,4 +1,6 @@
-# Going online for Round 2 (free plans only)
+# Earlier Round 2 hosting option
+
+For the current Amplify, Cloud Run and Supabase setup, follow the [hosting guide](../deploy/README.md) and [M37 demo checks](../README.md#m37-demo-release-checks). The alternative below predates M32. Confirm pricing and availability before using it.
 
 Three parts: **Supabase** (database), **Render** (API server, buyer payment pages), **Vercel** (owner dashboard).
 Team members create the accounts and type in the secrets themselves. Never commit `.env`.
@@ -7,15 +9,13 @@ Checked on 19 Dec 2026 on a copy of the repo without the lender files: typecheck
 build, and all migrations on a fresh PostgreSQL 18. Not yet tried on Supabase, Render or Vercel.
 
 ## Before you start
-1. Remove the lender files (`git rm` command given in the M13 work). Until then the dashboard build and a fresh
-   database setup both fail.
+1. Run `npm run release:verify` from the repository root.
 2. Commit and push. Render and Vercel build from GitHub.
 
 ## 1. Database: Supabase
 1. Create a project in the region closest to you and keep the database password safe.
-2. Copy the **Session pooler** connection string and add `?uselibpqcompat=true&sslmode=require` at the end.
-   (Plain `sslmode=require` makes the Node driver also check the certificate chain, which may be refused.)
-3. Put it in your own `.env` as `DATABASE_URL`. Also set `PUBLIC_BASE_URL` to the Render address once you have it.
+2. Use the **Session pooler** connection string as `SUPABASE_POOLER_URL`. Keep TLS certificate verification enabled.
+3. Follow the [database setup](../deploy/README.md#prepare-a-separate-supabase-demo-project) to migrate a dedicated demo project. Set `PUBLIC_BASE_URL` to the Render address once you have it.
 
 ## 2. API: Render web service
 | Setting | Value |
@@ -29,17 +29,17 @@ build, and all migrations on a fresh PostgreSQL 18. Not yet tried on Supabase, R
 |---|---|
 | `NODE_ENV` | `production` |
 | `NODE_VERSION` | `22` |
-| `DATABASE_URL` | the Supabase string |
+| `SUPABASE_POOLER_URL` | the Supabase session pooler string |
 | `AUTH_SECRET` | at least 32 random characters |
 | `PUBLIC_BASE_URL` | the service's own https address |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay **test** keys; leave out to use the simulated gateway |
 
-The server applies the migrations when it starts. Open `<address>/health`: it should answer `{"ok":true,...}`.
+Hosted startup verifies migrations. Apply them before deploying. Open `<address>/health`: it should answer `{"ok":true,...}`.
 
 For Razorpay test mode, register `<address>/webhooks/razorpay` as a webhook in the Razorpay test dashboard.
 
 ## 3. Demo data (from your computer)
-With `DATABASE_URL` and `PUBLIC_BASE_URL` set in `.env`, choose your own PIN (2468 is public in this repo):
+With `SUPABASE_POOLER_URL` and `PUBLIC_BASE_URL` set in `.env`, choose your own PIN (2468 is public in this repo):
 ```bash
 npm run owner:demo -- --pin <your PIN> --simulate-payments 3
 ```

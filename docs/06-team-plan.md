@@ -6,7 +6,7 @@
 
 Rajesh sells fabric on credit. Mehta owes him ₹2 lakh. A reminder can help someone who forgot, but it cannot settle a dispute or make a buyer pay. Rajesh needs to know who promised what, what cash he can count on and when to intervene. Use this fictional story across the demo. The existing TAPI seed generates its own buyers, so pick one shared test invoice or add a dedicated fixture.
 
-This branch is MSME-only. The lender app is archived at the `lender-version` tag. See the [invoice design](04-msme-invoice-collections.md) and [hosting guide](06-go-online.md).
+This branch is MSME-only. The lender app is archived at the `lender-version` tag. See the [invoice design](04-msme-invoice-collections.md) and [hosting guide](../deploy/README.md).
 
 **Already shipped through M19** — Keep the Today line dashboard design and per-business settings. Extend M15 owner-initiated WhatsApp with two-way replies, M16 promises with installments, M17 Excel/Tally imports with OCR, and M18 cash warnings with scenarios. The [tracker](../MODULES.md) preserves the existing numbers. The ten sprint items originally drafted as M13–M22 now run from M20 to M29 in the same order.
 
@@ -78,6 +78,8 @@ Derive seller access from the authenticated session or verified provider mapping
 | M29 Briefing | M20–M25, M27 totals | At a configurable time, generate one daily owner summary with confirmed receipts, promises, overdue amounts and tasks. Preview in the mock outbox and verify retry safety. |
 
 ## Integration and demo
+
+Run `npm run release:verify` before rehearsing. Use the [demo release checks](../README.md#m37-demo-release-checks) to distinguish local checks from hosted verification.
 
 Aim for feature code by 28 December. Use 29 December to integrate M29, polish the dashboard and rehearse. On 30 December verify the hosted demo if available, run regression checks and prepare the presentation. Keep a local demo ready. Record whether each external path is live, sandboxed, simulated or unavailable.
 

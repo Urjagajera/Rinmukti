@@ -472,3 +472,20 @@ Rinmukti stores the dialogue step and an intent category, without audio or trans
 Cloud Run can now run reminders, due voice jobs and daily briefings via one authenticated POST per minute. [Setup, monitoring and rollback](deploy/README.md#m36-supabase-cron) are opt-in. The migration only creates scheduler state. Local timers remain the default in development.
 
 Run `npm test -- packages/api/test/scheduler.test.ts` without credentials. Run `npm run test:hosting` with Docker for concurrent requests against PostgreSQL. Neither command sends real reminders.
+
+## M37 Demo release checks
+
+From the repository root, install dependencies with `npm ci` and use Node 22 or newer.
+
+| Command | What it checks |
+|---|---|
+| `npm run release:check` | Offline review of the current API settings, database selection, scheduling and provider modes |
+| `npm run release:verify` | The same check followed by both TypeScript checks and the regression suite, including the collections journey |
+| `npm run release:check -- --hosted` | Rehearsal of production Cloud Run settings and the Amplify API origin on your machine |
+| `npm run --silent release:check -- --hosted --json` | Machine-readable hosted findings with exit code 1 for failures and 0 for passes or warnings |
+
+The check reads the root `.env` and respects shell overrides. For the hosted rehearsal supply `RINMUKTI_API_URL` alongside the API settings. It should match `PUBLIC_BASE_URL` for this deployment. Only public origins belong in Amplify. The hosted check does not inspect deployed secrets or cloud state.
+
+Resolve failures before rehearsal. In particular, use simulated calls and mock or test checkout. Review warnings about external AI, database selection and scheduling. These checks report configuration and do not disable providers or change settings. A passing check does not confirm connectivity, migrations, provider balances or Cron installation.
+
+For a release candidate, run the [Docker and Amplify checks](deploy/README.md#reproduce-the-local-checks), verify the [hosted database](deploy/README.md#prepare-a-separate-supabase-demo-project) and inspect [scheduler completion](deploy/README.md#check-execution) if enabled. Rehearse the [team demo](docs/06-team-plan.md#integration-and-demo) with synthetic records.

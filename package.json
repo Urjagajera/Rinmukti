@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "test": "vitest run",
+    "release:check": "node --import tsx packages/api/src/checkRelease.ts",
+    "release:verify": "npm run release:check && npm run typecheck && npm run typecheck -w @rinmukti/dashboard && npm test",
     "test:journey": "vitest run packages/api/test/collectionsJourney.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:hosting": "bash scripts/hosting-smoke.sh",

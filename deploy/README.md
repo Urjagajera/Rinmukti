@@ -8,9 +8,7 @@ Run from the repository root with Node 22+, npm, Docker Desktop or Docker Engine
 
 ```sh
 npm ci
-npm run typecheck
-npm run typecheck -w @rinmukti/dashboard
-npm test
+npm run release:verify
 npm run test:hosting
 npm run test:amplify
 ```
@@ -25,6 +23,10 @@ npm run test:amplify
 2. Use the server-side database owner for this demo. The pool uses four connections per process and enforces TLS certificate verification for Supabase. If necessary, configure Node's trusted root certificates with `NODE_EXTRA_CA_CERTS`. Do not disable certificate verification. The M32 migration enables row-level security on older tables. Existing integrations using non-owner roles need suitable policies before migrating. No Supabase browser keys are required.
 3. Back up existing data. Run `npm run db:migrate` once from a trusted machine, then `npm run db:check`. The check only reads the project's migration ledger. Use the repository migrator consistently. A separately managed Supabase CLI history cannot replace this ledger. Production startup verifies migrations without applying them. Local development still migrates automatically.
 4. Use a test business with a private PIN. Never expose the fixed PIN from local demo fixtures. Do not point preview deployments at production data.
+
+## Hosted configuration rehearsal
+
+Before deployment, run `npm run release:check -- --hosted` from a trusted workstation with the proposed API settings and public dashboard origins. See [M37 demo checks](../README.md#m37-demo-release-checks). This reads local settings only. Keep secrets out of the dashboard. Confirm the actual environment in each hosting console separately.
 
 ## Cloud Run release
 
