@@ -1,8 +1,21 @@
-# Rinmukti plan for M49–M53: a system any MSME can run
+# Rinmukti plan for M49–M55
 
 Written 24 December 2026. **Status: proposed. No code has been written for these modules.**
 
-**Direction.** Any MSME that sells to other businesses on credit can sign up, answer a few questions, get rules that suit it and bring in its team. Rinmukti then sends real messages and collects real payments.
+## The problem we are solving
+
+> MSMEs lose working capital to invoices that are paid late. Build a solution that predicts which customers are likely to pay late, automates follow ups and offers convenient digital payment options, so that businesses shorten their cash cycle.
+
+Every module has to serve this. The core comes first, and team features come after it.
+
+| The statement asks for | Today | Gap | Closed by |
+|---|---|---|---|
+| Predict who will pay late | Score, reasons and an expected date per bill, from hand-set rules | Never measured against what happened | M54 |
+| Automate follow-ups | Timing, tone, limits and escalation work | Nothing is delivered | M53 step 1 |
+| Convenient digital payments | Buyer page, part payments, installments, receipts | Practice checkout | M53 step 1 |
+| Shorten the cash cycle | Days to get paid by month, before and after | Shown on made-up data only | M55 |
+
+**Direction after that.** Any MSME that sells to other businesses on credit can sign up, answer a few questions, get rules that suit it and bring in its team.
 
 ## Where we start
 
@@ -26,7 +39,44 @@ These are assumptions until the team agrees.
 
 ## Order
 
-M49 comes first because every other module depends on knowing who is signed in. M50 and M51 can then run in parallel. M52 needs both. M53 can start on its account applications today and on code at any time.
+Module numbers are names, not the order. Work in this order:
+
+1. **Deploy the current version** for the required prototype link.
+2. **M54** · Prove the prediction.
+3. **M53 step 1** · One real follow-up channel and Razorpay test mode.
+4. **M55** · The cash cycle story.
+5. **M51** · Onboarding, because it sets the rules that drive follow-ups. Its question about who follows up waits for M49.
+6. **M49, then M50** · Members and roles, then invites.
+7. **M52** · Role dashboards and tour.
+8. **M53 step 2** · WhatsApp, and payments into each business's own account.
+
+M54 and M53 step 1 touch different files and can run in parallel. Items 1 to 4 are the target for 30 December. The rest follows if time allows.
+
+## M54
+
+**Prove the prediction** · Depends on M8. Can start now.
+
+Replay past bills using only what was known on a chosen day before each due date, then compare the prediction with what happened. Show the result to the owner.
+
+**Start in** core `invoices.ts` (`scoreLatePayment`), db `invoices.ts` and a new page under Insights. `invoice_scores` already stores each score with its date, but nothing compares it with the payment.
+
+**Show**
+
+- Of the bills that were paid late, how many we flagged before the due date.
+- Of the bills we flagged, how many were paid on time after all.
+- The typical error in days between the expected and actual payment date.
+- The same figures for a simple guess, such as "this buyer pays as late as last time". If we do not beat it, we say so and improve the rules.
+
+**Acceptance checks**
+
+- No later information leaks in. A test adds a later payment and the earlier prediction does not change.
+- Late means the same thing here as in the score, including the grace days.
+- With too few paid bills the page says so and shows no percentage.
+- Another business's bills never count.
+- Every figure is labelled with the data it came from. Demo buyers are generated with built-in habits, so good results on them show that the method works and not that it is accurate in real life.
+- Changing the rules after seeing the results needs a check on bills that were not used to choose them.
+
+**Needed from the team:** one real sales register from Tally or Excel with paid dates, shared with permission and with buyer names, phone numbers and GSTINs removed. Keep it out of Git.
 
 ## M49
 
@@ -115,12 +165,18 @@ A short setup after registration. Every answer changes something, or we do not a
 
 ## M53
 
-**Real delivery and payments** · Depends on provider accounts. Code can start before approval.
+**Real delivery and payments** · Depends on provider accounts and the deployed API.
 
-1. **Email** first, as the quickest to set up.
-2. **WhatsApp** through an approved business sender, with approved templates and delivery status.
-3. **Twilio calls** from M34, once the API has a public HTTPS address.
-4. **Payments into each business's own account.** Today one Razorpay account serves the whole server. Each business has to connect its own before real money is taken.
+**Step 1, before 30 December**
+
+1. **Email** as the first real reminder channel, as it needs the least approval.
+2. **One Twilio call** from M34 to a consenting team member. The account and caller number were checked on 24 December. It needs the public HTTPS address and Twilio settings in the deploy script.
+3. **Razorpay test mode.** A real checkout and signed confirmation without real money. The code supports it. It needs test keys and the public address.
+
+**Step 2, later**
+
+4. **WhatsApp** through an approved business sender, with approved templates and delivery status.
+5. **Payments into each business's own account.** Today one Razorpay account serves the whole server. Each business has to connect its own before real money is taken.
 
 **Start in** db `reminders.ts` (the `Outbox` interface) and `payments.ts`, API `integrations.ts`, `scheduler.ts` and `server.ts`.
 
@@ -132,17 +188,37 @@ A short setup after registration. Every answer changes something, or we do not a
 - One business's payment keys are stored encrypted, never shown again and never used for another business.
 - Settings → Connections says Working only after a real delivery or payment event.
 
+## M55
+
+**The cash cycle story** · Depends on M12. Better after M54 and M53 step 1.
+
+One view that answers "is Rinmukti getting me paid sooner?". Days to get paid before and since reminders began, and which action came before each payment: a reminder, an opened link, a promise or a call.
+
+**Start in** db `owner.ts` (`getCashCycle`) and dashboard `cash-cycle/`.
+
+**Acceptance checks**
+
+- Totals match the Overview and Cash cycle pages.
+- A payment is counted once, against the last action before it.
+- We say a payment came after a reminder, not because of it.
+- With too few paid bills it says it is too early to compare, as today.
+- Demo data is labelled as demo data.
+
 ## Before 30 December
 
-- [ ] Deploy the current version for the prototype link. This does not wait for M49.
-- [ ] Record the demo video on the deployed app.
-- [ ] Start the WhatsApp, SMS and Razorpay business verification. Approval times are outside our control, so M53 may not be fully live by the deadline.
+- [ ] Deploy the current version for the prototype link.
+- [ ] Finish M54, M53 step 1 and M55.
+- [ ] Ask a real business for a past sales register with names removed.
+- [ ] Create Razorpay test keys.
+- [ ] Record the demo video on the deployed app, following the four parts of the problem statement in order.
+- [ ] Start the WhatsApp, SMS and Razorpay business verification. Approval times are outside our control, so M53 step 2 will probably land after the deadline.
 - [ ] Have the Hindi and Gujarati checked by fluent readers.
 - [ ] Say plainly in the demo which parts are simulated.
 
 ## Starting tomorrow
 
-1. Confirm the three decisions above.
-2. Claim a row in the [tracker](../MODULES.md#business-platform).
-3. Start M49 from current `main`. Use the `api-local` entry in `.claude/launch.json`, which keeps work on a local database.
-4. A new migration also has to be applied to Supabase before the hosted API can start on that version.
+1. Deploy, or gather the Google Cloud project ID and number for it.
+2. Claim M54 or M53 step 1 in the [tracker](../MODULES.md#business-platform).
+3. Start from current `main`. Use the `api-local` entry in `.claude/launch.json`, which keeps work on a local database.
+4. Confirm the three decisions above before M49 or M51 starts.
+5. A new migration also has to be applied to Supabase before the hosted API can start on that version.

@@ -70,12 +70,15 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 
 ## Business platform
 
-[Plan, roles and acceptance checks](docs/09-business-platform-plan.md) · Proposed on 24 December 2026. Confirm the three open decisions in the plan before starting M49.
+[Plan, order and acceptance checks](docs/09-business-platform-plan.md) · Proposed on 24 December 2026. Rows are in working order. The core problem comes first: predict, follow up, get paid, shorten the cash cycle. Deploying the current version comes before all of them.
 
-| Module | Scope | Depends on | Owner / PR | Status |
-|---|---|---|---|---|
-| M49 | [Members and roles](docs/09-business-platform-plan.md#m49) | M46 | Open | Proposed |
-| M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | Open | Proposed |
-| M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 | Open | Proposed |
-| M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
-| M53 | [Real delivery and payments](docs/09-business-platform-plan.md#m53) | Provider accounts | Open | Proposed |
+| Order | Module | Scope | Depends on | Owner / PR | Status |
+|---|---|---|---|---|---|
+| 1 | M54 | [Prove the prediction](docs/09-business-platform-plan.md#m54) | M8 | Open | Proposed |
+| 2 | M53 step 1 | [Email, one real call, Razorpay test mode](docs/09-business-platform-plan.md#m53) | Deployed API, provider accounts | Open | Proposed |
+| 3 | M55 | [The cash cycle story](docs/09-business-platform-plan.md#m55) | M12 | Open | Proposed |
+| 4 | M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 for one question | Open | Proposed |
+| 5 | M49 | [Members and roles](docs/09-business-platform-plan.md#m49) | M46 | Open | Proposed |
+| 6 | M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | Open | Proposed |
+| 7 | M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
+| 8 | M53 step 2 | [WhatsApp and per-business payments](docs/09-business-platform-plan.md#m53) | Business verification | Open | Proposed |
