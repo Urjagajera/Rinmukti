@@ -4,6 +4,7 @@
 import { RuleError } from "./errors";
 import { createHash } from "node:crypto";
 import {
+  normaliseInvoiceNumber,
   addDays, type OpenBill,
   dso,
   LATE_PAY_RULE_VERSION,
@@ -393,24 +394,54 @@ export interface ReceivablesSummary {
 
 const BAND_ORDER = "case late_band when 'HIGH' then 0 when 'MEDIUM' then 1 else 2 end";
 
-/** Open invoices, riskiest first, then soonest due. Optional band filter. */
+/** Filters for unpaid bills. All given filters apply together. */
+export interface ReceivablesFilter {
+  band?: RiskBand;
+  buyerCode?: string;
+  status?: "open" | "part_paid" | "promise_to_pay" | "disputed";
+  /** overdue = due before today, the same rule as the overview's overdue total; week = due today or in the next 6 days. */
+  due?: "overdue" | "week";
+  dueFrom?: string;
+  dueTo?: string;
+  /** Part of a bill number, buyer name or buyer code. */
+  q?: string;
+}
+
+/** Open invoices, riskiest first, then soonest due. `matched` counts every match, even past the limit. */
 export async function getReceivables(
   db: Db,
   sellerId: number,
   asOf: string,
-  opts: { band?: RiskBand; limit?: number; buyerCode?: string } = {},
+  opts: ReceivablesFilter & { limit?: number } = {},
   forecastBills?: OpenBill[],
-): Promise<{ items: ReceivableItem[]; summary: ReceivablesSummary }> {
-  const params: unknown[] = [sellerId, asOf, opts.limit ?? 1000];
-  let bandFilter = "";
-  if (opts.band) {
-    params.push(opts.band);
-    bandFilter = `and i.late_band = $${params.length}`;
+): Promise<{ items: ReceivableItem[]; summary: ReceivablesSummary; matched: { bills: number; outstanding: number } }> {
+  const params: unknown[] = [sellerId, asOf];
+  let filter = "";
+  const where = (value: string | undefined, sql: (p: string) => string) => {
+    if (!value) return;
+    params.push(value);
+    filter += ` and ${sql(`$${params.length}`)}`;
+  };
+  where(opts.band, (p) => `i.late_band = ${p}`);
+  where(opts.buyerCode?.toUpperCase(), (p) => `b.buyer_code = ${p}`);
+  where(opts.status, (p) => `i.status::text = ${p}`);
+  where(opts.dueFrom, (p) => `i.due_date >= ${p}::date`);
+  where(opts.dueTo, (p) => `i.due_date <= ${p}::date`);
+  // strpos, not LIKE: a % or _ in the search text is just that character.
+  const q = opts.q?.trim().toLowerCase();
+  if (q) {
+    // Bill numbers are saved without spaces or signs, so "TX/12-7" has to find TX127. Signs alone match no number.
+    params.push(q, normaliseInvoiceNumber(q));
+    const [text, number] = [`$${params.length - 1}`, `$${params.length}`];
+    filter += ` and (strpos(i.invoice_number, nullif(${number}, '')) > 0 or strpos(lower(b.name), ${text}) > 0 or strpos(lower(b.buyer_code), ${text}) > 0)`;
   }
-  if (opts.buyerCode) {
-    params.push(opts.buyerCode.toUpperCase());
-    bandFilter += ` and b.buyer_code = $${params.length}`;
-  }
+  if (opts.due === "overdue") filter += " and i.due_date < $2::date";
+  if (opts.due === "week") filter += " and i.due_date between $2::date and $2::date + 6";
+  const matching = `from invoices i join buyers b on b.id = i.buyer_id
+      where i.seller_id = $1 and $2::date is not null and i.status not in ('paid', 'written_off')${filter}`;
+  const matched = (await db.query<{ n: number; amount: string }>(
+    `select count(*)::int as n, coalesce(sum(i.amount - i.amount_paid), 0)::text as amount ${matching}`, params,
+  )).rows[0]!;
   const rows = await db.query<{
     id: number; invoice_number: string; buyer_code: string; name: string; city: string; due_date: string;
     days_to_due: number; outstanding: string; status: string; late_score: string; late_band: RiskBand;
@@ -421,11 +452,10 @@ export async function getReceivables(
             i.expected_pay_date::text, i.statutory_due_date::text, coalesce(i.s43bh_applies, false) as s43bh_applies,
             (select p.promised_on::text from invoice_promises p where p.invoice_id = i.id and p.status = 'active') as promised_on,
             (select s.reasons from invoice_scores s where s.invoice_id = i.id order by s.id desc limit 1) as reasons
-       from invoices i join buyers b on b.id = i.buyer_id
-      where i.seller_id = $1 and i.status not in ('paid', 'written_off') ${bandFilter}
+       ${matching}
       order by ${BAND_ORDER}, i.late_score desc, i.due_date, i.id
-      limit $3`,
-    params,
+      limit $${params.length + 1}`,
+    [...params, opts.limit ?? 1000],
   );
 
   const { expectedWithinDays, dsoPeriodDays } = (await loadSellerSettings(db, sellerId)).collections.cashView;
@@ -440,6 +470,7 @@ export async function getReceivables(
   )).rows[0]!;
 
   return {
+    matched: { bills: matched.n, outstanding: Number(matched.amount) },
     items: rows.rows.map((r) => ({
       invoiceId: Number(r.id),
       invoiceNumber: r.invoice_number,

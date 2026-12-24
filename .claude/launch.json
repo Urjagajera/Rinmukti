@@ -4,14 +4,42 @@
     {
       "name": "api",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "api"],
+      "runtimeArgs": [
+        "run",
+        "api"
+      ],
       "port": 8787
     },
     {
       "name": "dashboard",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--workspace", "@rinmukti/dashboard", "run", "dev"],
+      "runtimeArgs": [
+        "--workspace",
+        "@rinmukti/dashboard",
+        "run",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "api-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_URL=",
+        "SUPABASE_POOLER_URL=",
+        "LOCAL_DB_DIR=.local-db/milestones",
+        "AI_PROVIDER=rules",
+        "AI_FALLBACK=rules",
+        "ALLOW_PAID_PROVIDERS=off",
+        "VOICE_PROVIDER=simulated",
+        "SCHEDULER_SECRET=",
+        "REMINDERS_SCHEDULE=off",
+        "PUBLIC_BASE_URL=http://localhost:8787",
+        "npm",
+        "run",
+        "api"
+      ],
+      "port": 8787
     }
   ]
 }

@@ -81,6 +81,10 @@ body:has(dialog[open]) { overflow:hidden }
 .finder { margin:12vh auto 0; width:min(470px,92vw); border-radius:16px }
 .finder-input { padding:10px 16px; border-bottom:1px solid var(--ring) }
 .finder-input input { flex:1; border:0; min-width:0 }
+.finder h3 { font:600 11px var(--font-body); color:var(--muted); margin:10px 11px 4px }
+.finder a>span:first-of-type { min-width:0; overflow-wrap:anywhere }
+.finder a small { margin-left:auto; color:var(--muted); font-weight:400; text-align:right }
+.finder p { margin:8px 11px; color:var(--muted) }
 .finder nav { padding:10px; max-height:55dvh; overflow:auto }
 .main { max-width:1480px; margin:auto; padding:28px clamp(18px,2.6vw,44px) 56px; min-width:0 }
 .main .sub { margin-top:5px; font-size:14px; color:var(--muted) }
@@ -102,6 +106,10 @@ th { border-color:var(--grid); font-size:12px }
 .sheet td { font-size:13px }
 .buyers details form { flex-wrap:wrap }
 .buyers input[type=tel] { min-width:0 }
+.filters { display:flex; flex-wrap:wrap; align-items:end; gap:10px 12px; margin-bottom:18px }
+.filters label { display:grid; gap:4px; font-size:12px; font-weight:600; flex:0 1 auto; min-width:0 }
+.filters label.wide { flex:1 1 220px }
+.filters :is(input,select) { width:100%; font-weight:400 }
 .metrics,.overview-grid,.overview-lower { display:grid; gap:18px; margin-bottom:20px }
 .metrics { grid-template-columns:repeat(4,minmax(0,1fr)) }
 .metric { display:block; padding:16px 19px 18px; text-decoration:none; position:relative; overflow:hidden }
@@ -239,6 +247,9 @@ th { border-color:var(--grid); font-size:12px }
   .overview-lower .card:first-child td:last-child { grid-column:1/-1 }
 }
 @media(max-width:540px) {
+  .filters label { flex:1 1 calc(50% - 12px) }
+  .filters label.wide { flex-basis:100% }
+  .filters :is(button,.button) { flex:1 }
   :root { --space:14px }
   .quick { width:100% }
   .quick .button { flex:1; padding:8px 5px }

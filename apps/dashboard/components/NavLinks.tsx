@@ -6,6 +6,8 @@ import { Icon, type SymbolName } from "./Icon";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { MoreMenu } from "./MoreMenu";
+import { inr } from "@/lib/format";
+import type { OwnerSearch } from "@/lib/ownerTypes";
 
 const groups: [string, [string, string, SymbolName][]][] = [
   ["Workspace", [
@@ -35,6 +37,24 @@ export function Navigation({ company, owner, code, theme, calls, disputes, child
   const finder = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const matches = pages.filter(([, label]) => label.toLowerCase().includes(query.trim().toLowerCase()));
+  const [found, setFound] = useState<{ q: string; result: OwnerSearch | "failed" } | null>(null);
+  const q = query.trim();
+  // Results are kept with the text they answer, so a slow reply never shows under newer text.
+  const records = found?.q === q ? found.result : null;
+  useEffect(() => {
+    if (q.length < 2) return;
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/search?q=${encodeURIComponent(q)}`, { signal: abort.signal });
+        if (res.redirected) return window.location.assign("/login?expired=1");
+        setFound({ q, result: res.ok ? await res.json() as OwnerSearch : "failed" });
+      } catch {
+        if (!abort.signal.aborted) setFound({ q, result: "failed" });
+      }
+    }, 200);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [q]);
   const counts: Record<string, number> = { "/tasks": calls, "/disputes": disputes };
   function close() {
     drawer.current?.close();
@@ -75,8 +95,8 @@ export function Navigation({ company, owner, code, theme, calls, disputes, child
       <button className="icon-btn small-only" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Icon name="menu" size={21}/></button>
       <Link className="small-only" href="/"><Logo/></Link>
       <span className="company"><Icon name="office" size={19}/>{company}</span>
-      <button className="find" aria-label="Find a page" onClick={() => finder.current?.showModal()}>
-        <Icon name="search"/><span>Find a page</span><kbd>⌘ K</kbd>
+      <button className="find" aria-label="Search buyers, bills and pages" onClick={() => finder.current?.showModal()}>
+        <Icon name="search"/><span>Search</span><kbd>⌘ K</kbd>
       </button>
       <ThemeToggle initial={theme}/>
       <MoreMenu label={<><span className="avatar">{owner.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
@@ -84,12 +104,27 @@ export function Navigation({ company, owner, code, theme, calls, disputes, child
         <strong>{company}</strong><small>{owner} · {code}</small>{children}
       </MoreMenu>
     </header>
-    <dialog className="finder" ref={finder} aria-label="Find a page" onClose={() => setQuery("")} onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <dialog className="finder" ref={finder} aria-label="Search" onClose={() => setQuery("")} onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div><div className="finder-input"><Icon name="search"/>
-        <input autoFocus aria-label="Search pages" placeholder="Find a page" value={query} onChange={e=>setQuery(e.target.value)}
+        <input autoFocus aria-label="Search buyers, bills and pages" placeholder="Buyer, bill number or page" value={query} onChange={e=>setQuery(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") finder.current?.querySelector("a")?.click(); }}/>
         <button className="icon-btn" aria-label="Close search" onClick={close}><Icon name="close"/></button>
-      </div><nav aria-label="Matching pages">{matches.length ? matches.map(item) : <p>No matching pages</p>}</nav></div>
+      </div><nav aria-label="Search results">
+        {matches.map(item)}
+        {records && records !== "failed" && <>
+          {records.buyers.length > 0 && <h3>Buyers</h3>}
+          {records.buyers.map(b => <Link key={b.buyerCode} href={`/receivables?buyer=${encodeURIComponent(b.buyerCode)}`} onClick={close}>
+            <Icon name="people"/><span>{b.name}</span><small>{b.buyerCode} · {inr(b.outstanding)} owed</small>
+          </Link>)}
+          {records.bills.length > 0 && <h3>Bills</h3>}
+          {records.bills.map(b => <Link key={b.invoiceNumber} onClick={close}
+            href={b.status === "paid" || b.status === "written_off" ? `/receivables?buyer=${encodeURIComponent(b.buyerCode)}` : `/receivables?q=${encodeURIComponent(b.invoiceNumber)}`}>
+            <Icon name="bill"/><span>{b.invoiceNumber}</span><small>{b.buyerName} · {b.status === "paid" ? "Paid" : b.status === "written_off" ? "Written off" : inr(b.outstanding)}</small>
+          </Link>)}
+        </>}
+        <p role="status">{q.length < 2 ? "" : records === "failed" ? "Buyers and bills could not be searched. Try again."
+          : !records ? "Searching…" : !matches.length && !records.buyers.length && !records.bills.length ? "Nothing found" : ""}</p>
+      </nav></div>
     </dialog>
   </>;
 }

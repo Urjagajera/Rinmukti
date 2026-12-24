@@ -8,6 +8,14 @@ import type { CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse }
 
 const CALLS_SHOWN = 4;
 
+/** Last 30 days against the 30 before. In rupees, so a small earlier month cannot give a wild percentage. */
+function receivedChange({ last30Days, previous30Days }: OwnerOverview["received"]) {
+  if (previous30Days === null) return "Last 30 days · nothing earlier to compare";
+  const change = last30Days - previous30Days;
+  if (Math.round(change) === 0) return "Last 30 days · same as the 30 before";
+  return `Last 30 days · ${inr(Math.abs(change), { compact: true })} ${change > 0 ? "more" : "less"} than the 30 before`;
+}
+
 export default async function OwnerOverviewPage() {
   const [o, top, { settings }, cash, { tasks }] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
@@ -42,8 +50,8 @@ export default async function OwnerOverviewPage() {
       </div>
       <div className="metrics">
         {metric("Outstanding", inr(s.outstanding), s.openInvoices + " open bills", "wallet", "/receivables")}
-        {metric("Overdue", inr(s.overdue), o.ageing.slice(1).reduce((n,b)=>n+b.invoices,0) + " overdue bills", "clock", "/buyers")}
-        {metric("Received", inr(o.received.last30Days), "In the last 30 days", "received", "/activity")}
+        {metric("Overdue", inr(s.overdue), o.ageing.slice(1).reduce((n,b)=>n+b.invoices,0) + " overdue bills", "clock", "/receivables?due=overdue")}
+        {metric("Received", inr(o.received.last30Days), receivedChange(o.received), "received", "/activity")}
         {metric("Days to get paid", s.dso === null ? "—" : s.dso.toFixed(0) + " days", "Based on " + s.dsoPeriodDays + " days of sales", "calendar", "/cash-cycle")}
       </div>
       {o.openDisputes > 0 && <div className="banner"><Link href="/disputes">

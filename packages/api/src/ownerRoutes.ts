@@ -45,6 +45,7 @@ import {
   RuleError,
   saveSellerSettings,
   ownerLogin,
+  searchOwner,
   setBuyerContactPreference,
   type Db,
   type OwnerProfile,
@@ -53,7 +54,16 @@ import {
 type Env = { Variables: { owner: OwnerProfile } };
 
 const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/) });
-const bandQ = z.enum(["HIGH", "MEDIUM", "LOW"]).optional();
+/** Bills filters from the address bar. An empty form field means "any". */
+const billsQ = z.preprocess((v) => Object.fromEntries(Object.entries(v as Record<string, string>).filter(([, x]) => x.trim())), z.object({
+  band: z.string().toUpperCase().pipe(z.enum(["HIGH", "MEDIUM", "LOW"])).optional(),
+  buyer: z.string().regex(/^[A-Za-z0-9_-]{1,30}$/).optional(),
+  status: z.enum(["open", "part_paid", "promise_to_pay", "disputed"]).optional(),
+  due: z.enum(["overdue", "week"]).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  q: z.string().max(80).optional(),
+}));
 const buyerCode = z.string().regex(/^[A-Za-z0-9_-]{1,30}$/);
 const contactBody = z
   .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(), language: z.enum(LANGUAGES).optional() })
@@ -271,10 +281,13 @@ export function registerOwnerRoutes(
   o.get("/api/owner/overview", async (c) => c.json(await getOwnerOverview(db, c.get("owner").sellerId, today())));
 
   o.get("/api/owner/receivables", async (c) => {
-    const band = bandQ.parse(c.req.query("band")?.toUpperCase() || undefined);
-    const buyer = c.req.query("buyer") ? buyerCode.parse(c.req.query("buyer")) : undefined;
-    const r = await getReceivables(db, c.get("owner").sellerId, today(), { band, buyerCode: buyer, limit: 500 });
-    return c.json(r);
+    const { buyer, from, to, ...rest } = billsQ.parse(c.req.query());
+    return c.json(await getReceivables(db, c.get("owner").sellerId, today(), { ...rest, buyerCode: buyer, dueFrom: from, dueTo: to, limit: 500 }));
+  });
+
+  o.get("/api/owner/search", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await searchOwner(db, c.get("owner").sellerId, z.string().max(80).parse(c.req.query("q") ?? "")));
   });
 
   o.get("/api/owner/credit", async c => {

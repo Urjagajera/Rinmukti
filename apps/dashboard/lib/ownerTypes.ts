@@ -32,7 +32,7 @@ export interface OwnerOverview {
   ageing: Array<{ bucket: string; invoices: number; amount: number }>;
   expectedByWeek: Array<{ weekStart: string; amount: number }>;
   pastStatutory: { invoices: number; amount: number };
-  received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
+  received: { last30Days: number; previous30Days: number | null; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
   openDisputes: number;
   openTasks: number;
@@ -56,6 +56,11 @@ export interface Receivable {
   statutoryDueDate: string | null;
   s43bhApplies: boolean;
   promisedOn: string | null;
+}
+
+export interface OwnerSearch {
+  buyers: Array<{ buyerCode: string; name: string; city: string | null; outstanding: number }>;
+  bills: Array<{ invoiceNumber: string; buyerCode: string; buyerName: string; status: string; outstanding: number }>;
 }
 
 export interface BuyerRow {

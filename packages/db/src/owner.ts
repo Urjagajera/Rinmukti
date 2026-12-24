@@ -16,7 +16,7 @@ import { dispatchVoice, type VoiceDialer } from "./voice";
 import { appendAudit } from "./audit";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
-import { addDays, istDate } from "@rinmukti/core";
+import { addDays, istDate, normaliseInvoiceNumber } from "@rinmukti/core";
 import { getReceivables, refreshCollections, type ReceivablesSummary } from "./invoices";
 import { dispatchReminders, type Outbox } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
@@ -89,7 +89,8 @@ export interface OwnerOverview {
   expectedByWeek: Array<{ weekStart: string; amount: number }>;
   /** Open invoices past the MSMED s.15 date (only for invoices where MSMED applies). */
   pastStatutory: { invoices: number; amount: number };
-  received: { last30Days: number; viaGateway30Days: number; payments30Days: number };
+  /** previous30Days is the 30 days before last30Days; null when the books have no payment that old to compare with. */
+  received: { last30Days: number; previous30Days: number | null; viaGateway30Days: number; payments30Days: number };
   reminders: { messages7Days: number; linkOpened7Days: number; paidWithin7Days: number; buyersOptedOut: number };
   openDisputes: number;
   openTasks: number;
@@ -142,12 +143,14 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     [sellerId, asOf],
   )).rows[0]!;
 
-  const received = (await db.query<{ total: string; gateway: string; n: number }>(
-    `select coalesce(sum(p.amount), 0)::text as total,
-            coalesce(sum(p.amount) filter (where p.source = 'gateway'), 0)::text as gateway,
-            count(*)::int as n
+  const received = (await db.query<{ total: string; previous: string | null; gateway: string; n: number }>(
+    `select coalesce(sum(p.amount) filter (where p.paid_on > $2::date - 30), 0)::text as total,
+            case when min(p.paid_on) <= $2::date - 30 then
+              coalesce(sum(p.amount) filter (where p.paid_on > $2::date - 60 and p.paid_on <= $2::date - 30), 0) end::text as previous,
+            coalesce(sum(p.amount) filter (where p.source = 'gateway' and p.paid_on > $2::date - 30), 0)::text as gateway,
+            count(*) filter (where p.paid_on > $2::date - 30)::int as n
        from invoice_payments p join invoices i on i.id = p.invoice_id
-      where i.seller_id = $1 and p.paid_on > $2::date - 30 and p.paid_on <= $2::date`,
+      where i.seller_id = $1 and p.paid_on <= $2::date`,
     [sellerId, asOf],
   )).rows[0]!;
 
@@ -188,7 +191,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     ageing,
     expectedByWeek,
     pastStatutory: { invoices: stat.n, amount: Number(stat.amount) },
-    received: { last30Days: Number(received.total), viaGateway30Days: Number(received.gateway), payments30Days: received.n },
+    received: { last30Days: Number(received.total), previous30Days: received.previous === null ? null : Number(received.previous), viaGateway30Days: Number(received.gateway), payments30Days: received.n },
     reminders: { messages7Days: rem.sent, linkOpened7Days: rem.opened, paidWithin7Days: rem.paid, buyersOptedOut: optedOut },
     openDisputes: (await db.query<{ n: number }>(
       "select count(*)::int n from invoice_disputes d join invoices i on i.id=d.invoice_id where i.seller_id=$1 and d.resolved_at is null",
@@ -259,6 +262,40 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
     lastMessageOn: x.last_msg,
     paidLast90Days: Number(x.paid90),
   }));
+}
+
+// ---------------------------------------------------------------------------------------------
+
+export interface OwnerSearch {
+  buyers: Array<{ buyerCode: string; name: string; city: string | null; outstanding: number }>;
+  bills: Array<{ invoiceNumber: string; buyerCode: string; buyerName: string; status: string; outstanding: number }>;
+}
+
+/** Buyers by name or code and bills (paid ones too) by number, best match first. Only this seller's records. */
+export async function searchOwner(db: Db, sellerId: number, text: string, limit = 6): Promise<OwnerSearch> {
+  const q = text.trim().toLowerCase();
+  if (q.length < 2) return { buyers: [], bills: [] };
+  const buyers = await db.query<{ buyer_code: string; name: string; city: string | null; outstanding: string }>(
+    `select b.buyer_code, b.name, b.city, coalesce(sum(i.amount - i.amount_paid), 0)::text as outstanding
+       from buyers b left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off')
+      where b.seller_id = $1 and (strpos(lower(b.name), $2) > 0 or strpos(lower(b.buyer_code), $2) > 0)
+      group by b.id
+      order by (lower(b.buyer_code) = $2) desc, (strpos(lower(b.name), $2) = 1) desc, b.name, b.buyer_code limit $3`,
+    [sellerId, q, limit],
+  );
+  const bills = await db.query<{ invoice_number: string; buyer_code: string; name: string; status: string; outstanding: string }>(
+    `select i.invoice_number, b.buyer_code, b.name, i.status::text as status, (i.amount - i.amount_paid)::text as outstanding
+       from invoices i join buyers b on b.id = i.buyer_id
+      where i.seller_id = $1 and strpos(i.invoice_number, nullif($2, '')) > 0
+      order by (i.invoice_number = $2) desc, (i.status in ('paid', 'written_off')), i.invoice_date desc, i.id desc limit $3`,
+    [sellerId, normaliseInvoiceNumber(q), limit],
+  );
+  return {
+    buyers: buyers.rows.map((b) => ({ buyerCode: b.buyer_code, name: b.name, city: b.city, outstanding: Number(b.outstanding) })),
+    bills: bills.rows.map((b) => ({
+      invoiceNumber: b.invoice_number, buyerCode: b.buyer_code, buyerName: b.name, status: b.status, outstanding: Number(b.outstanding),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

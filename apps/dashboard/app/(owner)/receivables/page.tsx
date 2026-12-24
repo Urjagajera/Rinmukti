@@ -11,28 +11,48 @@ const STATUS_LABEL: Record<string, string> = {
   disputed: "Disputed",
 };
 
-export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<{ band?: string; buyer?: string }> }) {
+const FILTERS = ["q", "status", "due", "from", "to"] as const;
+type Search = Partial<Record<(typeof FILTERS)[number] | "band" | "buyer", string>>;
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+/** Drops anything a hand-edited address could break, so the page still opens. */
+function cleanFilters(sp: Search) {
+  const one = (k: (typeof FILTERS)[number]) => (typeof sp[k] === "string" ? sp[k].trim() : "");
+  return {
+    q: one("q").slice(0, 80),
+    status: Object.hasOwn(STATUS_LABEL, one("status")) ? one("status") : "",
+    due: ["overdue", "week"].includes(one("due")) ? one("due") : "",
+    from: isDate(one("from")) ? one("from") : "",
+    to: isDate(one("to")) ? one("to") : "",
+  };
+}
+
+export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  const filters = cleanFilters(sp);
+  const active = Object.entries(filters).filter(([, v]) => v);
   const band = (["HIGH", "MEDIUM", "LOW"] as const).find((b) => b === sp.band?.toUpperCase());
   const buyer = sp.buyer && /^[A-Za-z0-9_-]{1,30}$/.test(sp.buyer) ? sp.buyer.toUpperCase() : undefined;
-  const q = new URLSearchParams();
+  const q = new URLSearchParams(active);
   if (band) q.set("band", band);
   if (buyer) q.set("buyer", buyer);
-  const { items, summary } = await ownerGet<{ items: Receivable[]; summary: ReceivablesSummary }>(
+  const { items, summary, matched } = await ownerGet<{ items: Receivable[]; summary: ReceivablesSummary; matched: { bills: number; outstanding: number } }>(
     `/api/owner/receivables${q.size ? `?${q}` : ""}`,
   );
-  const shown = items.reduce((s, i) => s + i.outstanding, 0);
+  const without = (...drop: string[]) => {
+    const p = new URLSearchParams([...q].filter(([k]) => !drop.includes(k)));
+    return `/receivables${p.size ? `?${p}` : ""}`;
+  };
 
   const tab = (label: string, value: Band | undefined) => {
-    const p = new URLSearchParams();
+    const p = new URLSearchParams(q);
     if (value) p.set("band", value);
-    if (buyer) p.set("buyer", buyer);
-    const active = value === band;
+    else p.delete("band");
     return (
       <Link
         href={`/receivables${p.size ? `?${p}` : ""}`}
         className="choice"
-        aria-current={active ? "page" : undefined}
+        aria-current={value === band ? "page" : undefined}
       >
         {label}
       </Link>
@@ -45,11 +65,12 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <div>
           <h1>Bills</h1>
           <p className="sub">
-            Unpaid bills, most likely to be late first · {items.length} shown, {inr(shown)} of {inr(summary.outstanding)} owed
+            Unpaid bills, most likely to be late first · {matched.bills} {matched.bills === 1 ? "bill" : "bills"}, {inr(matched.outstanding)} of {inr(summary.outstanding)} owed
+            {matched.bills > items.length && ` · first ${items.length} listed`}
             {buyer && (
               <>
                 {" "}
-                · buyer {buyer} <Link href={band ? `/receivables?band=${band}` : "/receivables"}>show all buyers</Link>
+                · buyer {buyer} <Link href={without("buyer")}>show all buyers</Link>
               </>
             )}
           </p>
@@ -61,6 +82,29 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           {tab("On track", "LOW")}
         </div>
       </div>
+
+      <form className="filters" action="/receivables" role="search" aria-label="Filter bills">
+        {band && <input type="hidden" name="band" value={band} />}
+        {buyer && <input type="hidden" name="buyer" value={buyer} />}
+        <label className="wide">Bill or buyer
+          <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder="Bill number, name or code" />
+        </label>
+        <label>Due
+          <select name="due" key={filters.due} defaultValue={filters.due}>
+            <option value="">Any time</option><option value="overdue">Overdue</option><option value="week">In the next 7 days</option>
+          </select>
+        </label>
+        <label>Status
+          <select name="status" key={filters.status} defaultValue={filters.status}>
+            <option value="">Any status</option>
+            {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label>Due from<input type="date" name="from" key={filters.from} defaultValue={filters.from} /></label>
+        <label>Due to<input type="date" name="to" key={filters.to} defaultValue={filters.to} /></label>
+        <button type="submit">Apply</button>
+        {active.length > 0 && <Link className="button ghost" href={without(...FILTERS)}>Clear</Link>}
+      </form>
 
       <div className="sheet records receivables">
         <table>
@@ -108,7 +152,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
             {items.length === 0 && (
               <tr>
                 <td colSpan={6} className="hint">
-                  No unpaid bills here.
+                  {active.length || band || buyer ? <>No unpaid bills match. <Link href="/receivables">Show all bills</Link></> : "No unpaid bills here."}
                 </td>
               </tr>
             )}
