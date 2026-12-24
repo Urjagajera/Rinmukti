@@ -39,6 +39,10 @@ export interface ApiOptions {
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
   scheduler?: { reminders?: boolean; secret: string; tick: ReturnType<typeof createScheduler> };
+  /** Server settings, read only to report which integrations are set up. */
+  env?: NodeJS.ProcessEnv;
+  /** Whether anyone may register a new business. Off unless set. */
+  registration?: boolean;
   voice?: TwilioVoice;
   askAi?: AskAi;
   now?: () => Date;
@@ -63,7 +67,7 @@ export function createApp(opts: ApiOptions) {
 
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
-  registerOwnerRoutes(app, { db, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  registerOwnerRoutes(app, { db, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 
@@ -196,7 +200,7 @@ export function createApp(opts: ApiOptions) {
       const linkId = c.req.param("linkId");
       const l = await linkState(linkId);
       if (!l) return c.html(notFoundPage("Payment link"), 404);
-      if (l.status === "paid") return c.redirect(`/pay/mock/${linkId}`, 303);
+      if (l.status === "paid" || l.status === "cancelled") return c.redirect(`/pay/mock/${linkId}`, 303);
       const sim = await simulateMockPayment(db, opts.gateway, linkId, now());
       lastEvent.set(linkId, { rawBody: sim.rawBody, eventId: sim.headers.eventId });
       return c.redirect(sim.result.receiptPath ?? `/pay/mock/${linkId}`, 303);

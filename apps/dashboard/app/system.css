@@ -106,6 +106,34 @@ th { border-color:var(--grid); font-size:12px }
 .sheet td { font-size:13px }
 .buyers details form { flex-wrap:wrap }
 .buyers input[type=tel] { min-width:0 }
+a.icon-btn.bell { position:relative; display:inline-grid; place-items:center; width:36px; height:36px; color:var(--text-2); border-radius:9px }
+a.icon-btn.bell:hover { background:var(--hover) }
+.bell span { position:absolute; top:1px; left:19px; min-width:17px; padding:0 4px; border-radius:9px; background:var(--late-ink); color:var(--surface); font:700 10px/17px var(--font-body); text-align:center }
+.notices,.connections,.month,.month ul { list-style:none; margin:0; padding:0 }
+.notices { background:var(--surface); border:1px solid var(--ring); border-radius:var(--radius) }
+.notices li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--grid) }
+.notices li:last-child { border:0 }
+.notices svg { color:var(--brand) }
+.notices a { text-decoration:none; overflow-wrap:anywhere }
+.notices a:hover strong { text-decoration:underline }
+.notices a span { display:block }
+.notices .read strong { font-weight:400 }
+.notices button { min-height:32px; padding:3px 11px; font-size:13px }
+.connections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:14px }
+.connections p { margin:10px 0 0 }
+.status.off .dot { background:var(--axis) }
+.weekdays,.month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px }
+.weekdays { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px }
+.weekdays span { padding-left:8px }
+.month>li { background:var(--surface); border:1px solid var(--ring); border-radius:10px; min-height:112px; padding:7px; min-width:0 }
+.month>li.now { border:2px solid var(--brand); padding:6px }
+.month time { font-size:12px; font-weight:600; color:var(--text-2) }
+.month .weekday { display:none }
+.month .entry { display:block; margin-top:4px; padding:4px 7px; border-radius:7px; background:var(--come-tint); color:var(--come-ink); font-size:12px; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.month .entry.late { background:var(--late-tint); color:var(--late-ink) }
+.month .entry:hover { text-decoration:underline }
+.month .entry small { display:block }
+.month summary { margin-top:5px; font-size:12px }
 .crumb { margin:0 0 6px; font-size:13px; color:var(--muted) }
 .bill-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:14px; max-width:760px; margin:12px 0 }
 .bill-form label { display:grid; gap:4px; font-weight:600; align-content:start }
@@ -191,7 +219,24 @@ th { border-color:var(--grid); font-size:12px }
 .login-art { display:flex; gap:2%; align-items:end; height:25vh; margin-top:auto }
 .login-art i { flex:1; border-radius:7px 7px 0 0; background:linear-gradient(#87ebc9,#87ebc90d) }
 .signin { display:grid; place-items:center; padding:28px }
-.signin form { width:min(100%,370px); display:grid; gap:22px }
+.signin-box { width:min(100%,370px); display:grid; gap:26px }
+.signin form:not(.languages),.account-form { display:grid; gap:18px }
+.account-form p { margin:0 }
+.account-form :is(input:not([type=checkbox]),select) { display:block; width:100%; margin-top:4px; font-weight:400 }
+.account-form .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.account-form .hint { font-weight:400 }
+.account-form label.tick { display:flex; gap:9px; align-items:start; font-weight:400 }
+.account-form label.tick input { margin-top:3px; min-height:0!important; flex:none }
+.recovery-code { display:block; padding:16px 10px; text-align:center; font:600 18px/1.5 ui-monospace,Consolas,monospace; letter-spacing:.5px; border:1px dashed var(--axis); border-radius:10px; background:var(--page); user-select:all; overflow-wrap:anywhere }
+.signin-links { display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:space-between; margin:0; font-size:14px }
+.languages { display:flex; gap:4px; flex-wrap:wrap }
+.languages button { flex:1; min-height:36px!important; padding:4px 8px; font-size:13px; font-weight:500; white-space:nowrap; color:var(--text-2); background:transparent; border:1px solid var(--ring) }
+.languages button[aria-pressed=true] { color:var(--brand); border-color:var(--brand); background:var(--soft); font-weight:700 }
+.more-panel .languages { margin-bottom:12px }
+.first-steps { margin-bottom:20px }
+.first-steps ol { margin:14px 0 0; padding-left:22px; display:grid; gap:12px }
+.first-steps a { font-weight:600; color:var(--brand) }
+.first-steps span { display:block; color:var(--muted); font-size:13px }
 .signin label { font-weight:600; display:block }
 .signin h2 { font-size:32px; margin:0 }
 .signin input,.signin button { min-height:46px!important }
@@ -235,6 +280,14 @@ th { border-color:var(--grid); font-size:12px }
   .records button { min-height:40px }
 }
 @media(max-width:740px) {
+  .weekdays,.month .empty:not(.now) { display:none }
+  .month { grid-template-columns:minmax(0,1fr) }
+  .month>li { min-height:0; grid-column:1!important; padding:10px 12px }
+  .month .weekday { display:inline }
+  .month .entry { white-space:normal; padding:8px 10px; font-size:13px }
+  .notices li { grid-template-columns:auto minmax(0,1fr) auto; gap:6px 10px; padding:12px }
+  .notices li>:is(.late-tag,.come-tag) { grid-column:2; justify-self:start; grid-row:2 }
+  .notices li>form { grid-row:1; grid-column:3 }
   .login { grid-template-columns:1fr; grid-template-rows:auto 1fr }
   .welcome { padding:26px; gap:22px }
   .welcome h1 { font-size:32px }

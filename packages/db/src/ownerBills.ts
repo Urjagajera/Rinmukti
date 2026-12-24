@@ -11,6 +11,7 @@ import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { importInvoices } from "./invoiceImport";
 import { scoreOpenInvoices } from "./invoices";
+import type { PaymentGateway } from "./payments";
 
 export interface NewBill {
   buyerCode: string;
@@ -93,11 +94,20 @@ export interface BillCorrection {
   reason: string;
 }
 
-export async function correctBill(db: Db, sellerId: number, id: number, to: BillCorrection, today: string, actor: string, at: Date) {
+export async function correctBill(
+  db: Db, gateway: PaymentGateway, sellerId: number, id: number, to: BillCorrection, today: string, actor: string, at: Date,
+) {
   const reason = to.reason.trim();
   if (reason.length < 3) throw new RuleError("Say why the bill is changing (at least 3 characters).");
   if (to.dueDate < to.invoiceDate) throw new RuleError("The due date is before the bill date.");
   return db.transaction(async (tx) => {
+    const liveLinks = async () => (await tx.query<{ id: number; provider: string; ref: string | null }>(
+      `select id, provider, provider_link_id as ref from invoice_payment_links
+        where seller_id = $1 and $2::bigint = any(invoice_ids) and status in ('created', 'partially_paid') and expires_at > $3
+        order by id for update`,
+      [sellerId, id, at],
+    )).rows;
+    await liveLinks(); // links before the bill, the same order as a payment confirmation, so the two cannot deadlock
     const locked = await tx.query("select 1 from invoices where id = $1 and seller_id = $2 for update", [id, sellerId]);
     if (!locked.rows.length) throw new NotFoundError("No such bill");
     const bill = await getOwnerBill(tx, sellerId, id);
@@ -112,13 +122,18 @@ export async function correctBill(db: Db, sellerId: number, id: number, to: Bill
     if (JSON.stringify(before) === JSON.stringify(after)) return { changed: false };
 
     if (Math.round(before.amount * 100) !== Math.round(after.amount * 100)) {
-      // A link the buyer already opened still charges the old amount, and only the gateway can stop it.
-      const link = (await tx.query<{ until: string }>(
-        `select to_char(max(expires_at) at time zone 'Asia/Kolkata', 'DD Mon, HH24:MI') as until from invoice_payment_links
-          where $1::bigint = any(invoice_ids) and status in ('created', 'partially_paid') and expires_at > $2 having count(*) > 0`,
-        [id, at],
-      )).rows[0];
-      if (link) throw new RuleError(`The buyer has an open payment link for the old amount. Change the total after it expires (${link.until} IST).`);
+      // A link the buyer already opened still charges the old amount, so it is stopped at the gateway first.
+      for (const link of await liveLinks()) {
+        if (!link.ref || (link.provider !== gateway.name && link.provider !== "mock")) {
+          throw new RuleError("The buyer is opening a payment link right now. Try again in a few minutes.");
+        }
+        try {
+          if (link.provider === gateway.name) await gateway.cancelLink(link.ref);
+        } catch {
+          throw new RuleError("The buyer has an open payment link that could not be stopped. They may be paying now. Check Payments, then try again.");
+        }
+        await tx.query("update invoice_payment_links set status = 'cancelled', updated_at = $2 where id = $1", [link.id, at]);
+      }
     }
 
     // Goods counted as accepted on the bill date move with it; a later acceptance date stays.

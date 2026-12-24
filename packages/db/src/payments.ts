@@ -24,6 +24,8 @@ export interface PaymentGateway {
   name: "razorpay" | "mock";
   webhookSecret: string;
   createLink(req: CreateLinkRequest): Promise<{ providerLinkId: string; shortUrl: string }>;
+  /** After this the link can take no money. Throws when the gateway does not confirm that. */
+  cancelLink(providerLinkId: string): Promise<void>;
 }
 
 /** Razorpay Payment Links API (test or live, depending on the keys). */
@@ -62,6 +64,15 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
       }
       return { providerLinkId: body.id, shortUrl: body.short_url };
     },
+    async cancelLink(id) {
+      const res = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(id)}/cancel`, {
+        method: "POST",
+        headers: { authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString("base64")}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      const body = (await res.json().catch(() => ({}))) as { status?: string };
+      if (!res.ok || body.status !== "cancelled") throw new Error(`Razorpay did not cancel the payment link: ${res.status}`);
+    },
   };
 }
 
@@ -77,6 +88,7 @@ export function mockGateway(cfg: { publicBaseUrl: string; webhookSecret?: string
       const providerLinkId = `plink_mock_${randomBytes(7).toString("hex")}`;
       return { providerLinkId, shortUrl: `${cfg.publicBaseUrl.replace(/\/$/, "")}/pay/mock/${providerLinkId}` };
     },
+    async cancelLink() {}, // the mock checkout reads the link's status from our own table
   };
 }
 
@@ -173,6 +185,7 @@ export async function simulateMockPayment(db: Db, gateway: PaymentGateway, provi
   if (gateway.name !== "mock") throw new PaymentError("simulated payments are only for the mock gateway");
   const l = await mockLinkState(db, providerLinkId);
   if (!l) throw new PaymentError("unknown payment link");
+  if (l.status === "cancelled") throw new PaymentError("This payment link was cancelled. Open the payment page again.");
   const amount = Number(l.amount);
   const rawBody = JSON.stringify({
     entity: "event",

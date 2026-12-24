@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { WEEKDAYS, contactText } from "@/components/owner";
@@ -175,6 +176,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             Your business rules. Saving applies them at once: open invoices are scored again and reminders replanned. Every change
             is kept in the audit log.
           </p>
+          <p className="sub"><Link href="/settings/integrations">Connections: what is live and what is simulated</Link> · <Link href="/settings/recovery">Recovery code</Link></p>
         </div>
       </div>
       {sp.saved && (

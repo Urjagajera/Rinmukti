@@ -1,50 +1,48 @@
 import Link from "next/link";
 import { Status } from "@/components/charts";
 import { inr, inrWords } from "@/lib/format";
+import { LOCALE, translator, type Lang } from "@/lib/i18n";
 import { BAND_LABEL, type Band, type CashForecast, type ContactPolicy } from "@/lib/ownerTypes";
 
 const BAND_LEVEL: Record<Band, "good" | "warning" | "critical"> = { HIGH: "critical", MEDIUM: "warning", LOW: "good" };
 
 /** Late-payment risk: dot plus words, never colour alone. */
-export function BandStatus({ band }: { band: Band | null }) {
-  if (!band) return <span className="hint">Nothing open</span>;
-  return <Status level={BAND_LEVEL[band]}>{BAND_LABEL[band]}</Status>;
+export function BandStatus({ band, lang = "en" }: { band: Band | null; lang?: Lang }) {
+  const t = translator(lang);
+  if (!band) return <span className="hint">{t("Nothing open")}</span>;
+  return <Status level={BAND_LEVEL[band]}>{t(BAND_LABEL[band])}</Status>;
 }
 
 /** "12 Jan" from an ISO date (IST calendar date, no time). */
-export function day(iso: string | null) {
+export function day(iso: string | null, lang: Lang = "en") {
   if (!iso) return "—";
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[lang], { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 /** The cash warning and the calls that would fix it. */
-export function CashPanel({ f, href }: { f: CashForecast; href?: string }) {
-  const c = f.level === "short" ? f.expected : f.careful;
+export function CashPanel({ f, href, lang = "en" }: { f: CashForecast; href?: string; lang?: Lang }) {
+  const t = translator(lang);
+  const short = f.level === "short";
+  const c = short ? f.expected : f.careful;
   const buyers = f.call?.buyers ?? [];
-  const names = buyers.slice(0, 3).map((b) => b.buyerName).join(", ") + (buyers.length > 3 ? ` and ${buyers.length - 3} more` : "");
-  const when = c.shortOn === f.today ? "today" : `from ${day(c.shortOn)}`;
-  const target = f.keepAtLeast > 0 ? `below the ${inr(f.keepAtLeast)} you want to keep` : "short";
+  const first = buyers.slice(0, 3).map((b) => b.buyerName).join(", ");
+  const names = buyers.length > 3 ? t("{names} and {n} more", { names: first, n: buyers.length - 3 }) : first;
+  const money = (n: number) => (lang === "en" ? inrWords(n) : inr(n, { compact: true }));
+  const date = day(c.shortOn, lang);
+  const keep = inr(f.keepAtLeast);
   return (
     <section className="panel" aria-label="Cash warning">
       <div>
-        <h2>
-          {f.level === "short" ? "You will be" : "You could be"} {target} {when}
-        </h2>
+        <h2>{f.keepAtLeast > 0
+          ? t(short ? "Cash will fall below {keep} from {date}" : "Cash could fall below {keep} from {date}", { keep, date })
+          : t(short ? "Cash will run short from {date}" : "Cash could run short from {date}", { date })}</h2>
         <p>
-          {f.level === "at_risk" && "If likely-late buyers do not pay, you"}
-          {f.level === "short" && "You"} need {inrWords(c.gap)} more by {day(c.lowestOn)}.{" "}
-          {buyers.length === 0
-            ? "No due bill can cover this."
-            : f.call!.enough
-              ? `${buyers.length === 1 ? "One call" : `${buyers.length} calls`} can cover it: ${names} ${buyers.length === 1 ? "owes" : "owe"} ${inrWords(f.call!.total)}.`
-              : `Start with ${names}: ${inrWords(f.call!.total)} is due, but it will not be enough.`}
+          {t(short ? "You need {amount} more by {date}." : "If likely-late buyers do not pay, you need {amount} more by {date}.", { amount: money(c.gap), date: day(c.lowestOn, lang) })}{" "}
+          {buyers.length === 0 ? t("No due bill can cover this.")
+            : t(f.call!.enough ? "Calling {names} can cover it: {amount} is due." : "Start with {names}: {amount} is due, but it will not be enough.", { names, amount: money(f.call!.total) })}
         </p>
       </div>
-      {href && (
-        <Link className="button" href={href}>
-          See who to call
-        </Link>
-      )}
+      {href && <Link className="button" href={href}>{t("See who to call")}</Link>}
     </section>
   );
 }
@@ -61,14 +59,18 @@ export function CashOk({ f }: { f: CashForecast }) {
 
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
-export const lateText = (days: number) => (days <= 0 ? "Due today" : `${days} ${days === 1 ? "day" : "days"} late`);
+export const lateText = (days: number, lang: Lang = "en") => {
+  const t = translator(lang);
+  return days <= 0 ? t("Due today") : days === 1 ? t("1 day late") : t("{n} days late", { n: days });
+};
 
 /** Coral tag for a late bill, blue for one still to come. The words say the same thing. */
-export function DueTag({ daysToDue }: { daysToDue: number }) {
+export function DueTag({ daysToDue, lang = "en" }: { daysToDue: number; lang?: Lang }) {
+  const t = translator(lang);
   return daysToDue < 0 ? (
-    <span className="late-tag">{lateText(-daysToDue)}</span>
+    <span className="late-tag">{lateText(-daysToDue, lang)}</span>
   ) : (
-    <span className="come-tag">{daysToDue === 0 ? "Due today" : `Due in ${daysToDue} ${daysToDue === 1 ? "day" : "days"}`}</span>
+    <span className="come-tag">{daysToDue === 0 ? t("Due today") : daysToDue === 1 ? t("Due in 1 day") : t("Due in {n} days", { n: daysToDue })}</span>
   );
 }
 
@@ -160,6 +162,17 @@ export function daysText(days: number[]): string {
   if (d.length === 7) return "every day";
   const run = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
   return run ? `${WEEKDAYS[d[0]!]}–${WEEKDAYS[d.at(-1)!]}` : d.map((x) => WEEKDAYS[x]).join(", ");
+}
+
+/** The same rules in the reader's language. */
+export function contactRules(p: ContactPolicy, lang: Lang): string {
+  // 6 January 2030 was a Sunday, so day 0 falls on it.
+  const name = (d: number) => new Date(Date.UTC(2030, 0, 6 + d)).toLocaleDateString(LOCALE[lang], { weekday: "short", timeZone: "UTC" });
+  const d = [...new Set(p.workingDays)].sort((a, b) => a - b);
+  const run = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
+  return translator(lang)("{start}–{end} IST, {days}, at most {perDay} a day and {perWeek} a week per buyer", {
+    ...p.hours, ...p.capsPerBuyer, days: run ? `${name(d[0]!)}–${name(d.at(-1)!)}` : d.map(name).join(", "),
+  });
 }
 
 /** The seller's contact rules in one line, for hints next to reminders. */

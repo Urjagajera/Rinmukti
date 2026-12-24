@@ -30,14 +30,16 @@ export interface OwnerProfile {
   enterpriseSize: string;
   udyamRegistered: boolean;
   isTrader: boolean;
+  /** Goes up when the PIN is reset; a sign-in from before that is no longer valid. */
+  sessionVersion: number;
 }
 
 const PROFILE_SQL = `select id, code, legal_name, owner_name, city, enterprise_size::text as enterprise_size,
-                            udyam_number is not null as udyam, is_trader, owner_pin_hash from sellers`;
+                            udyam_number is not null as udyam, is_trader, owner_pin_hash, session_version from sellers`;
 
 type ProfileRow = {
   id: number; code: string; legal_name: string; owner_name: string | null; city: string; enterprise_size: string;
-  udyam: boolean; is_trader: boolean; owner_pin_hash: string | null;
+  udyam: boolean; is_trader: boolean; owner_pin_hash: string | null; session_version: number;
 };
 
 const toProfile = (r: ProfileRow): OwnerProfile => ({
@@ -49,6 +51,7 @@ const toProfile = (r: ProfileRow): OwnerProfile => ({
   enterpriseSize: r.enterprise_size,
   udyamRegistered: r.udyam,
   isTrader: r.is_trader,
+  sessionVersion: r.session_version,
 });
 
 export async function setOwnerPin(db: Db, sellerId: number, pin: string, ownerName?: string): Promise<void> {
@@ -83,6 +86,8 @@ export interface AgeingBucket {
 
 export interface OwnerOverview {
   asOf: string;
+  /** False for a new business with nothing in it yet. */
+  hasBills: boolean;
   summary: ReceivablesSummary;
   ageing: AgeingBucket[];
   /** Bills not yet late, by the week the money is expected. Late bills are only in the ageing buckets, so no bill counts twice. */
@@ -187,6 +192,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
 
   return {
     asOf,
+    hasBills: (await db.query("select 1 from invoices where seller_id = $1 limit 1", [sellerId])).rows.length > 0,
     summary,
     ageing,
     expectedByWeek,

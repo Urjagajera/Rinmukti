@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { inr } from "@/lib/format";
+import type { Key } from "@/lib/i18n";
+import { getLabels } from "@/lib/lang";
 import { ownerGet } from "@/lib/ownerApi";
 import { STATUS_LABEL, type Band, type Receivable, type ReceivablesSummary } from "@/lib/ownerTypes";
 
@@ -24,6 +26,7 @@ function cleanFilters(sp: Search) {
 
 export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  const { lang, t } = await getLabels();
   const filters = cleanFilters(sp);
   const active = Object.entries(filters).filter(([, v]) => v);
   const band = (["HIGH", "MEDIUM", "LOW"] as const).find((b) => b === sp.band?.toUpperCase());
@@ -39,7 +42,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
     return `/receivables${p.size ? `?${p}` : ""}`;
   };
 
-  const tab = (label: string, value: Band | undefined) => {
+  const tab = (label: Key, value: Band | undefined) => {
     const p = new URLSearchParams(q);
     if (value) p.set("band", value);
     else p.delete("band");
@@ -49,7 +52,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         className="choice"
         aria-current={value === band ? "page" : undefined}
       >
-        {label}
+        {t(label)}
       </Link>
     );
   };
@@ -58,14 +61,14 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
     <>
       <div className="topbar">
         <div>
-          <h1>Bills</h1>
+          <h1>{t("Bills")}</h1>
           <p className="sub">
-            Unpaid bills, most likely to be late first · {matched.bills} {matched.bills === 1 ? "bill" : "bills"}, {inr(matched.outstanding)} of {inr(summary.outstanding)} owed
-            {matched.bills > items.length && ` · first ${items.length} listed`}
+            {t("Unpaid bills, most likely to be late first")} · {matched.bills === 1 ? t("1 bill") : t("{n} bills", { n: matched.bills })}, {t("{amount} of {total} owed", { amount: inr(matched.outstanding), total: inr(summary.outstanding) })}
+            {matched.bills > items.length && ` · ${t("first {n} listed", { n: items.length })}`}
             {buyer && (
               <>
                 {" "}
-                · buyer {buyer} <Link href={without("buyer")}>show all buyers</Link>
+                · {t("buyer {code}", { code: buyer })} <Link href={without("buyer")}>{t("show all buyers")}</Link>
               </>
             )}
           </p>
@@ -75,71 +78,71 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           {tab("Likely late", "HIGH")}
           {tab("Watch", "MEDIUM")}
           {tab("On track", "LOW")}
-          <Link className="button" href="/receivables/new">Add bill</Link>
+          <Link className="button" href="/receivables/new">{t("Add bill")}</Link>
         </div>
       </div>
 
-      <form className="filters" action="/receivables" role="search" aria-label="Filter bills">
+      <form className="filters" action="/receivables" role="search" aria-label={t("Filter bills")}>
         {band && <input type="hidden" name="band" value={band} />}
         {buyer && <input type="hidden" name="buyer" value={buyer} />}
-        <label className="wide">Bill or buyer
-          <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder="Bill number, name or code" />
+        <label className="wide">{t("Bill or buyer")}
+          <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder={t("Bill number, name or code")} />
         </label>
-        <label>Due
+        <label>{t("Due")}
           <select name="due" key={filters.due} defaultValue={filters.due}>
-            <option value="">Any time</option><option value="overdue">Overdue</option><option value="week">In the next 7 days</option>
+            <option value="">{t("Any time")}</option><option value="overdue">{t("Overdue")}</option><option value="week">{t("In the next 7 days")}</option>
           </select>
         </label>
-        <label>Status
+        <label>{t("Status")}
           <select name="status" key={filters.status} defaultValue={filters.status}>
-            <option value="">Any status</option>
-            {UNPAID.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
+            <option value="">{t("Any status")}</option>
+            {UNPAID.map((value) => <option key={value} value={value}>{t(STATUS_LABEL[value]!)}</option>)}
           </select>
         </label>
-        <label>Due from<input type="date" name="from" key={filters.from} defaultValue={filters.from} /></label>
-        <label>Due to<input type="date" name="to" key={filters.to} defaultValue={filters.to} /></label>
-        <button type="submit">Apply</button>
-        {active.length > 0 && <Link className="button ghost" href={without(...FILTERS)}>Clear</Link>}
+        <label>{t("Due from")}<input type="date" name="from" key={filters.from} defaultValue={filters.from} /></label>
+        <label>{t("Due to")}<input type="date" name="to" key={filters.to} defaultValue={filters.to} /></label>
+        <button type="submit">{t("Apply")}</button>
+        {active.length > 0 && <Link className="button ghost" href={without(...FILTERS)}>{t("Clear")}</Link>}
       </form>
 
       <div className="sheet records receivables">
         <table>
           <thead>
             <tr>
-              <th>Bill</th>
-              <th>Buyer</th>
-              <th className="num">Owed</th>
-              <th>Due</th>
-              <th>Will they pay late?</th>
-              <th>Expected</th>
+              <th>{t("Bill")}</th>
+              <th>{t("Buyer")}</th>
+              <th className="num">{t("Owed")}</th>
+              <th>{t("Due")}</th>
+              <th>{t("Will they pay late?")}</th>
+              <th>{t("Expected")}</th>
             </tr>
           </thead>
           <tbody>
             {items.map((i) => (
               <tr key={i.invoiceId}>
-                <td data-label="Bill">
+                <td data-label={t("Bill")}>
                   <Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link>
-                  <div><Link href={`/recovery?invoice=${i.invoiceId}`}>Recovery file</Link></div>
-                  <div className="hint">{i.promisedOn ? `Promised by ${day(i.promisedOn)}` : (STATUS_LABEL[i.status] ?? i.status)}</div>
+                  <div><Link href={`/recovery?invoice=${i.invoiceId}`}>{t("Recovery file")}</Link></div>
+                  <div className="hint">{i.promisedOn ? t("Promised by {date}", { date: day(i.promisedOn, lang) }) : STATUS_LABEL[i.status] ? t(STATUS_LABEL[i.status]!) : i.status}</div>
                 </td>
-                <td data-label="Buyer">
+                <td data-label={t("Buyer")}>
                   <Link href={`/buyers/${encodeURIComponent(i.buyerCode)}`}>{i.buyerName}</Link>
                   <div className="hint">{i.buyerCity}</div>
                 </td>
-                <td data-label="Owed" className="num">{inr(i.outstanding)}</td>
-                <td data-label="Due" style={{ whiteSpace: "nowrap" }}>
-                  {day(i.dueDate)}
-                  <div><DueTag daysToDue={i.daysToDue} /></div>
+                <td data-label={t("Owed")} className="num">{inr(i.outstanding)}</td>
+                <td data-label={t("Due")} style={{ whiteSpace: "nowrap" }}>
+                  {day(i.dueDate, lang)}
+                  <div><DueTag daysToDue={i.daysToDue} lang={lang} /></div>
                 </td>
-                <td data-label="Payment risk">
-                  <BandStatus band={i.band} />
-                  <span className="hint"> score {i.score.toFixed(0)} / 100</span>
+                <td data-label={t("Payment risk")}>
+                  <BandStatus band={i.band} lang={lang} />
+                  <span className="hint"> {t("score {n} / 100", { n: i.score.toFixed(0) })}</span>
                   <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => r.text).join("; ")}</div>
                 </td>
-                <td data-label="Expected" style={{ whiteSpace: "nowrap" }}>
-                  {day(i.expectedPayDate)}
+                <td data-label={t("Expected")} style={{ whiteSpace: "nowrap" }}>
+                  {day(i.expectedPayDate, lang)}
                   <div className="hint">
-                    {i.statutoryDueDate ? `Legal limit ${day(i.statutoryDueDate)}` : "No legal limit"}
+                    {i.statutoryDueDate ? t("Legal limit {date}", { date: day(i.statutoryDueDate, lang) }) : t("No legal limit")}
                     {i.s43bhApplies && " *"}
                   </div>
                 </td>
@@ -148,7 +151,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
             {items.length === 0 && (
               <tr>
                 <td colSpan={6} className="hint">
-                  {active.length || band || buyer ? <>No unpaid bills match. <Link href="/receivables">Show all bills</Link></> : "No unpaid bills here."}
+                  {active.length || band || buyer ? <>{t("No unpaid bills match.")} <Link href="/receivables">{t("Show all bills")}</Link></> : t("No unpaid bills here.")}
                 </td>
               </tr>
             )}
@@ -156,9 +159,9 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </table>
       </div>
       <p className="hint" style={{ marginTop: 12 }}>
-        Legal limit: the last day to pay under the MSMED Act (up to 45 days). After it the buyer owes interest.
+        {t("Legal limit: the last day to pay under the MSMED Act (up to 45 days). After it the buyer owes interest.")}
         {items.some((i) => i.s43bhApplies) &&
-          " * The buyer cannot claim this bill as a tax deduction until they pay it (s.37(2)(g), earlier 43B(h))."}
+          " " + t("* The buyer cannot claim this bill as a tax deduction until they pay it (s.37(2)(g), earlier 43B(h)).")}
       </p>
     </>
   );

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Icon } from "./Icon";
 import { day } from "@/components/owner";
 import { inr } from "@/lib/format";
+import { translator, type Lang } from "@/lib/i18n";
 import type { OwnerOverview } from "@/lib/ownerTypes";
 
 const PLOT = 152;
@@ -11,7 +12,13 @@ const PLOT = 152;
  * Late money left of today (oldest furthest away), coming money right of it, on one scale.
  * Every bill is on one side only: past its due date it is late, whatever date it is expected.
  */
-export function TodayLine({ o }: { o: OwnerOverview }) {
+export function TodayLine({ o, lang }: { o: OwnerOverview; lang: Lang }) {
+  const t = translator(lang);
+  /** "1–15 days late" or "Over 60 days late" from the API, in the reader's language. */
+  const bucket = (name: string) => {
+    const over = name.match(/^Over (\d+) days late$/);
+    return over ? t("Over {n} days late", { n: over[1]! }) : t("{range} days late", { range: name.replace(/ days late$/, "") });
+  };
   const [table, setTable] = useState(false);
   const late = o.ageing.slice(1).reverse();
   const coming = o.expectedByWeek;
@@ -28,34 +35,36 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
   const bars = [
     ...late.map((b) => ({
       kind: "late" as const,
-      label: b.bucket.replace(/ days late$/, "").replace("Over 60","60+"),
-      full: b.bucket,
+      label: b.bucket.replace(/ days late$/, "").replace(/^Over (\d+)$/, "$1+"),
+      full: bucket(b.bucket),
       amount: b.amount,
-      note: `${b.invoices} ${b.invoices === 1 ? "bill" : "bills"}`,
+      note: b.invoices === 1 ? t("1 bill") : t("{n} bills", { n: b.invoices }),
+      count: b.invoices as number | null,
     })),
     ...coming.map((w, i) => ({
       kind: "come" as const,
-      label: i === 0 ? "This week" : day(w.weekStart),
-      full: i === 0 ? "Expected this week" : `Expected in the week from ${day(w.weekStart)}`,
+      label: i === 0 ? t("This week") : day(w.weekStart, lang),
+      full: i === 0 ? t("Expected this week") : t("Expected in the week from {date}", { date: day(w.weekStart, lang) }),
       amount: w.amount,
       note: "",
+      count: null,
     })),
   ];
   const cols = { gridTemplateColumns: `repeat(${late.length}, minmax(0, 1fr)) 2px repeat(${coming.length}, minmax(0, 1fr))` };
   const withLine = <T,>(cells: T[], line: T) => [...cells.slice(0, late.length), line, ...cells.slice(late.length)];
 
   return (
-    <section className="card outlook" aria-label="Late and coming money">
+    <section className="card outlook" aria-label={t("Late and coming money")}>
       <div className="section-title">
-        <h2>Collection outlook</h2>
+        <h2>{t("Collection outlook")}</h2>
         <div className="switcher">
-          <button aria-label="Show as chart" aria-pressed={!table} onClick={()=>setTable(false)}><Icon name="bars" size={17}/></button>
-          <button aria-label="Show as table" aria-pressed={table} onClick={()=>setTable(true)}><Icon name="table" size={16}/></button>
+          <button aria-label={t("Show as chart")} aria-pressed={!table} onClick={()=>setTable(false)}><Icon name="bars" size={17}/></button>
+          <button aria-label={t("Show as table")} aria-pressed={table} onClick={()=>setTable(true)}><Icon name="table" size={16}/></button>
         </div>
       </div>
       <div className="legend">
-        <span><i className="key late"/>Overdue <b>{inr(o.summary.overdue,{compact:true})}</b></span>
-        <span><i className="key come"/>Expected <b>{inr(comingTotal,{compact:true})}</b></span>
+        <span><i className="key late"/>{t("Overdue")} <b>{inr(o.summary.overdue,{compact:true})}</b></span>
+        <span><i className="key come"/>{t("Expected")} <b>{inr(comingTotal,{compact:true})}</b></span>
       </div>
       {!table ? <div className="line-scroll">
         <div className="axis-grid" aria-hidden>
@@ -75,7 +84,7 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
               </div>
             )),
             <div key="today" className="today">
-              <span>Today</span>
+              <span>{t("Today")}</span>
             </div>,
           )}
         </div>
@@ -86,32 +95,32 @@ export function TodayLine({ o }: { o: OwnerOverview }) {
           )}
         </div>
         <div className="line-labels ends" aria-hidden>
-          <span>Days late</span>
-          <span>Week from</span>
+          <span>{t("Days late")}</span>
+          <span>{t("Week from")}</span>
         </div>
       </div> : (
         <table style={{ marginTop: 8 }}>
           <thead>
             <tr>
-              <th>When</th>
-              <th className="num">Bills</th>
-              <th className="num">Amount</th>
+              <th>{t("When")}</th>
+              <th className="num">{t("Bills")}</th>
+              <th className="num">{t("Amount")}</th>
             </tr>
           </thead>
           <tbody>
             {bars.map((b) => (
               <tr key={b.full}>
                 <td>{b.full}</td>
-                <td className="num">{b.note ? parseInt(b.note) : "—"}</td>
+                <td className="num">{b.count ?? "—"}</td>
                 <td className="num">{inr(b.amount)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <details><summary>How estimates work</summary>
-        <p className="hint">Expected collections cover the next {coming.length} weeks, based on payment history and promises. Overdue bills are excluded.
-        {later >= 1 && ` Another ${inr(later, { compact: true })} is expected later or has no estimated date.`}</p>
+      <details><summary>{t("How estimates work")}</summary>
+        <p className="hint">{t("Expected collections cover the next {n} weeks, based on payment history and promises. Overdue bills are excluded.", { n: coming.length })}
+        {later >= 1 && " " + t("Another {amount} is expected later or has no estimated date.", { amount: inr(later, { compact: true }) })}</p>
       </details>
     </section>
   );

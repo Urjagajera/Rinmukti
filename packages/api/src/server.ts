@@ -19,7 +19,7 @@ if (envFile) console.log(`Settings loaded from ${envFile}`);
 
 const providers = providerConfig(process.env);
 console.log(providerSummary(providers));
-const { port, publicUrl, hosted, timers } = hostingSettings(process.env);
+const { port, publicUrl, hosted, timers, registration } = hostingSettings(process.env);
 let secret = process.env.AUTH_SECRET;
 if (!secret) {
   if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET must be set in production");
@@ -63,7 +63,7 @@ const voice = createTwilioVoice(db, providers, process.env);
 const reminders = process.env.REMINDERS_SCHEDULE !== "off";
 const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders);
 const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick, reminders } : undefined;
-const app = createApp({ db, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const app = createApp({ db, env: process.env, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.
 const firstReminder = Date.now() + intervalMinutes * 60_000;

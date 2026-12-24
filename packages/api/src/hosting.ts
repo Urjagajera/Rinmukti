@@ -16,5 +16,7 @@ export function hostingSettings(env: NodeJS.ProcessEnv) {
     throw new Error("SCHEDULER_SECRET must be a separate 32–128 character URL-safe token");
   }
   // Cloud Run can suspend CPU between requests. Keep the local scheduler for development.
-  return { hosted, port, publicUrl, timers: !env.SCHEDULER_SECRET && !env.K_SERVICE && env.BACKGROUND_TIMERS !== "off" };
+  // A public server takes new businesses only when someone decided so. Local development always does.
+  const registration = env.ALLOW_REGISTRATION ? env.ALLOW_REGISTRATION === "on" : !hosted;
+  return { hosted, port, publicUrl, registration, timers: !env.SCHEDULER_SECRET && !env.K_SERVICE && env.BACKGROUND_TIMERS !== "off" };
 }

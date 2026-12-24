@@ -1,3 +1,4 @@
+import type { Key } from "./i18n";
 import type { CashWindow } from "../../../packages/core/src/cashScenario";
 
 /** Shapes returned by /api/owner/* (see packages/db/src/owner.ts). Amounts are in rupees. */
@@ -28,6 +29,7 @@ export interface ReceivablesSummary {
 
 export interface OwnerOverview {
   asOf: string;
+  hasBills: boolean;
   summary: ReceivablesSummary;
   ageing: Array<{ bucket: string; invoices: number; amount: number }>;
   expectedByWeek: Array<{ weekStart: string; amount: number }>;
@@ -159,8 +161,8 @@ export interface ImportCheck extends ImportChoice {
   } | null;
 }
 
-export const BAND_LABEL: Record<Band, string> = { HIGH: "Likely late", MEDIUM: "Watch", LOW: "On track" };
-export const STATUS_LABEL: Record<string, string> = {
+export const BAND_LABEL = { HIGH: "Likely late", MEDIUM: "Watch", LOW: "On track" } as const satisfies Record<Band, Key>;
+export const STATUS_LABEL: Record<string, Key> = {
   open: "Open",
   part_paid: "Part paid",
   promise_to_pay: "Promised",

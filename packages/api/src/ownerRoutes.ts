@@ -2,13 +2,14 @@ import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
+import { integrationStatus } from "./integrations";
 import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport,
+  addDays, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -47,17 +48,42 @@ import {
   ownerLogin,
   searchOwner,
   getBuyerProfile,
+  registerBusiness,
+  checkRecoveryCode,
+  resetPin,
+  replaceRecoveryCode,
+  getAgenda,
+  getNotices,
+  markNotices,
   createBill,
   correctBill,
   getOwnerBill,
   setBuyerContactPreference,
   type Db,
+  type PaymentGateway,
   type OwnerProfile,
 } from "@rinmukti/db";
 
 type Env = { Variables: { owner: OwnerProfile } };
 
 const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/) });
+const oneLine = (max: number) => z.string().trim().min(2).max(max).regex(/^[^\p{Cc}<>]+$/u);
+const registerBody = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/),
+  legalName: oneLine(120),
+  ownerName: oneLine(80),
+  city: oneLine(60),
+  state: oneLine(60),
+  enterpriseSize: z.enum(["MICRO", "SMALL", "MEDIUM"]),
+  isTrader: z.boolean(),
+  udyamNumber: z.string().trim().toUpperCase().regex(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/).optional(),
+  pin: z.string().max(8),
+}).strict();
+const REGISTER_FIELD: Record<string, string> = {
+  code: "Business code: use 3 to 20 letters or digits.", legalName: "Enter the business name.", ownerName: "Enter your name.",
+  city: "Enter the city.", state: "Enter the state.", udyamNumber: "Udyam number: use the form UDYAM-GJ-01-1234567, or leave it empty.",
+};
+
 /** Bills filters from the address bar. An empty form field means "any". */
 const billsQ = z.preprocess((v) => Object.fromEntries(Object.entries(v as Record<string, string>).filter(([, x]) => x.trim())), z.object({
   band: z.string().toUpperCase().pipe(z.enum(["HIGH", "MEDIUM", "LOW"])).optional(),
@@ -116,18 +142,27 @@ const idParam = z.coerce.number().int().positive();
 /** Wrong PINs allowed per business code before a short wait, so a 4-digit PIN cannot be guessed online. */
 const MAX_WRONG_PINS = 10;
 const WRONG_PIN_WINDOW_MS = 10 * 60_000;
+/** New businesses accepted by one server in that window. */
+const MAX_REGISTRATIONS = 20;
+/** Everything else under /api/owner needs a sign-in. */
+const PUBLIC_PATHS = new Set(["/api/owner/login", "/api/owner/register", "/api/owner/recover", "/api/owner/recover/pin"]);
 
 /** Endpoints for the MSME business owner (M11). Same app and process as the other APIs. */
 export function registerOwnerRoutes(
   app: Hono<any>,
   opts: {
     db: Db;
+    gateway: PaymentGateway;
     voice?: TwilioVoice;
     askAi?: AskAi;
     authSecret: Uint8Array;
     tokenTtl?: string;
     now: () => Date;
     publicBaseUrl: string;
+    /** Server settings behind the integrations page. Never sent to the dashboard. */
+    env?: NodeJS.ProcessEnv;
+    /** Whether anyone may register a new business. */
+    registration?: boolean;
     /** Largest invoice file the owner may upload (MAX_UPLOAD_MB). */
     maxUploadBytes?: number;
   },
@@ -139,35 +174,82 @@ export function registerOwnerRoutes(
   const wrongPins = new Map<string, { count: number; until: number }>();
   const upload = importBody(opts.maxUploadBytes ?? 5_000_000);
 
-  o.post("/api/owner/login", async (c) => {
-    const body = loginBody.parse(await c.req.json());
-    const key = body.code.trim().toUpperCase();
+  /** Counted before the check, so parallel guesses cannot slip past the limit. A right answer clears the count. */
+  function allowTry(key: string, max = MAX_WRONG_PINS): boolean {
     const t = now().getTime();
     for (const [k, v] of wrongPins) if (v.until <= t) wrongPins.delete(k);
     const seen = wrongPins.get(key);
-    if (seen && seen.count >= MAX_WRONG_PINS) return c.json({ error: "too_many_attempts" }, 429);
-    // Counted before the check, so parallel guesses cannot slip past the limit.
+    if (seen && seen.count >= max) return false;
     wrongPins.set(key, { count: (seen?.count ?? 0) + 1, until: seen?.until ?? t + WRONG_PIN_WINDOW_MS });
-    const owner = await ownerLogin(db, body.code, body.pin);
-    if (!owner) return c.json({ error: "invalid_credentials" }, 401);
-    wrongPins.delete(key);
-    const token = await new SignJWT({ role: "owner" })
+    return true;
+  }
+  const signIn = (owner: OwnerProfile) =>
+    new SignJWT({ role: "owner", version: owner.sessionVersion })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(String(owner.sellerId))
       .setIssuedAt()
       .setExpirationTime(opts.tokenTtl ?? "12h")
       .sign(authSecret);
-    return c.json({ token, owner });
+
+  o.post("/api/owner/login", async (c) => {
+    const body = loginBody.parse(await c.req.json());
+    const key = body.code.trim().toUpperCase();
+    if (!allowTry(key)) return c.json({ error: "too_many_attempts" }, 429);
+    const owner = await ownerLogin(db, body.code, body.pin);
+    if (!owner) return c.json({ error: "invalid_credentials" }, 401);
+    wrongPins.delete(key);
+    return c.json({ token: await signIn(owner), owner });
+  });
+
+  o.get("/api/owner/register", (c) => c.json({ open: !!opts.registration }));
+  o.post("/api/owner/register", bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    if (!opts.registration) return c.json({ error: "closed", message: "New registrations are closed on this server." }, 403);
+    const body = registerBody.safeParse(await c.req.json());
+    if (!body.success) {
+      return c.json({ error: "invalid", message: REGISTER_FIELD[String(body.error.issues[0]?.path[0])] ?? "Check the form and try again." }, 400);
+    }
+    if (!allowTry("#register", MAX_REGISTRATIONS)) return c.json({ error: "too_many_attempts", message: "Too many registrations just now. Try again in 10 minutes." }, 429);
+    const { sellerId, recoveryCode } = await registerBusiness(db, body.data, now());
+    const owner = (await getOwner(db, sellerId))!;
+    return c.json({ token: await signIn(owner), owner, recoveryCode });
+  });
+
+  /** Step 1: business code and recovery code give a link that works once, for 15 minutes. */
+  o.post("/api/owner/recover", bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const body = z.object({ code: z.string().trim().min(2).max(20), recoveryCode: z.string().min(1).max(60) }).strict().parse(await c.req.json());
+    const key = `#recover:${body.code.toUpperCase()}`;
+    if (!allowTry(key)) return c.json({ error: "too_many_attempts", message: "Too many wrong codes. Wait 10 minutes, then try again." }, 429);
+    const found = await checkRecoveryCode(db, body.code, body.recoveryCode);
+    if (!found) return c.json({ error: "invalid_credentials", message: "The business code or recovery code is wrong." }, 401);
+    wrongPins.delete(key);
+    const reset = await new SignJWT({ version: found.version })
+      .setProtectedHeader({ alg: "HS256" }).setAudience("owner-pin-reset").setSubject(String(found.sellerId))
+      .setExpirationTime(Math.floor(now().getTime() / 1000) + 15 * 60).sign(authSecret);
+    return c.json({ reset });
+  });
+  /** Step 2: the new PIN. */
+  o.post("/api/owner/recover/pin", bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const body = z.object({ reset: z.string().max(2048), pin: z.string().max(8) }).strict().parse(await c.req.json());
+    const link = await jwtVerify(body.reset, authSecret, { algorithms: ["HS256"], audience: "owner-pin-reset", currentDate: now() }).catch(() => null);
+    if (!link) return c.json({ error: "expired", message: "This recovery link has expired. Start again." }, 401);
+    const sellerId = Number(link.payload.sub);
+    const { recoveryCode } = await resetPin(db, sellerId, Number(link.payload.version), body.pin, now());
+    const owner = (await getOwner(db, sellerId))!;
+    wrongPins.delete(owner.code);
+    return c.json({ token: await signIn(owner), recoveryCode });
   });
 
   o.use("/api/owner/*", async (c, next) => {
-    if (c.req.path === "/api/owner/login") return next();
+    if (PUBLIC_PATHS.has(c.req.path)) return next();
     const header = c.req.header("authorization") ?? "";
     try {
       const { payload } = await jwtVerify(header.startsWith("Bearer ") ? header.slice(7) : "", authSecret, { algorithms: ["HS256"] });
       if (payload.role !== "owner" || !payload.sub) throw new Error("wrong role");
       const owner = await getOwner(db, Number(payload.sub));
-      if (!owner) throw new Error("no owner");
+      if (!owner || owner.sessionVersion !== (payload.version ?? 0)) throw new Error("no owner");
       c.set("owner", owner);
     } catch {
       return c.json({ error: "unauthorized" }, 401);
@@ -293,6 +375,40 @@ export function registerOwnerRoutes(
     if (body.action==="run") await dispatchVoice(db,seller,now(),opts.voice);
     else await finishVoice(db,seller,body,now());
     return c.json({ok:true});
+  });
+
+  o.post("/api/owner/recovery-code", bodyLimit({ maxSize: 1024 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const { pin } = z.object({ pin: z.string().max(8) }).strict().parse(await c.req.json());
+    const me = c.get("owner");
+    if (!allowTry(me.code)) return c.json({ error: "too_many_attempts", message: "Too many wrong PINs. Wait 10 minutes, then try again." }, 429);
+    const made = await replaceRecoveryCode(db, me.sellerId, pin, now());
+    if (!made) return c.json({ error: "wrong_pin", message: "The PIN is wrong." }, 400);
+    wrongPins.delete(me.code);
+    return c.json(made);
+  });
+
+  o.get("/api/owner/integrations", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ integrations: await integrationStatus(db, c.get("owner").sellerId, opts.env ?? {}) });
+  });
+
+  /** Notifications and the calendar only read records; marking as read is the only change. */
+  o.get("/api/owner/notices", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await getNotices(db, c.get("owner").sellerId, today()));
+  });
+  o.post("/api/owner/notices/read", async (c) => {
+    const body = z.object({ keys: z.array(z.string().max(80)).min(1).max(1000), read: z.boolean() }).strict().parse(await c.req.json());
+    await markNotices(db, c.get("owner").sellerId, body.keys, body.read, today(), now());
+    return c.json({ ok: true });
+  });
+  o.get("/api/owner/calendar", async (c) => {
+    const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/).default(today().slice(0, 7)).parse(c.req.query("month"));
+    const first = `${month}-01`;
+    const next = addDays(first, 31).slice(0, 7);
+    const last = addDays(`${next}-01`, -1);
+    return c.json({ today: today(), month, first, last, items: await getAgenda(db, c.get("owner").sellerId, today(), first, last) });
   });
 
   o.get("/api/owner/me", (c) => c.json(c.get("owner")));
@@ -421,7 +537,7 @@ export function registerOwnerRoutes(
   o.post("/api/owner/bills/:id/correct", async (c) => {
     const me = c.get("owner");
     const body = correctionBody.parse(await c.req.json());
-    return c.json(await correctBill(db, me.sellerId, idParam.parse(c.req.param("id")), body, today(), actor(me), now()));
+    return c.json(await correctBill(db, opts.gateway, me.sellerId, idParam.parse(c.req.param("id")), body, today(), actor(me), now()));
   });
 
   const scanLimit = opts.maxUploadBytes ?? 5_000_000;

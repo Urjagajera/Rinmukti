@@ -46,7 +46,7 @@ export function mockCheckoutPage(p: { linkId: string; amountPaise: number; statu
       <h1 style="margin-top:12px">Invoice payment</h1>
       <div class="amount">${rupees(p.amountPaise)}</div>
       <div class="muted">Payment link ${esc(p.linkId)} · status <b>${esc(p.status)}</b></div>
-      ${paid ? "" : `<form method="post" action="/pay/mock/${esc(p.linkId)}/pay"><button>Pay ${rupees(p.amountPaise)} (simulated UPI)</button></form>`}
+      ${paid || p.status === "cancelled" ? "" : `<form method="post" action="/pay/mock/${esc(p.linkId)}/pay"><button>Pay ${rupees(p.amountPaise)} (simulated UPI)</button></form>`}
     </div>
     ${p.message ? `<div class="card"><pre>${esc(p.message)}</pre></div>` : ""}
     ${paid ? `<div class="card"><h1>Duplicate-delivery test</h1>

@@ -123,17 +123,27 @@ it("corrects an unpaid bill once: balance, future reminders and one audit entry"
   expect((await call("OTHER", `/api/owner/bills/${id}`)).status).toBe(404);
 });
 
-it("keeps the total while the buyer holds a payment link for it", async () => {
+it("stops the buyer's old payment link before changing the total", async () => {
   const { id } = (await call("TAPI", "/api/owner/bills", bill(6))).body;
   const token = (await db.query<{ t: string }>("select pay_token as t from buyers where seller_id = $1 and buyer_code = 'B1'", [mine])).rows[0]!.t;
-  await createInvoicePaymentLink(db, gateway, token, [id], NOW);
+  const old = await createInvoicePaymentLink(db, gateway, token, [id], NOW);
+  const ref = old.shortUrl.split("/").pop()!;
+  const status = async () => (await db.query<{ s: string }>("select status::text as s from invoice_payment_links where id = $1", [old.linkId])).rows[0]!.s;
   const fix = { invoiceDate: "2026-12-20", dueDate: "2027-01-25", amount: "1,00,000", reason: "Wrong total typed" };
-  const refused = await call("TAPI", `/api/owner/bills/${id}/correct`, fix);
-  expect(refused.status).toBe(409);
-  expect(refused.body.message).toContain("open payment link");
-  expect((await call("TAPI", `/api/owner/bills/${id}/correct`, { ...fix, amount: "1,25,000" })).body).toEqual({ changed: true }); // dates only
-  await db.query("update invoice_payment_links set expires_at = $2 where $1 = any(invoice_ids)", [id, NOW]);
+  await call("TAPI", `/api/owner/bills/${id}/correct`, { ...fix, amount: "1,25,000" }); // dates only: the link is still right
+  expect(await status()).toBe("created");
+
+  const cancel = gateway.cancelLink;
+  const asked: string[] = [];
+  gateway.cancelLink = async (r) => { asked.push(r); throw new Error("already paid"); };
+  expect((await call("TAPI", `/api/owner/bills/${id}/correct`, fix)).status).toBe(409); // not confirmed: nothing changes
+  expect([asked, await status(), (await call("TAPI", `/api/owner/bills/${id}`)).body.amount]).toEqual([[ref], "created", 125_000]);
+  gateway.cancelLink = cancel;
+
   expect((await call("TAPI", `/api/owner/bills/${id}/correct`, fix)).body).toEqual({ changed: true });
+  expect(await status()).toBe("cancelled");
+  await expect(simulateMockPayment(db, gateway, ref, NOW)).rejects.toThrow("cancelled");
+  expect((await createInvoicePaymentLink(db, gateway, token, [id], NOW)).amountPaise).toBe(10_000_000);
 });
 
 it("refuses to change settled, disputed and promised bills", async () => {

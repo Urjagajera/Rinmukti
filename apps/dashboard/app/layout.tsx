@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { getLabels } from "@/lib/lang";
 import "./globals.css";
 import "./system.css";
 
@@ -17,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Light unless the person chose dark with the theme toggle (the operating-system setting is not followed).
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
   return (
-    <html lang="en" data-theme={theme} className={`${display.variable} ${body.variable}`}>
+    <html lang={(await getLabels()).lang} data-theme={theme} className={`${display.variable} ${body.variable}`}>
       <body>{children}</body>
     </html>
   );
