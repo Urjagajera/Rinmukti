@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import {
-  fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setEmailReminders, setOwnerPin, upsertSeller,
+  canEmail, fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setBuyerContactPreference, setEmailReminders, setOwnerPin, upsertSeller,
   verifyAuditLog, type Db, type EmailSender,
 } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
@@ -16,7 +16,7 @@ const later = (minutes: number) => new Date(AT.getTime() + minutes * 60_000);
 const secret = "whsec_" + Buffer.from("a-test-signing-secret-of-32-byte").toString("base64");
 const env = {
   EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_SECRETKEY", EMAIL_FROM: "reminders@rinmukti.in",
-  EMAIL_ALLOWED_RECIPIENTS: "mehta@buyer.in, shah@buyer.in", RESEND_WEBHOOK_SECRET: secret, PUBLIC_BASE_URL: "https://api.rinmukti.in",
+  EMAIL_ALLOWED_RECIPIENTS: "mehta@buyer.in, shah@buyer.in", ALLOW_REGISTRATION: "off", RESEND_WEBHOOK_SECRET: secret, PUBLIC_BASE_URL: "https://api.rinmukti.in",
 };
 interface Sent { key: string; body: any }
 let sent: Sent[];
@@ -181,6 +181,51 @@ it("stops using an address that bounced, and stops everything after a spam repor
   expect((await db.query<{ n: number }>("select count(*)::int as n from buyers where opted_out_at is not null")).rows[0]!.n).toBe(1);
 });
 
+it("keeps a stopped address stopped under another buyer, and a spam report for every business", async () => {
+  await run();
+  const stop = new URL(sent[0]!.body.headers["List-Unsubscribe"].slice(1, -1)).pathname;
+  await app.request(stop, { method: "POST" });
+  // The owner turns reminders back on, and puts the same address on another buyer in other letters.
+  await setBuyerContactPreference(db, seller, "B1", { optedOut: false }, "owner:TAPI");
+  await setBuyerContactPreference(db, seller, "B3", { email: "Mehta@Buyer.in" }, "owner:TAPI");
+  await run(new Date("2026-12-31T11:00:00+05:30"));
+  expect(sent).toHaveLength(1);
+
+  const other = await upsertSeller(db, { ...DEMO_SELLER, code: "OTHER", udyamNumber: null });
+  await setEmailReminders(db, other, true, "x@textiles.in", "owner:OTHER", AT);
+  expect(await db.transaction((tx) => canEmail(tx, other, "mehta@buyer.in", sender))).toBe(true); // one buyer's stop is for one business
+  await report("email.complained", sent[0]!.key);
+  expect(await db.transaction((tx) => canEmail(tx, other, "MEHTA@buyer.in", sender))).toBe(false);
+});
+
+it("never retries to an address the owner corrected, and retires a link a stranger may have", async () => {
+  const token = async () => (await db.query<{ t: string | null }>("select pay_token as t from buyers where buyer_code = 'B1'")).rows[0]!.t;
+  answer = async () => new Response("", { status: 429 }); // certainly not sent
+  await run();
+  const first = await token();
+  await setBuyerContactPreference(db, seller, "B1", { email: "shah@buyer.in" }, "owner:TAPI");
+  expect(await token()).toBe(first);
+  answer = ok;
+  await run(later(20));
+  await run(later(40));
+  expect(sent.map((s) => s.body.to[0])).toEqual(["mehta@buyer.in", "shah@buyer.in"]);
+  expect((await mehta()).map((m) => m.delivery)).toEqual(["cancelled", "submitted"]);
+
+  await setBuyerContactPreference(db, seller, "B1", { email: "SHAH@buyer.in" }, "owner:TAPI"); // same address
+  expect(await token()).toBe(first);
+  await setBuyerContactPreference(db, seller, "B1", { email: "mehta@buyer.in" }, "owner:TAPI");
+  expect(await token()).toBeNull();
+  expect((await app.request(`/b/${first}`)).status).toBe(404);
+});
+
+it("keeps each business within its daily limit", async () => {
+  await setBuyerContactPreference(db, seller, "B3", { email: "shah@buyer.in" }, "owner:TAPI");
+  sender = createEmailSender({ ...env, EMAIL_DAILY_LIMIT: "1" }, provider)!;
+  await Promise.all([run(), run()]);
+  expect(sent).toHaveLength(1);
+  expect((await messages()).filter((m) => m.delivery === "simulated")).toHaveLength(2);
+});
+
 it("stops reminders only when the button is pressed", async () => {
   await run();
   const path = new URL(sent[0]!.body.headers["List-Unsubscribe"].slice(1, -1)).pathname;
@@ -216,7 +261,8 @@ it("refuses unsafe settings and never writes to example addresses", () => {
   for (const [change, message] of [
     [{ EMAIL_PROVIDER: "smtp" }, "off or resend"], [{ RESEND_API_KEY: "" }, "RESEND_API_KEY"], [{ EMAIL_FROM: "Asha <a@b.in>" }, "EMAIL_FROM"],
     [{ EMAIL_ALLOWED_RECIPIENTS: "" }, "EMAIL_ALLOWED_RECIPIENTS"], [{ EMAIL_ALLOWED_RECIPIENTS: "*, a@b.in" }, "EMAIL_ALLOWED_RECIPIENTS"],
-    [{ EMAIL_ALLOWED_RECIPIENTS: "*", PUBLIC_BASE_URL: "http://localhost:8787" }, "HTTPS"], [{ RESEND_WEBHOOK_SECRET: "nope" }, "whsec_"],
+    [{ EMAIL_ALLOWED_RECIPIENTS: "*", PUBLIC_BASE_URL: "http://localhost:8787" }, "HTTPS"], [{ EMAIL_ALLOWED_RECIPIENTS: "*", ALLOW_REGISTRATION: "on" }, "register"],
+    [{ EMAIL_ALLOWED_RECIPIENTS: "*", ALLOW_REGISTRATION: "" }, "register"], [{ EMAIL_DAILY_LIMIT: "0" }, "EMAIL_DAILY_LIMIT"], [{ RESEND_WEBHOOK_SECRET: "nope" }, "whsec_"],
   ] as const) {
     expect(() => emailConfig({ ...env, ...change })).toThrow(message);
     try { emailConfig({ ...env, ...change }); } catch (e) { expect((e as Error).message).not.toContain("SECRETKEY"); }

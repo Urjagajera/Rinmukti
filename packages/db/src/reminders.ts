@@ -27,7 +27,7 @@ import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
 import { loadSellerSettings } from "./loadSettings";
 import { appendAudit } from "./audit";
-import { canEmail, deliverEmails, type EmailSender } from "./email";
+import { canEmail, deliverEmails, emailsLeftToday, type EmailSender } from "./email";
 
 // ---------------------------------------------------------------------------------------------
 // Outbox: where messages go. The mock keeps them in memory; a WhatsApp Cloud API or SMS gateway
@@ -267,7 +267,7 @@ export async function dispatchReminders(
         recentSends: recent.rows.map((r) => new Date(r.sent_at)),
       };
       // Email is the only channel that really delivers, so it wins whenever it can be used for this buyer.
-      const email = (await canEmail(tx, sellerId, buyerId, buyer.email, opts.email)) ? opts.email! : null;
+      const email = opts.email && (await canEmail(tx, sellerId, buyer.email, opts.email)) && (await emailsLeftToday(tx, sellerId, today, opts.email)) > 0 ? opts.email : null;
       const channel = email ? "EMAIL" : chooseChannel({ whatsappOptIn: buyer.whatsapp_opt_in, hasPhone: Boolean(buyer.phone), hasEmail: Boolean(buyer.email) });
       const decision = evaluateBuyerReminder(channel, now, ctx, policy);
 
@@ -377,6 +377,16 @@ export async function setBuyerContactPreference(
   at = new Date(),
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    // A corrected address means earlier emails may have reached a stranger, and their link shows the buyer's bills.
+    // A new link is made with the next reminder; the old one stops working.
+    if (pref.email) {
+      await tx.query(
+        `update buyers b set pay_token = null where b.seller_id = $1 and b.buyer_code = $2 and lower(b.email) is distinct from lower($3)
+           and exists (select 1 from reminder_messages m where m.buyer_id = b.id and m.recipient is not null and lower(m.recipient) <> lower($3)
+             and (m.delivery not in ('sending', 'failed', 'cancelled') or m.maybe_sent))`,
+        [sellerId, buyerCode.toUpperCase(), pref.email],
+      );
+    }
     const r = await tx.query<{ id: number }>(
       `update buyers set
          opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,

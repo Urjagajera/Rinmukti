@@ -30,6 +30,8 @@ export type SendOutcome =
 export interface EmailSender {
   name: string;
   allows(address: string): boolean;
+  /** Most emails one business may send in a day (India time), so no single account can flood people. */
+  dailyLimit: number;
   send(email: OutgoingEmail): Promise<SendOutcome>;
 }
 
@@ -57,14 +59,29 @@ export async function setEmailReminders(db: Db, sellerId: number, enabled: boole
   });
 }
 
-/** Whether this buyer's next reminder can really go out by email. An address that bounced for good is not tried again. */
-export async function canEmail(tx: Db, sellerId: number, buyerId: number, address: string | null, sender: EmailSender | undefined) {
+/** Whether this address may get a real email from this business now. Checked when a message is saved and before every attempt. */
+export async function canEmail(tx: Db, sellerId: number, address: string | null, sender: EmailSender | undefined) {
   if (!sender || !address || !EMAIL_ADDRESS.test(address) || !sender.allows(address)) return false;
   const r = (await tx.query<{ ok: boolean }>(
     `select s.email_reminders and not exists (
-       select 1 from reminder_messages m where m.buyer_id = $2 and lower(m.recipient) = lower($3) and m.delivery = 'bounced' and m.delivery_note = 'permanent'
-     ) as ok from sellers s where s.id = $1`, [sellerId, buyerId, address])).rows[0];
+       select 1 from email_stops e where e.address = lower($2) and (e.seller_id = s.id or e.seller_id is null)
+     ) as ok from sellers s where s.id = $1`, [sellerId, address])).rows[0];
   return Boolean(r?.ok);
+}
+
+/** Room left today. Counts what was saved for sending, sent or not, except messages dropped before any attempt. */
+export async function emailsLeftToday(tx: Db, sellerId: number, today: string, sender: EmailSender): Promise<number> {
+  // One business at a time, so two runs cannot both use the last place. Its own lock, not the seller row: an import
+  // takes that row before a buyer's, and this comes after a buyer's.
+  await tx.query("select pg_advisory_xact_lock(53, $1::int)", [sellerId]);
+  const r = (await tx.query<{ n: number }>(
+    "select count(*)::int as n from reminder_messages where seller_id = $1 and sent_on = $2 and delivery not in ('simulated', 'cancelled')", [sellerId, today])).rows[0]!;
+  return Math.max(0, sender.dailyLimit - r.n);
+}
+
+/** Stops an address for one business, or for every business when sellerId is null. */
+async function stopAddress(tx: Db, sellerId: number | null, address: string, reason: "stop_link" | "bounced" | "spam_report", at: Date) {
+  await tx.query("insert into email_stops (seller_id, address, reason, created_at) values ($1, lower($2), $3, $4) on conflict do nothing", [sellerId, address, reason, at]);
 }
 
 interface Claimed {
@@ -78,10 +95,11 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
   for (;;) {
     const job = await db.transaction(async (tx): Promise<Claimed | "skip" | null> => {
       const m = (await tx.query<Claimed & {
-        buyer: number; maybe: boolean; savedAt: Date; optedOut: boolean; stale: boolean; on: boolean; tone: string;
+        buyer: number; maybe: boolean; savedAt: Date; optedOut: boolean; stale: boolean; moved: boolean;
       }>(
         `select m.id::int, m.delivery_key::text as key, m.recipient as "to", m.body, m.subject, m.attempts, m.maybe_sent as maybe,
-                m.sent_at as "savedAt", m.buyer_id::int as buyer, s.legal_name as seller, s.reply_to_email as "replyTo", s.email_reminders as on,
+                m.sent_at as "savedAt", m.buyer_id::int as buyer, s.legal_name as seller, s.reply_to_email as "replyTo",
+                lower(b.email) is distinct from lower(m.recipient) as moved,
                 b.pay_token as token, b.opted_out_at is not null as "optedOut",
                 exists (select 1 from invoices i where i.id = any(m.invoice_ids) and (i.status in ('paid', 'written_off', 'disputed')
                   or exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $3::date))) as stale
@@ -93,7 +111,9 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
       if (!m) return null;
 
       const tooLate = now.getTime() - new Date(m.savedAt).getTime() > KEY_HOURS * 3_600_000;
-      if (m.optedOut || m.stale || !m.on || tooLate || m.attempts >= MAX_ATTEMPTS) {
+      // Also false when email was switched off, or the address was stopped, corrected or taken off the approved list.
+      const mayGo = !m.moved && !m.optedOut && !m.stale && (await canEmail(tx, sellerId, m.to, sender));
+      if (!mayGo || tooLate || m.attempts >= MAX_ATTEMPTS) {
         const gaveUp = m.attempts >= MAX_ATTEMPTS || tooLate;
         await finish(tx, m.id, m.maybe ? "unknown" : gaveUp ? "failed" : "cancelled", gaveUp ? "gave_up" : "no_longer_needed", now);
         // Nothing went out, so bills that are still due go back in the plan for a fresh message.
@@ -149,8 +169,8 @@ export async function applyEmailReport(
   db: Db, provider: string, report: { key: string; ref: string; state: "submitted" | "delivered" | "failed" | "bounced" | "complained"; note: string | null }, at: Date,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const m = (await tx.query<{ id: number; buyer: number; delivery: keyof typeof STAGE }>(
-      "select id::int, buyer_id::int as buyer, delivery from reminder_messages where provider = $1 and delivery_key::text = $2 for update",
+    const m = (await tx.query<{ id: number; buyer: number; seller: number; address: string; delivery: keyof typeof STAGE }>(
+      "select id::int, buyer_id::int as buyer, seller_id::int as seller, recipient as address, delivery from reminder_messages where provider = $1 and delivery_key::text = $2 for update",
       [provider, report.key],
     )).rows[0];
     if (!m || STAGE[report.state] <= STAGE[m.delivery]) return false;
@@ -158,7 +178,11 @@ export async function applyEmailReport(
       "update reminder_messages set delivery = $2, delivery_note = $3, delivery_at = $4, provider_ref = coalesce(provider_ref, $5), next_attempt_at = null where id = $1",
       [m.id, report.state, report.note, at, report.ref],
     );
-    if (report.state === "complained") await stopBuyer(tx, m.buyer, "system:email", "spam_report", at);
+    if (report.state === "bounced" && report.note === "permanent") await stopAddress(tx, m.seller, m.address, "bounced", at);
+    if (report.state === "complained") {
+      await stopAddress(tx, null, m.address, "spam_report", at);
+      await stopBuyer(tx, m.buyer, "system:email", "spam_report", at);
+    }
     return true;
   });
 }
@@ -173,9 +197,11 @@ async function stopBuyer(tx: Db, buyerId: number, actor: string, reason: string,
 /** The buyer pressed "Stop reminders". Returns the seller's name, or null for an unknown link. */
 export async function stopRemindersByLink(db: Db, token: string, at: Date): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const b = (await tx.query<{ id: number; seller: string }>(
-      "select b.id::int, s.legal_name as seller from buyers b join sellers s on s.id = b.seller_id where b.pay_token = $1 for update of b", [token])).rows[0];
+    const b = (await tx.query<{ id: number; sellerId: number; email: string | null; seller: string }>(
+      "select b.id::int, b.seller_id::int as \"sellerId\", b.email, s.legal_name as seller from buyers b join sellers s on s.id = b.seller_id where b.pay_token = $1 for update of b", [token])).rows[0];
     if (!b) return null;
+    const used = (await tx.query<{ address: string }>("select distinct recipient as address from reminder_messages where buyer_id = $1 and recipient is not null", [b.id])).rows;
+    for (const address of new Set([b.email, ...used.map((u) => u.address)])) if (address) await stopAddress(tx, b.sellerId, address, "stop_link", at);
     await stopBuyer(tx, b.id, `buyer:${b.id}`, "stop_link", at);
     return b.seller;
   });

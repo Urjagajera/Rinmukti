@@ -2,6 +2,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { hostingSettings } from "./hosting";
 import { applyEmailReport, EMAIL_ADDRESS, type Db, type EmailSender, type SendOutcome } from "@rinmukti/db";
 
 type Env = Record<string, string | undefined>;
@@ -26,9 +27,15 @@ export function emailConfig(env: Env) {
   const everyone = recipients.length === 1 && recipients[0] === "*";
   if (!everyone && !recipients.every((r) => EMAIL_ADDRESS.test(r))) throw new Error("EMAIL_ALLOWED_RECIPIENTS must list addresses, or be * for every buyer");
   if (everyone && URL.parse(env.PUBLIC_BASE_URL ?? "")?.protocol !== "https:") throw new Error("Emailing every buyer needs an HTTPS PUBLIC_BASE_URL, or the payment links will not open");
+  // Otherwise a stranger could register a business, name it after someone else and mail anyone through this server.
+  if (everyone && hostingSettings(env as NodeJS.ProcessEnv).registration) {
+    throw new Error("Emailing every buyer is not allowed while anyone can register. Set ALLOW_REGISTRATION=off or list the recipients");
+  }
+  const limit = env.EMAIL_DAILY_LIMIT?.trim() || "50";
+  if (!/^\d{1,5}$/.test(limit) || Number(limit) < 1) throw new Error("EMAIL_DAILY_LIMIT must be a whole number from 1");
   const webhookSecret = env.RESEND_WEBHOOK_SECRET?.trim() || null;
   if (webhookSecret && !/^whsec_[A-Za-z0-9+/=]{16,}$/.test(webhookSecret)) throw new Error("RESEND_WEBHOOK_SECRET must start with whsec_");
-  return { key, from, everyone, recipients: new Set(recipients), webhookSecret };
+  return { key, from, everyone, recipients: new Set(recipients), dailyLimit: Number(limit), webhookSecret };
 }
 
 export function createEmailSender(env: Env, request: typeof fetch = fetch): EmailSender | undefined {
@@ -36,6 +43,7 @@ export function createEmailSender(env: Env, request: typeof fetch = fetch): Emai
   if (!config) return undefined;
   return {
     name: PROVIDER,
+    dailyLimit: config.dailyLimit,
     allows: (address) => !RESERVED.test(address) && (config.everyone || config.recipients.has(address.toLowerCase())),
     async send(email): Promise<SendOutcome> {
       let res: Response;
