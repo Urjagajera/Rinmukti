@@ -91,7 +91,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                 </td>
                 <td data-label={t("Overdue")} className="num">{b.overdue ? <span className="late-tag">{inr(b.overdue)}</span> : "—"}</td>
                 <td data-label={t("Risk")}>
-                  <BandStatus band={b.worstBand} lang={lang} />
+                  <BandStatus band={b.worstBand} isNew={b.newBuyer} lang={lang} />
                 </td>
                 <td data-label={t("Paid, 90 days")} className="num">{b.paidLast90Days ? inr(b.paidLast90Days) : "—"}</td>
                 <td data-label={t("Last reminder")} style={{ whiteSpace: "nowrap" }}>{day(b.lastMessageOn, lang)}</td>

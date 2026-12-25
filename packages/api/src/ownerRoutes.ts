@@ -49,6 +49,7 @@ import {
   searchOwner,
   getBuyerProfile,
   getPredictionCheck,
+  getCashStory,
   registerBusiness,
   checkRecoveryCode,
   resetPin,
@@ -518,7 +519,9 @@ export function registerOwnerRoutes(
   /** M54: how often the late-payment score would have been right on this business's past bills. */
   o.get("/api/owner/prediction", async (c) => c.json(await getPredictionCheck(db, c.get("owner").sellerId, today())));
 
-  o.get("/api/owner/cash-cycle", async (c) => c.json(await getCashCycle(db, c.get("owner").sellerId, today())));
+  o.get("/api/owner/cash-cycle", async (c) => c.json({
+    ...await getCashCycle(db, c.get("owner").sellerId, today()), story: await getCashStory(db, c.get("owner").sellerId, today()),
+  }));
 
   /**
    * "Send due reminders now": the same run as the schedule (fresh scores, then every contact rule:

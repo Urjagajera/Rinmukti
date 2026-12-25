@@ -135,7 +135,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                   <div><DueTag daysToDue={i.daysToDue} lang={lang} /></div>
                 </td>
                 <td data-label={t("Payment risk")}>
-                  <BandStatus band={i.band} lang={lang} />
+                  <BandStatus band={i.band} isNew={i.newBuyer} lang={lang} />
                   <span className="hint"> {t("score {n} / 100", { n: i.score.toFixed(0) })}</span>
                   <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => r.text).join("; ")}</div>
                 </td>

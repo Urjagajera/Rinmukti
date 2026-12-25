@@ -376,6 +376,8 @@ export interface ReceivableItem {
   s43bhApplies: boolean;
   /** Date the buyer promised to pay, while that promise is active. */
   promisedOn: string | null;
+  /** Nothing paid yet, so there is nothing to base a prediction on. */
+  newBuyer: boolean;
 }
 
 export interface ReceivablesSummary {
@@ -446,12 +448,13 @@ export async function getReceivables(
   const rows = await db.query<{
     id: number; invoice_number: string; buyer_code: string; name: string; city: string; due_date: string;
     days_to_due: number; outstanding: string; status: string; late_score: string; late_band: RiskBand;
-    expected_pay_date: string | null; statutory_due_date: string | null; s43bh_applies: boolean; reasons: Reason[] | null; promised_on: string | null;
+    expected_pay_date: string | null; statutory_due_date: string | null; s43bh_applies: boolean; reasons: Reason[] | null; promised_on: string | null; new_buyer: boolean;
   }>(
     `select i.id, i.invoice_number, b.buyer_code, b.name, b.city, i.due_date::text, (i.due_date - $2::date) as days_to_due,
             (i.amount - i.amount_paid)::text as outstanding, i.status::text as status, i.late_score::text, i.late_band,
             i.expected_pay_date::text, i.statutory_due_date::text, coalesce(i.s43bh_applies, false) as s43bh_applies,
             (select p.promised_on::text from invoice_promises p where p.invoice_id = i.id and p.status = 'active') as promised_on,
+            not exists (select 1 from invoices h where h.buyer_id = b.id and h.status = 'paid') as new_buyer,
             (select s.reasons from invoice_scores s where s.invoice_id = i.id order by s.id desc limit 1) as reasons
        ${matching}
       order by ${BAND_ORDER}, i.late_score desc, i.due_date, i.id
@@ -489,6 +492,7 @@ export async function getReceivables(
       statutoryDueDate: r.statutory_due_date,
       s43bhApplies: r.s43bh_applies,
       promisedOn: r.promised_on,
+      newBuyer: r.new_buyer,
     })),
     summary: {
       openInvoices: totals.n,

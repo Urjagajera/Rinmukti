@@ -69,10 +69,10 @@ export default async function PredictionPage() {
               return <tr key={b.id}>
                 <td data-label="Bill"><Link href={`/receivables/${b.id}`}>{b.number}</Link><div className="hint">{b.buyerName}</div></td>
                 <td data-label="Due">{day(b.dueDate)}</td>
-                <td data-label="Prediction"><BandStatus band={b.band}/></td>
+                <td data-label="Prediction"><BandStatus band={b.band} isNew={b.lastTimeDaysLate === null}/></td>
                 <td data-label="Expected">{b.expectedDaysLate === null ? "New buyer, no estimate" : outcome(b.expectedDaysLate)}</td>
                 <td data-label="What happened">{outcome(b.actualDaysLate)}</td>
-                <td data-label="Result">{warned === b.late ? "Right" : warned ? "False alarm" : "Missed"}</td>
+                <td data-label="Result">{b.lastTimeDaysLate === null && !warned ? "No prediction" : warned === b.late ? "Right" : warned ? "False alarm" : "Missed"}</td>
               </tr>;
             })}</tbody>
           </table>

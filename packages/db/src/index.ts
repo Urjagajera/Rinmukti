@@ -18,6 +18,7 @@ export * from "./ownerBills";
 export * from "./agenda";
 export * from "./accounts";
 export * from "./predictionCheck";
+export * from "./cashStory";
 export * from "./settings";
 export * from "./cash";
 export * from "./voice";

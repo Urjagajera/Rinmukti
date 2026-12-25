@@ -58,6 +58,7 @@ export interface Receivable {
   statutoryDueDate: string | null;
   s43bhApplies: boolean;
   promisedOn: string | null;
+  newBuyer: boolean;
 }
 
 export interface OwnerSearch {
@@ -75,6 +76,7 @@ export interface BuyerRow {
   outstanding: number;
   overdue: number;
   worstBand: Band | null;
+  newBuyer: boolean;
   oldestDueDate: string | null;
   whatsappOptIn: boolean;
   optedOut: boolean;
@@ -184,6 +186,7 @@ export const TONE_LABEL: Record<string, string> = {
 
 export interface PeriodStats {
   invoicesPaid: number;
+  avgDaysToPay: number | null;
   avgDaysLate: number | null;
   paidOnTimeShare: number | null;
 }
@@ -191,8 +194,11 @@ export interface PeriodStats {
 export interface CashCycle {
   dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
   remindersStartedOn: string | null;
+  daysSinceStart: number;
+  minDays: number;
   before: PeriodStats;
   since: PeriodStats;
+  stillLate: number;
   viaReminderLink: { payments: number; amount: number };
   minComparable: number;
   dsoPeriodDays: number;

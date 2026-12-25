@@ -1,5 +1,5 @@
 /** Status always carries an icon-dot AND a label, never colour alone. */
-export function Status({ level, children }: { level: "good" | "warning" | "critical"; children: React.ReactNode }) {
+export function Status({ level, children }: { level: "good" | "warning" | "critical" | "off"; children: React.ReactNode }) {
   return (
     <span className={`status ${level}`}>
       <span className="dot" aria-hidden />

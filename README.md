@@ -570,3 +570,14 @@ Reminders can go out as real emails through [Resend](https://resend.com). The de
 **Known limits.** The address for replies is not verified, so only give accounts to businesses you know. Replies go to the owner's own inbox and are not read by Rinmukti, so a buyer who writes STOP by email has to be stopped by the owner under **Buyers**. A mail scanner that opens the payment link can make a reminder look opened. "Delivered" means the buyer's mail server took it, not that anyone read it. **Live check, 25 December 2026:** one reminder for a made-up bill was sent from a local database with the Resend test sender and arrived in a team inbox. Sending from an own domain, signed delivery reports and links opened on another device still need the deployed API.
 
 Run `npm test -- email.test.ts`. It uses a fake provider and never touches the network.
+
+## M55 The cash cycle story
+
+Open **Insights → Cash cycle**. It answers one question: are you being paid sooner? No migration is needed.
+
+- **Before and since reminders.** Average days from bill to payment, days after the due date and the share paid on time. An answer needs 30 days since the first reminder and at least 10 paid bills on each side. In the first weeks only the quickest buyers have paid, which looks like an improvement and is not one. Bills that are late and still unpaid are shown next to the averages, because the averages leave them out.
+- **Only real reminders count.** Simulated and failed ones do not start the comparison. The demo business is the exception, and its page says the data is made up.
+- **What came before each payment.** Each payment of the last 30 days is counted once, against the last thing on that bill before it: an opened link, a promise, your follow-up, a reminder, or nothing recorded. The total equals **Received** on the Overview. Payments from the books have no time of day, so anything on the same day is not counted as coming first. Before does not mean because of.
+- **New buyers.** A buyer with nothing paid yet now shows as **New buyer** instead of **On track**, because there is nothing to predict from. The On track filter still includes them.
+
+Run `npm test -- cashStory` for the cases worked by hand.

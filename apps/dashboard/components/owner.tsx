@@ -7,9 +7,10 @@ import { BAND_LABEL, type Band, type CashForecast, type ContactPolicy } from "@/
 const BAND_LEVEL: Record<Band, "good" | "warning" | "critical"> = { HIGH: "critical", MEDIUM: "warning", LOW: "good" };
 
 /** Late-payment risk: dot plus words, never colour alone. */
-export function BandStatus({ band, lang = "en" }: { band: Band | null; lang?: Lang }) {
+export function BandStatus({ band, isNew, lang = "en" }: { band: Band | null; /** Nothing paid yet: unknown, not safe. */ isNew?: boolean; lang?: Lang }) {
   const t = translator(lang);
   if (!band) return <span className="hint">{t("Nothing open")}</span>;
+  if (isNew && band === "LOW") return <Status level="off">{t("New buyer")}</Status>;
   return <Status level={BAND_LEVEL[band]}>{t(BAND_LABEL[band])}</Status>;
 }
 

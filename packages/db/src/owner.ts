@@ -222,6 +222,8 @@ export interface OwnerBuyerRow {
   outstanding: number;
   overdue: number;
   worstBand: "HIGH" | "MEDIUM" | "LOW" | null;
+  /** Nothing paid yet. */
+  newBuyer: boolean;
   oldestDueDate: string | null;
   whatsappOptIn: boolean;
   optedOut: boolean;
@@ -233,10 +235,11 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
   const r = await db.query<{
     buyer_code: string; name: string; city: string | null; phone: string | null; preferred_language: string; n: number;
     outstanding: string; overdue: string; worst: number | null; oldest: string | null; whatsapp_opt_in: boolean;
-    opted_out: boolean; last_msg: string | null; paid90: string;
+    opted_out: boolean; last_msg: string | null; paid90: string; new_buyer: boolean;
   }>(
     `select b.buyer_code, b.name, b.city, b.phone, b.preferred_language, b.whatsapp_opt_in,
             b.opted_out_at is not null as opted_out,
+            not exists (select 1 from invoices h where h.buyer_id = b.id and h.status = 'paid') as new_buyer,
             count(i.id)::int as n,
             coalesce(sum(i.amount - i.amount_paid), 0)::text as outstanding,
             coalesce(sum(i.amount - i.amount_paid) filter (where i.due_date < $2::date), 0)::text as overdue,
@@ -264,6 +267,7 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
     outstanding: Number(x.outstanding),
     overdue: Number(x.overdue),
     worstBand: x.worst === null ? null : bands[Number(x.worst)]!,
+    newBuyer: x.new_buyer,
     oldestDueDate: x.oldest,
     whatsappOptIn: x.whatsapp_opt_in,
     optedOut: x.opted_out,
@@ -420,14 +424,27 @@ export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Pr
 // ---------------------------------------------------------------------------------------------
 // Cash cycle: is the seller getting paid faster? (Build to Lead brief: "shorten the cash cycle")
 
+export interface PaidPeriod {
+  invoicesPaid: number;
+  /** From the bill date to the day it was settled. */
+  avgDaysToPay: number | null;
+  avgDaysLate: number | null;
+  paidOnTimeShare: number | null;
+}
+
 export interface CashCycle {
   /** DSO at each month end (and today): what was owed then ÷ sales in the dsoPeriodDays before × dsoPeriodDays. */
   dsoByMonth: Array<{ asOf: string; dso: number; outstanding: number }>;
-  /** Date of the first reminder sent; null before any reminder went out. */
+  /** First reminder that was really sent; null before that. In the demo business simulated ones count, and the page says so. */
   remindersStartedOn: string | null;
+  /** Days since then. Sooner than minDays, only quick payers have had time to pay, which would look like an improvement. */
+  daysSinceStart: number;
+  minDays: number;
   /** Average days paid after the due date (early counts as 0), before vs since reminders started. */
-  before: { invoicesPaid: number; avgDaysLate: number | null; paidOnTimeShare: number | null };
-  since: { invoicesPaid: number; avgDaysLate: number | null; paidOnTimeShare: number | null };
+  before: PaidPeriod;
+  since: PaidPeriod;
+  /** Bills already late today. Only paid bills are averaged, so these are not in the figures above. */
+  stillLate: number;
   /** Paid through the reminder link since reminders started. */
   viaReminderLink: { payments: number; amount: number };
   /** "since" needs this many paid invoices before the comparison means anything. */
@@ -448,6 +465,8 @@ function monthEnds(asOf: string, n: number): string[] {
   out.push(asOf);
   return out;
 }
+
+const MIN_COMPARE_DAYS = 30;
 
 export async function getCashCycle(db: Db, sellerId: number, asOf: string): Promise<CashCycle> {
   const settings = await loadSellerSettings(db, sellerId);
@@ -473,13 +492,14 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
   }
 
   const start = (await db.query<{ d: string | null }>(
-    "select min(sent_on)::text as d from reminder_messages where seller_id = $1",
+    `select min(m.sent_on)::text as d from reminder_messages m join sellers s on s.id = m.seller_id
+      where s.id = $1 and (m.delivery in ('submitted', 'delivered') or (m.delivery = 'simulated' and s.udyam_number like 'UDYAM-DEMO-%'))`,
     [sellerId],
   )).rows[0]!.d;
 
-  const period = async (from: string | null, to: string | null) => {
-    const r = (await db.query<{ n: number; avg: string | null; on_time: number }>(
-      `select count(*)::int as n, avg(greatest(paid_on - due_date, 0))::text as avg,
+  const period = async (from: string | null, to: string | null): Promise<PaidPeriod> => {
+    const r = (await db.query<{ n: number; avg: string | null; days: string | null; on_time: number }>(
+      `select count(*)::int as n, avg(greatest(paid_on - due_date, 0))::text as avg, avg(paid_on - invoice_date)::text as days,
               count(*) filter (where paid_on <= due_date + $4::int)::int as on_time
          from invoices
         where seller_id = $1 and status = 'paid'
@@ -488,6 +508,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
     )).rows[0]!;
     return {
       invoicesPaid: r.n,
+      avgDaysToPay: r.days === null ? null : Math.round(Number(r.days) * 10) / 10,
       avgDaysLate: r.avg === null ? null : Math.round(Number(r.avg) * 10) / 10,
       paidOnTimeShare: r.n ? r.on_time / r.n : null,
     };
@@ -496,7 +517,9 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
   // Before: the beforeWindowDays before the first reminder (or the last ones, if none went out yet).
   const beforeTo = start ?? addDays(asOf, 1);
   const before = await period(addDays(beforeTo, -beforeWindowDays), beforeTo);
-  const since = start ? await period(start, null) : { invoicesPaid: 0, avgDaysLate: null, paidOnTimeShare: null };
+  const since: PaidPeriod = start ? await period(start, null) : { invoicesPaid: 0, avgDaysToPay: null, avgDaysLate: null, paidOnTimeShare: null };
+  const stillLate = (await db.query<{ n: number }>(
+    "select count(*)::int as n from invoices where seller_id = $1 and status not in ('paid', 'written_off') and due_date < $2::date - $3::int", [sellerId, asOf, graceDays])).rows[0]!.n;
 
   const link = (await db.query<{ n: number; amount: string }>(
     `select count(*)::int as n, coalesce(sum(amount_paise), 0)::text as amount
@@ -508,8 +531,11 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
   return {
     dsoByMonth,
     remindersStartedOn: start,
+    daysSinceStart: start ? Math.round((Date.parse(asOf) - Date.parse(start)) / 86_400_000) : 0,
+    minDays: MIN_COMPARE_DAYS,
     before,
     since,
+    stillLate,
     viaReminderLink: { payments: link.n, amount: Number(link.amount) / 100 },
     minComparable,
     dsoPeriodDays,

@@ -87,7 +87,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
               <td data-label="Bill"><Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link><div className="hint">{STATUS_LABEL[i.status] ?? i.status}</div></td>
               <td data-label="Owed" className="num">{inr(i.outstanding)}</td>
               <td data-label="Due">{day(i.dueDate)} <DueTag daysToDue={i.daysToDue}/></td>
-              <td data-label="Risk"><BandStatus band={i.band}/></td>
+              <td data-label="Risk"><BandStatus band={i.band} isNew={i.newBuyer}/></td>
               <td data-label="Expected">{day(i.expectedPayDate)}</td>
             </tr>)}
             {p.bills.length === 0 && <tr><td colSpan={5} className="hint">Nothing owed. {b.paidBills > 0 && `${b.paidBills} ${b.paidBills === 1 ? "bill" : "bills"} paid so far.`}</td></tr>}
