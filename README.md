@@ -15,7 +15,7 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 
 **December sprint** · Read the [team handoff](docs/06-team-plan.md) and [claim a module](MODULES.md#december-sprint) for the 30 December 2026 demo.
 
-**Team roadmap** · [M40–M48 release checklist](docs/08-release-checklist.md) · [M49–M55 core priorities](docs/09-business-platform-plan.md) · [Claim M56–M67](MODULES.md#product-roadmap) · [Implementation briefs](docs/11-product-milestones.md)
+**Team roadmap** · [M40–M48 release checklist](docs/08-release-checklist.md) · [M49–M55 core priorities](docs/09-business-platform-plan.md) · [Claim M56–M71](MODULES.md#product-roadmap) · [Implementation briefs](docs/11-product-milestones.md) · [M68–M71 performance](docs/12-performance-plan.md)
 
 ## Status
 | Part | State |
@@ -30,7 +30,7 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 | M14 settings: every business rule editable per business on the Settings page; server values from environment variables | done, tested |
 | M39 | Owner dashboard redesign implemented locally |
 | M40–M48 | Owner workspace and local release rehearsal complete. Hosted checks pending |
-| M49–M67 | Proposed work. See the tracker for dependencies and ownership |
+| M49–M71 | Proposed work. See the tracker for dependencies and ownership |
 | Deployment | Local hosting checks passed. Hosted deployment and verification pending |
 
 ## Requirements

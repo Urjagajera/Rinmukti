@@ -2,7 +2,7 @@
 
 **Status** — Proposed work, open for teammates. These are planning briefs. No delivery dates, staffing, measured outcomes or provider approvals are implied.
 
-[Claim work](../MODULES.md#product-roadmap) · [Problem and product direction](10-product-direction.md) · [Earlier dependencies](09-business-platform-plan.md) · [Local setup](06-team-plan.md#run-the-baseline)
+[Claim work](../MODULES.md#product-roadmap) · [Problem and product direction](10-product-direction.md) · [Earlier dependencies](09-business-platform-plan.md) · [Local setup](06-team-plan.md#run-the-baseline) · [M68–M71 performance](12-performance-plan.md)
 
 ## How to pick up work
 

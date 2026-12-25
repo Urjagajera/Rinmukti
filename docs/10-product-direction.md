@@ -1,6 +1,6 @@
 # Why a business would use Rinmukti
 
-[Claim a milestone](../MODULES.md#product-roadmap) · [M49–M55](09-business-platform-plan.md) · [M56–M67](11-product-milestones.md) · [Original challenge checklist](05-build-to-lead-checklist.md)
+[Claim a milestone](../MODULES.md#product-roadmap) · [M49–M55](09-business-platform-plan.md) · [M56–M67](11-product-milestones.md) · [Original challenge checklist](05-build-to-lead-checklist.md) · [M68–M71 performance](12-performance-plan.md)
 
 ## The problem
 

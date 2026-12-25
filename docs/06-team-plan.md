@@ -1,6 +1,6 @@
 # Rinmukti team handoff · 22–30 December 2026
 
-**Current roadmap** · [Business outcomes and owner tasks](10-product-direction.md) · [M49–M55 priorities](09-business-platform-plan.md#order) · [Claim M56–M67](../MODULES.md#product-roadmap) · [Implementation briefs](11-product-milestones.md)
+**Current roadmap** · [Business outcomes and owner tasks](10-product-direction.md) · [M49–M55 priorities](09-business-platform-plan.md#order) · [Claim M56–M71](../MODULES.md#product-roadmap) · [Implementation briefs](11-product-milestones.md) · [M68–M71 performance](12-performance-plan.md)
 
 **Goal for 30 December** — Demonstrate one small business collecting an overdue invoice, responding to a broken promise and deciding whether to extend more credit. The original M20–M29 prototype plan is preserved below. The repository includes local work through M48. See the [release checklist](08-release-checklist.md) for pending hosted checks and the roadmap above for new assignments.
 

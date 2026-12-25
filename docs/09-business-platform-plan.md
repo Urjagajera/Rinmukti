@@ -1,6 +1,6 @@
 # Rinmukti plan for M49–M55
 
-**Current roadmap** · [Business outcomes and owner tasks](10-product-direction.md) · [M49–M55 priorities](09-business-platform-plan.md#order) · [Claim M56–M67](../MODULES.md#product-roadmap) · [Implementation briefs](11-product-milestones.md)
+**Current roadmap** · [Business outcomes and owner tasks](10-product-direction.md) · [M49–M55 priorities](09-business-platform-plan.md#order) · [Claim M56–M71](../MODULES.md#product-roadmap) · [Implementation briefs](11-product-milestones.md) · [M68–M71 performance](12-performance-plan.md)
 
 Written 24 December 2026. **Status: proposed. No code has been written for these modules.**
 
