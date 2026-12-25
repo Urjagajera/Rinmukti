@@ -1,0 +1,65 @@
+/** M59: a buyer's own past bills and payments, behind the reminder link and a one-time code. */
+import { createHmac } from "node:crypto";
+import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { istDate } from "@rinmukti/core";
+import {
+  canEmailCode, closeBuyerHistory, emailBuyerCode, getBuyerHistory, getBuyerPage, historyBuyer, HISTORY_HOURS, openBuyerHistory, plain,
+  type AccessDigest, type Db, type EmailSender,
+} from "@rinmukti/db";
+import { historyPage, historyGatePage, notFoundPage, offlineReceiptPage } from "./pages";
+
+const COOKIE = "rmk_history";
+
+export const buyerDigest = (secret: Uint8Array): AccessDigest => (buyerId, code) =>
+  createHmac("sha256", secret).update(`buyer:${buyerId}:${plain(code)}`).digest("hex");
+
+export function registerBuyerHistory(app: Hono, opts: { db: Db; authSecret: Uint8Array; now: () => Date; email?: EmailSender; publicBaseUrl: string }) {
+  const { db, now } = opts;
+  const digest = buyerDigest(opts.authSecret);
+  const root = "/b/:token/history";
+  const home = (c: Context) => `/b/${encodeURIComponent(c.req.param("token")!)}/history`;
+  // Only sent to this buyer's own pages.
+  const cookie = (c: Context) => ({ path: `/b/${encodeURIComponent(c.req.param("token")!)}`, httpOnly: true, sameSite: "Lax", secure: opts.publicBaseUrl.startsWith("https:") } as const);
+  const allowed = (c: Context) => historyBuyer(db, c.req.param("token")!, getCookie(c, COOKIE), now());
+
+  const gate = async (c: Context, say: { error?: string; note?: string } = {}, status: 200 | 400 = 200) => {
+    const token = c.req.param("token")!;
+    const v = await getBuyerPage(db, token, now());
+    if (!v) return c.html(notFoundPage("Payment page"), 404);
+    return c.html(historyGatePage(token, v.sellerName, await canEmailCode(db, token, opts.email), say), status);
+  };
+
+  app.use(`${root}/*`, bodyLimit({ maxSize: 4096 }));
+  app.get(root, async (c) => {
+    const buyer = await allowed(c);
+    return buyer ? c.html(historyPage(c.req.param("token"), await getBuyerHistory(db, buyer), istDate(now()))) : gate(c);
+  });
+  app.post(`${root}/open`, async (c) => {
+    const { code } = await c.req.parseBody();
+    const opened = await openBuyerHistory(db, c.req.param("token"), typeof code === "string" ? code : "", digest, now());
+    // One answer for every reason, so guessing teaches nothing.
+    if (!opened) return gate(c, { error: "This code does not work. It may be mistyped, used or expired. After five wrong tries you need a new one." }, 400);
+    setCookie(c, COOKIE, opened.session, { ...cookie(c), maxAge: HISTORY_HOURS * 3600 });
+    return c.redirect(home(c), 303);
+  });
+  app.post(`${root}/email`, async (c) => {
+    const sent = opts.email && (await emailBuyerCode(db, c.req.param("token"), digest, opts.email, now()));
+    return sent ? gate(c, { note: "Code sent. It works once, for 10 minutes. Check your spam folder too." })
+      : gate(c, { error: "No code could be sent now. Ask the business for one instead." }, 400);
+  });
+  app.post(`${root}/close`, async (c) => {
+    const session = getCookie(c, COOKIE);
+    if (session) await closeBuyerHistory(db, session, now());
+    deleteCookie(c, COOKIE, cookie(c));
+    return c.redirect(`/b/${encodeURIComponent(c.req.param("token"))}`, 303);
+  });
+  app.get(`${root}/payment/:id`, async (c) => {
+    const buyer = await allowed(c);
+    if (!buyer) return gate(c);
+    const h = await getBuyerHistory(db, buyer);
+    const p = h.payments.find((x) => x.offlineId !== null && String(x.offlineId) === c.req.param("id"));
+    return p ? c.html(offlineReceiptPage(c.req.param("token"), h, p)) : c.html(notFoundPage("Payment"), 404);
+  });
+}

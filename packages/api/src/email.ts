@@ -60,7 +60,7 @@ export function createEmailSender(env: Env, request: typeof fetch = fetch): Emai
             reply_to: email.replyTo,
             subject: email.subject,
             text: email.text,
-            headers: { "List-Unsubscribe": `<${email.stopUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+            ...(email.stopUrl ? { headers: { "List-Unsubscribe": `<${email.stopUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
             tags: [{ name: "reminder", value: email.key }],
           }),
         });

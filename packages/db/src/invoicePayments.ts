@@ -49,7 +49,10 @@ export interface BuyerPageView {
   totalPayablePaise: number;
   /** Dates the buyer may choose from. */
   promise: { from: string; until: string };
+  /** The last 30 days only. This link may have been forwarded, and older payments need a code (buyerAccess.ts). */
   receipts: Array<{ receiptNo: string; token: string; amountPaise: number; paidAt: string }>;
+  /** A checkout that was opened and has no result yet. */
+  started: { url: string; amountPaise: number; at: string } | null;
 }
 
 async function buyerByToken(db: Db, token: string) {
@@ -102,10 +105,15 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
   });
   const rec = await db.query<{ receipt_no: string; receipt_token: string; amount: string; paid_at: Date | string }>(
     `select receipt_no, receipt_token, amount_paise::text as amount, paid_at from invoice_gateway_payments
-      where buyer_id = $1 order by paid_at desc limit 5`,
-    [b.id],
+      where buyer_id = $1 and paid_at > $2 order by paid_at desc limit 5`,
+    [b.id, new Date(now.getTime() - 30 * 86_400_000)],
   );
+  const started = (await db.query<{ url: string; amount: string; at: Date }>(
+    `select short_url as url, amount_paise::text as amount, created_at as at from invoice_payment_links
+      where buyer_id = $1 and status = 'created' and short_url is not null and expires_at > $2 and invoice_ids <@ $3::bigint[] order by id desc limit 1`,
+    [b.id, now, invoices.filter((i) => i.payable).map((i) => i.id)])).rows[0];
   return {
+    started: started ? { url: started.url, amountPaise: Number(started.amount), at: new Date(started.at).toISOString() } : null,
     disputes: await buyerDisputes(db, Number(b.id)),
     plans,
     sellerName: b.legal_name,

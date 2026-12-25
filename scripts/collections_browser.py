@@ -97,7 +97,8 @@ def run():
         upload("200000", "Sent", "", "1 bill added")
         go("/activity")
         click("Send due reminders now")
-        owner.get_by_text("Show message").first.click()
+        expect(owner.get_by_text("Simulated, not sent").first).to_be_visible()
+        owner.get_by_text("What happened", exact=True).first.click()
         match = re.search(re.escape(api) + r"/b/[a-zA-Z0-9_-]+", owner.locator("main").inner_text())
         assert match, "Expected a local buyer link in the mock reminder"
         buyer.goto(match[0])
@@ -162,10 +163,10 @@ def run():
         owner.locator("[name=consent]").check()
         click("Schedule live Twilio call")
         expect(owner.get_by_text("Live Twilio reminder scheduled.")).to_be_visible()
-        expect(owner.get_by_text("Twilio voice · scheduled", exact=False)).to_be_visible()
+        expect(owner.get_by_text("Twilio voice · Call scheduled", exact=False)).to_be_visible()
         clock.write_text("2026-12-23")
         click("Run due calls, including live")
-        expect(owner.get_by_text("Accepted by Twilio.", exact=False)).to_be_visible()
+        expect(owner.get_by_text("Calling, no result yet", exact=False)).to_be_visible()
         assert not errors, errors
         print("Collections browser journey passed")
 

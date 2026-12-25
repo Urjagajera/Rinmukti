@@ -186,7 +186,7 @@ The owner types the money in the bank and lists what they have to pay (once, wee
 
 ## M10 Invoice payments
 The link in every reminder opens a page on the API server (`/b/<token>`, unguessable, one per buyer):
-the seller's name, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
+the seller's name, what is overdue and due next, every unsettled invoice with its state (due in N days / N days overdue, part paid, under review),
 and **Pay all** or **Pay selected**. Opening the page counts as a response to the latest reminder (M9).
 
 - **Paid only on gateway confirmation** (see Payments above): the buttons create a payment link at the gateway (Razorpay test
@@ -199,7 +199,8 @@ and **Pay all** or **Pay selected**. Opening the page counts as a response to th
   and in the audit log, for the seller to adjust or refund.
 - Disputed invoices are shown but cannot be paid here; another buyer's invoices are refused.
 - A settled invoice leaves the reminder plan at once. The buyer gets an instant receipt (`/ir/<token>`) listing the
-  invoices it covered; numbering per seller (`TAPI-2026-000001`).
+  invoices it covered; numbering per seller (`TAPI-2026-000001`). The page lists receipts from the last 30 days. Older
+  ones, and cash or bank payments, need a code (see M59).
 
 Try it: run `npm run invoices:remind -- --now <time>` (prints messages with links), then `npm run api` with
 `PUBLIC_BASE_URL` set to the API's address and open a link from a message.
@@ -641,7 +642,7 @@ On **Team**, an owner picks a role and gets a link and a short code to send from
 - **The role is fixed by the invite.** The person joining cannot change it.
 - **The code is shown once.** The database keeps only a hash made with the server's `AUTH_SECRET`, so changing that secret ends open invites. In the link the code comes after the `#`, which browsers do not send to servers.
 - **Guessing.** A wrong, used, expired or cancelled code gets the same answer, and ten wrong tries on a business pause joining it for 10 minutes. Sign-in is not affected.
-- **An owner who is removed or loses the role** takes their open invites with them.
+- **An owner who is removed, loses the role or gets a new PIN** takes their open invites with them.
 
 **Known limits.** Whoever has the link can use it, so send it to one person. Mobile numbers are not verified. Someone could pause joining for a business by guessing wrong on purpose.
 
@@ -734,3 +735,24 @@ For money that did not come through a payment link. Owners and accountants can r
 Not built: choosing columns by hand when a bank's headings are not recognised, PDF statements, and direct bank connections.
 
 Rules are in `packages/core/src/bankStatement.ts`, and recording and undo in `packages/db/src/offlinePayments.ts`.
+
+## M59 Buyer page and payment history
+
+"What do I still owe, and where is the receipt for last week's transfer?" The buyer opens the link from any reminder on a phone. No app or account. Restart the API for the M59 migration. A hosted database needs `npm run db:migrate`.
+
+**With the link alone** the buyer sees what is overdue, what is due next, how much of a part-paid bill is left, and receipts for online payments from the last 30 days. They can pay, promise a date, ask for installments or report a problem. A disputed bill is on hold and the others can still be paid. A payment they opened but that is not confirmed says so, with a way back to it, so nobody pays twice by mistake.
+
+**Past bills and payments need a code too**, because a reminder can be forwarded.
+
+- **From the seller.** Open the buyer, then **Let them see their past bills and payments**, then **Make a code**. Send the link, and tell them the code separately, for example on a call to the number you already have. It works once, within 3 days. A new code replaces an unused one.
+- **By email.** When real email is set up, the buyer can ask for a code. It goes only to the address the seller already has on file, never one typed on the page. It lasts 10 minutes, with 3 a day for each buyer.
+- **What opens.** That buyer's latest 100 bills and 100 payments from that one business, for 24 hours, on that device only. Five wrong tries end a code.
+- **Ending it.** The buyer can close it on their device. An owner or accountant can end it from the buyer's page. Changing the buyer's email or phone ends it too.
+- **Never shown:** risk and credit scores, notes, names of staff, undone payments and bills the seller wrote off.
+- **Payment record or receipt.** An online payment has a receipt, because the payment company confirmed it. Cash and bank payments have a payment record, which says the seller recorded it.
+
+Codes are stored only as hashes made with `AUTH_SECRET`, so changing that secret ends all open access.
+
+**Known limits.** The seller must check who they give the code to. Buyer pages are in English only. Email codes are tested with a fake mail provider, not yet with a real one.
+
+The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api/src/buyerHistory.ts`. Run `npm test -- buyerHistory invoicePayApi`.

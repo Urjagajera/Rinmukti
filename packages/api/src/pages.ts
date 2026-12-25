@@ -1,6 +1,6 @@
 import { addDays } from "@rinmukti/core";
 import { disputeReasons } from "@rinmukti/db";
-import type { BuyerPageView, InvoiceReceiptView } from "@rinmukti/db";
+import type { BuyerHistory, BuyerPageView, BuyerPaymentView, InvoiceReceiptView } from "@rinmukti/db";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -32,6 +32,8 @@ function page(title: string, body: string) {
   a{color:inherit}:focus-visible{outline:2px solid var(--come);outline-offset:2px}input[type=checkbox]{width:18px;height:18px;margin:3px 0 0;accent-color:var(--brand);flex:none}
   .by{display:flex;align-items:center;gap:7px;justify-content:center;color:var(--muted);font-size:13px;margin-top:20px}
   .mark{display:inline-flex;gap:2px;align-items:flex-end}.mark i{width:5px;height:8px;border-radius:1.5px;background:var(--late)}.mark i:nth-child(2){width:1.5px;height:16px;border-radius:0;background:var(--text)}.mark i:nth-child(3){height:13px;background:var(--come)}
+  h2{font-size:17px;margin:24px 4px 10px}summary{cursor:pointer;padding:4px 0}.go{display:block;text-align:center;padding:13px;border:1px solid var(--brand);border-radius:8px;font-weight:600;text-decoration:none;margin-top:10px}
+  input[type=text]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
   .ok{color:var(--ok)}.warn{color:var(--warn)}
   pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:8px}
 </style></head><body><main>${body}<div class="by"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Powered by Rinmukti</div></main></body></html>`;
@@ -84,35 +86,20 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
   const rows = v.invoices.map((i) => `<tr><td>
       <label>${i.payable ? `<input type="checkbox" name="invoice" value="${i.id}">` : `<input type="checkbox" disabled>`}
       <span><b>${esc(i.number)}</b><br><span class="muted">due ${esc(istDay(i.dueDate))} · ${state(i.dueDate)}${
-        i.status === "disputed" ? " · under review, not payable here" : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} already paid` : ""}${i.promisedOn && !approved(i.id) ? ` · you said you will pay by ${esc(istDay(i.promisedOn))}` : ""}</span></span></label>
+        i.status === "disputed" ? ` · <b class="warn">On hold</b>, under review, not payable here` : ""}${i.paidPaise > 0 ? ` · ${rupees(i.paidPaise)} of ${rupees(i.amountPaise)} already paid` : ""}${i.promisedOn && !approved(i.id) ? ` · you said you will pay by ${esc(istDay(i.promisedOn))}` : ""}</span></span></label>
     </td><td class="num">${rupees(i.outstandingPaise)}</td></tr>`).join("");
   const promised = v.invoices.filter((i) => i.promisedOn && !approved(i.id));
   const promisable = v.invoices.filter((i) => i.promisable);
   const lastDate = promised.map((i) => i.promisedOn!).sort().at(-1);
-  return page(
-    `Pay ${v.sellerName}`,
-    `<div class="card">
-      <div class="muted">Payment request from</div>
-      <h1>${esc(v.sellerName)}</h1>
-      <div class="muted">for ${esc(v.contactName ? `${v.contactName}, ${v.buyerName}` : v.buyerName)}</div>
-      ${v.invoices.length === 0 ? `<p class="ok"><b>Nothing is due. Thank you!</b></p>` : `
-      <div class="amount">${rupees(v.totalPayablePaise)}</div>
-      <div class="muted">due on ${v.invoices.filter((i) => i.payable).length} invoice(s)</div>`}
-    </div>
-    ${error ? `<div class="card err" role="alert">${esc(error)}</div>` : ""}
-    ${promised.length ? `<div class="card"><b class="ok">${esc(v.sellerName)} knows when to expect your payment</b>
-      <div class="muted">${rupees(promised.reduce((s, i) => s + i.outstandingPaise, 0))} by ${esc(istDay(lastDate!))}. Reminders for ${
-        promised.length === 1 ? "this invoice" : "these invoices"} wait until then. You can pay earlier at any time.</div></div>` : ""}
-    ${v.invoices.length ? `<form method="post" action="/b/${esc(token)}/pay" class="card">
-      <table>${rows}</table>
-      ${v.totalPayablePaise >= 100 ? `<button name="all" value="1">Pay all ${rupees(v.totalPayablePaise)} by UPI</button>
-      <button class="secondary">Pay selected invoices</button>` : ""}
-      <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
-    </form>` : ""}
-    ${disputeCards(token, v)}
-    ${installmentCards(token, v, today)}
-    ${promisable.length ? `<form method="post" action="/b/${esc(token)}/promise" class="card">
-      <h1>${promised.length ? "Change the date" : "Can't pay today?"}</h1>
+  const payable = v.invoices.filter((i) => i.payable);
+  const late = payable.filter((i) => i.dueDate < today);
+  const next = payable.find((i) => i.dueDate >= today); // soonest first
+  const held = v.invoices.filter((i) => i.status === "disputed");
+  const sum = (list: typeof v.invoices) => rupees(list.reduce((s, i) => s + i.outstandingPaise, 0));
+  const dispute = disputeCards(token, v);
+  const plan = installmentCards(token, v, today);
+  const promise = promisable.length ? `<details class="card"${promised.length ? "" : " open"}><summary><b>${promised.length ? "Change the date" : "Can't pay today?"}</b></summary>
+    <form method="post" action="/b/${esc(token)}/promise">
       <div class="muted">Choose the day you will pay. Reminders stop until then.</div>
       ${promisable.length === 1
         ? `<input type="hidden" name="invoice" value="${promisable[0]!.id}"><div style="margin-top:12px"><b>${esc(promisable[0]!.number)}</b> · ${rupees(promisable[0]!.outstandingPaise)}</div>`
@@ -122,9 +109,43 @@ export function buyerPage(token: string, v: BuyerPageView, today: string, error?
       <input id="promise-date" type="date" name="date" required min="${v.promise.from}" max="${v.promise.until}">
       <button class="secondary">Tell ${esc(v.sellerName)}</button>
       <p class="muted">Latest date: ${esc(istDay(v.promise.until))}. This does not change the invoice's due date or terms.</p>
+    </form></details>` : "";
+  const options = promise + plan.form + dispute.form;
+  return page(
+    `Pay ${v.sellerName}`,
+    `<div class="card">
+      <div class="muted">Payment request from</div>
+      <h1>${esc(v.sellerName)}</h1>
+      <div class="muted">for ${esc(v.contactName ? `${v.contactName}, ${v.buyerName}` : v.buyerName)}</div>
+      ${v.invoices.length === 0 ? `<p class="ok"><b>Nothing is due. Thank you!</b></p>` : `
+      <div class="amount">${rupees(v.totalPayablePaise)}</div>
+      <div class="muted">to pay on ${payable.length} ${payable.length === 1 ? "bill" : "bills"}</div>
+      <dl>
+        ${late.length ? `<dt>Overdue now</dt><dd><b>${sum(late)}</b></dd>` : ""}
+        ${next ? `<dt>Next due</dt><dd>${esc(istDay(next.dueDate))} · <span style="white-space:nowrap">${rupees(next.outstandingPaise)}</span></dd>` : ""}
+        ${held.length ? `<dt>On hold, under review</dt><dd>${sum(held)}</dd>` : ""}
+      </dl>`}
+    </div>
+    ${error ? `<div class="card err" role="alert">${esc(error)}</div>` : ""}
+    ${v.started ? `<div class="card" role="status"><b class="warn">Payment not confirmed yet</b>
+      <div class="muted">You opened a payment of ${rupees(v.started.amountPaise)} on ${esc(ist(v.started.at))}. It does not count as paid until the payment company confirms it. If money has left your account, wait for that before paying again.</div>
+      <a class="go" href="${esc(v.started.url)}">Go back to this payment</a></div>` : ""}
+    ${promised.length ? `<div class="card"><b class="ok">${esc(v.sellerName)} knows when to expect your payment</b>
+      <div class="muted">${rupees(promised.reduce((s, i) => s + i.outstandingPaise, 0))} by ${esc(istDay(lastDate!))}. Reminders for ${
+        promised.length === 1 ? "this invoice" : "these invoices"} wait until then. You can pay earlier at any time.</div></div>` : ""}
+    ${v.invoices.length ? `<form method="post" action="/b/${esc(token)}/pay" class="card">
+      <table>${rows}</table>
+      ${v.totalPayablePaise >= 100 ? `<button name="all" value="1">Pay all ${rupees(v.totalPayablePaise)} by UPI</button>
+      <button class="secondary">Pay selected invoices</button>` : ""}
+      <p class="muted">You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.</p>
     </form>` : ""}
-    ${v.receipts.length ? `<div class="card"><h1>Recent receipts</h1><table>${v.receipts.map((r) =>
+    ${dispute.cards}
+    ${plan.cards}
+    ${options ? `<h2>Other options</h2>${options}` : ""}
+    ${v.receipts.length ? `<div class="card"><h1>Receipts from the last 30 days</h1><table>${v.receipts.map((r) =>
       `<tr><td><a href="/ir/${esc(r.token)}">${esc(r.receiptNo)}</a><br><span class="muted">${esc(ist(r.paidAt))}</span></td><td class="num">${rupees(r.amountPaise)}</td></tr>`).join("")}</table></div>` : ""}
+    <div class="card"><b>Older bills and payments</b><div class="muted">See every bill and payment, including cash and bank transfers. You need a code, because this link may have been forwarded.</div>
+      <a class="go" href="/b/${esc(token)}/history">See my history</a></div>
     <p class="muted">Questions about an invoice? Contact ${esc(v.sellerName)} directly. Reply STOP to their message to stop reminders.</p>`,
   );
 }
@@ -176,8 +197,8 @@ function installmentCards(token: string, v: BuyerPageView, today: string) {
         <p class="muted">Reminders pause while you stay on schedule. You can also pay the full balance above.</p>` : ""}
     </section>`;
   }).join("");
-  if (!choices.length) return cards;
-  return cards + `<details class="card"><summary style="cursor:pointer"><b>Request an installment plan</b></summary>
+  if (!choices.length) return { cards, form: "" };
+  return { cards, form: `<details class="card"><summary><b>Request an installment plan</b></summary>
     <form method="post" action="/b/${esc(token)}/installments">
     <label class="field">Invoice<select name="invoice" required>${choices.map(i => `<option value="${i.id}">${esc(i.number)} · ${rupees(i.outstandingPaise)}</option>`).join("")}</select></label>
     <p class="muted">Pick two to four dates within a year. Leave amounts blank for an equal split, or enter the exact amounts in rupees. The last payment includes rounding.</p>
@@ -186,12 +207,12 @@ function installmentCards(token: string, v: BuyerPageView, today: string) {
       <label class="field">Amount ${k}<input type="number" name="amount${k}" step="0.01" min="1" placeholder="Auto"></label>
     </div>`).join("")}
     <p class="muted">The seller must approve your request. The original invoice due date stays the same.</p>
-    <button>Send for approval</button></form></details>`;
+    <button>Send for approval</button></form></details>` };
 }
 
 function disputeCards(token: string, v: BuyerPageView) {
   const eligible = v.invoices.filter(i => i.status !== "disputed");
-  return `<section id="disputes">
+  const cards = `<section id="disputes">
     ${v.disputes.map(d => `<div class="card" style="overflow-wrap:anywhere">
       <div class="muted">${esc(d.bill)} · Dispute #${d.id}</div>
       <h1>${d.closed ? "Resolved" : "Under review"}</h1>
@@ -199,7 +220,8 @@ function disputeCards(token: string, v: BuyerPageView) {
       ${d.response ? `<b>Seller response</b><p>${esc(d.response)}</p>` : ""}
       ${d.closed ? "" : '<p class="muted">Reminders for this invoice are paused. Return here for updates.</p>'}
     </div>`).join("")}
-    ${eligible.length ? `<details class="card"><summary style="cursor:pointer"><b>Report a problem</b></summary>
+  </section>`;
+  const form = eligible.length ? `<details class="card"><summary><b>Report a problem</b></summary>
       <form method="post" action="/b/${esc(token)}/dispute">
         <label class="field">Invoice<select name="invoice" required><option value="">Choose a bill</option>
           ${eligible.map(i => `<option value="${i.id}">${esc(i.number)} · ${rupees(i.outstandingPaise)}</option>`).join("")}
@@ -210,6 +232,70 @@ function disputeCards(token: string, v: BuyerPageView) {
         <label class="field">What happened?<textarea name="details" rows="3" minlength="3" maxlength="1000" required></textarea></label>
         <p class="muted">Only this bill will be paused. Existing payment promises, installment plans and scheduled calls for it will be cancelled. The balance stays unchanged.</p>
         <button>Submit dispute</button>
-      </form></details>` : ""}
-  </section>`;
+      </form></details>` : "";
+  return { cards, form };
+}
+
+/** Asks for the code. The link alone never shows past bills or payments. */
+export function historyGatePage(token: string, seller: string, canEmail: boolean, say: { error?: string; note?: string }) {
+  const at = `/b/${esc(token)}/history`;
+  return page("Your history", `<div class="card">
+      <div class="muted">${esc(seller)}</div>
+      <h1>See your bills and payments</h1>
+      <p class="muted">This link may have been forwarded, so your history needs a code. It opens for 24 hours, on this device only.</p>
+      ${say.error ? `<p class="err" role="alert">${esc(say.error)}</p>` : ""}${say.note ? `<p class="ok" role="status">${esc(say.note)}</p>` : ""}
+      <form method="post" action="${at}/open">
+        <label class="field" for="code">Code</label>
+        <input id="code" type="text" name="code" required maxlength="20" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">
+        <button>Show my history</button>
+      </form>
+    </div>
+    <div class="card"><b>No code?</b>
+      ${canEmail ? `<form method="post" action="${at}/email"><p class="muted">We can send one to the email address ${esc(seller)} has for you.</p><button class="secondary">Email me a code</button></form>
+      <p class="muted">Or ask ${esc(seller)} for one.</p>` : `<p class="muted">Ask ${esc(seller)} for one. Call the number you normally use.</p>`}
+    </div>
+    <a class="go" href="/b/${esc(token)}">Back to what is due</a>`);
+}
+
+const HOW = { online: "Paid online", cash: "Cash", bank: "Bank transfer", books: "In the seller's books" } as const;
+
+export function historyPage(token: string, h: BuyerHistory, today: string) {
+  const at = `/b/${esc(token)}/history`;
+  const billState = (b: BuyerHistory["bills"][number]) =>
+    b.status === "paid" ? `<span class="ok">Paid${b.paidOn ? ` on ${esc(istDay(b.paidOn))}` : ""}</span>`
+      : `${b.status === "disputed" ? `<b class="warn">On hold, under review</b>` : b.dueDate < today ? `<span class="late">Overdue</span>` : "Not due yet"} · ${rupees(b.paise - b.paidPaise)} left${b.paidPaise ? `, ${rupees(b.paidPaise)} paid` : ""}`;
+  return page("Your history", `<div class="card">
+      <div class="muted">${esc(h.sellerName)}</div>
+      <h1>Bills and payments</h1>
+      <div class="muted">for ${esc(h.buyerName)}</div>
+      <a class="go" href="/b/${esc(token)}">What is due now</a>
+    </div>
+    <div class="card"><h1>Payments</h1>${h.payments.length ? `<table>${h.payments.map((p) => `<tr><td><b>${esc(istDay(p.paidOn))}</b> · ${HOW[p.how]}
+      <br><span class="muted">${p.bills.length ? `for ${p.bills.map((b) => esc(b.number)).join(", ")}` : ""}${p.unusedPaise ? `${p.bills.length ? " · " : ""}${rupees(p.unusedPaise)} not used on a bill yet` : ""}</span>
+      ${p.receiptToken ? `<br><a href="/ir/${esc(p.receiptToken)}">Receipt ${esc(p.reference ?? "")}</a>` : p.offlineId !== null ? `<br><a href="${at}/payment/${p.offlineId}">Payment record</a>` : ""}</td><td class="num">${rupees(p.paise)}</td></tr>`).join("")}</table>` : `<p class="muted">No payments yet.</p>`}</div>
+    <div class="card"><h1>Bills</h1>${h.bills.length ? `<table>${h.bills.map((b) => `<tr><td><b>${esc(b.number)}</b><br><span class="muted">${esc(istDay(b.invoiceDate))} · due ${esc(istDay(b.dueDate))}<br>${billState(b)}</span></td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}</table>` : `<p class="muted">No bills yet.</p>`}</div>
+    ${h.more ? `<p class="muted">Showing the latest 100. Ask ${esc(h.sellerName)} for older ones.</p>` : ""}
+    <p class="muted">Something missing or wrong? Tell ${esc(h.sellerName)}.</p>
+    <form method="post" action="${at}/close"><button class="secondary">Close history on this device</button></form>`);
+}
+
+/** Cash or a bank transfer the business recorded. Not confirmed by a payment company, and it says so. */
+export function offlineReceiptPage(token: string, h: BuyerHistory, p: BuyerPaymentView) {
+  return page("Payment record", `<div class="card">
+      <span class="badge">RECORDED BY THE SELLER</span>
+      <h1 style="margin-top:12px">Payment record</h1>
+      <div class="amount">${rupees(p.paise)}</div>
+      <dl>
+        <dt>Record no.</dt><dd>${p.offlineId}</dd>
+        <dt>Paid to</dt><dd>${esc(h.sellerName)}</dd>
+        <dt>Paid by</dt><dd>${esc(h.buyerName)}</dd>
+        <dt>Paid on</dt><dd>${esc(istDay(p.paidOn))}</dd>
+        <dt>How</dt><dd>${HOW[p.how]}</dd>
+        ${p.reference ? `<dt>Bank reference</dt><dd>${esc(p.reference)}</dd>` : ""}
+      </dl>
+    </div>
+    <div class="card"><h1>Bills</h1><table>${p.bills.map((b) => `<tr><td>${esc(b.number)}</td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}
+      ${p.unusedPaise ? `<tr><td>Not used on a bill yet</td><td class="num">${rupees(p.unusedPaise)}</td></tr>` : ""}</table></div>
+    <p class="muted">${esc(h.sellerName)} recorded this payment. No payment company confirmed it.</p>
+    <a class="go" href="/b/${esc(token)}/history">Back to history</a>`);
 }

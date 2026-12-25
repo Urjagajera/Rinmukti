@@ -4,6 +4,7 @@ import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { integrationStatus } from "./integrations";
 import { permissionFor } from "./permissions";
+import { buyerDigest } from "./buyerHistory";
 import { bodyLimit } from "hono/body-limit";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { Context, Hono } from "hono";
@@ -95,6 +96,9 @@ import {
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
+  issueBuyerCode,
+  listBuyerAccess,
+  endBuyerAccess,
   retryDelivery,
   setEmailReminders,
   type EmailSender,
@@ -663,6 +667,20 @@ export function registerOwnerRoutes(
     c.header("Cache-Control", "private, no-store");
     const profile = await getBuyerProfile(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), today());
     return c.json(can(c.get("owner").role, "creditRead") ? profile : { ...profile, credit: null });
+  });
+
+  /** Codes that let a buyer see their own history (M59). The code is in this answer and nowhere else. */
+  o.get("/api/owner/buyers/:code/access", async (c) => c.json({ access: await listBuyerAccess(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), now()) }));
+  o.post("/api/owner/buyers/:code/access", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const me = c.get("owner");
+    const { payToken, ...made } = await issueBuyerCode(db, me.sellerId, buyerCode.parse(c.req.param("code")), buyerDigest(authSecret), actor(me), now());
+    return c.json({ ...made, link: `${opts.publicBaseUrl.replace(/\/$/, "")}/b/${payToken}/history`, businessName: me.legalName });
+  });
+  o.post("/api/owner/buyers/:code/access/:id/end", async (c) => {
+    const me = c.get("owner");
+    await endBuyerAccess(db, me.sellerId, buyerCode.parse(c.req.param("code")), idParam.parse(c.req.param("id")), actor(me), now());
+    return c.json({ ok: true });
   });
 
   o.post("/api/owner/buyers/:code/contact", async (c) => {

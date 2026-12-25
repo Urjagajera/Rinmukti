@@ -4,10 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { Icon, type SymbolName } from "@/components/Icon";
 import { inr } from "@/lib/format";
+import { mayI } from "@/lib/me";
+import { HistoryAccess, type MadeCode } from "./HistoryAccess";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, STATUS_LABEL } from "@/lib/ownerTypes";
 import type { BuyerProfile } from "../../../../../../packages/db/src/buyerProfile";
+import type { BuyerAccessRow } from "../../../../../../packages/db/src/buyerAccess";
 
 const EVENTS: Record<BuyerProfile["events"][number]["kind"], [string, SymbolName]> = {
   bill: ["Bill issued", "bill"], payment: ["Payment", "received"], reminder: ["Reminder", "chat"], call: ["Call", "phone"],
@@ -28,12 +31,26 @@ async function saveEmail(code: string, fd: FormData) {
   redirect(`/buyers/${encodeURIComponent(code)}?email=${r.ok ? "saved" : "wrong"}`);
 }
 
+async function makeCode(code: string): Promise<{ made?: MadeCode; error?: string }> {
+  "use server";
+  const r = await ownerPost<MadeCode>(`/api/owner/buyers/${encodeURIComponent(code)}/access`, {});
+  revalidatePath("/buyers", "layout");
+  return r.ok && r.data ? { made: r.data } : { error: r.message ?? "No code was made. Try again." };
+}
+async function endAccess(code: string, id: number): Promise<{ error?: string }> {
+  "use server";
+  const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/access/${Number(id)}/end`, {});
+  revalidatePath("/buyers", "layout");
+  return r.ok || r.status === 404 ? {} : { error: r.message ?? "Try again." }; // ended already is what they wanted
+}
+
 export default async function BuyerPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ email?: string }> }) {
   const { email: saved } = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
   const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
+  const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
   const promised = p.bills.filter((i) => i.promisedOn);
   const disputed = p.bills.filter((i) => i.status === "disputed");
   return (
@@ -61,6 +78,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
           <button className="ghost" type="submit">Save</button>
         </form>
       </details></Only>
+      {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
       {saved === "saved" && <div role="status" className="banner good">Email address saved.</div>}
       {saved === "wrong" && <div role="alert" className="banner critical">Enter a full email address, such as name@business.in.</div>}
 

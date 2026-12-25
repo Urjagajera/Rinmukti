@@ -18,7 +18,8 @@ export interface OutgoingEmail {
   replyTo: string;
   subject: string;
   text: string;
-  stopUrl: string;
+  /** Only for reminders. A code someone just asked for has nothing to stop. */
+  stopUrl?: string;
 }
 export type SendOutcome =
   | { status: "accepted"; ref: string }

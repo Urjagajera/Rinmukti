@@ -1,6 +1,7 @@
 import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
 import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
+import { registerBuyerHistory } from "./buyerHistory";
 import type { AskAi } from "./askAi";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -111,6 +112,13 @@ export function createApp(opts: ApiOptions) {
   });
 
   // ---------- invoice payments: the page behind every reminder link ----------
+  // The address is the key to the page, so it is not passed on to a payment site, kept in a shared cache or indexed.
+  for (const path of ["/b/*", "/ir/*"]) app.use(path, async (c, next) => {
+    await next();
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex");
+  });
   app.get("/b/:token", async (c) => {
     const token = c.req.param("token");
     const v = await getBuyerPage(db, token, now());
@@ -129,6 +137,8 @@ export function createApp(opts: ApiOptions) {
     const seller = await stopRemindersByLink(db, c.req.param("token"), now());
     return seller ? c.html(stopPage(c.req.param("token"), seller, true)) : c.html(notFoundPage("Link"), 404);
   });
+
+  registerBuyerHistory(app, { db, authSecret, now, email: opts.email, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787" });
 
   app.post("/b/:token/pay", async (c) => {
     const token = c.req.param("token");
