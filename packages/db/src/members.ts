@@ -2,6 +2,7 @@
 import type { Role } from "@rinmukti/core";
 import { checkNewPin } from "./accounts";
 import { appendAudit } from "./audit";
+import { endCodesMadeBy } from "./buyerAccess";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
@@ -75,7 +76,7 @@ export async function addMember(db: Db, sellerId: number, m: { name: string; pho
   });
 }
 
-/** Runs a change on one person of this business, locked, and ends their sign-ins and open invites, so it counts from their next request. */
+/** Runs a change on one person of this business, locked, and ends their sign-ins, open invites and buyer codes, so it counts from their next request. */
 async function change(db: Db, sellerId: number, id: number, sql: string, params: unknown[], audit: { by: By; action: string; payload: (m: Member) => unknown; at: Date }) {
   await db.transaction(async (tx) => {
     await lockTeam(tx, sellerId, audit.by);
@@ -84,6 +85,7 @@ async function change(db: Db, sellerId: number, id: number, sql: string, params:
     await tx.query(`update members set session_version = session_version + 1, ${sql} where id = $1`, [id, ...params]);
     await tx.query(
       `update invites set cancelled_at = $2 where created_by = $1 and used_at is null and cancelled_at is null`, [id, audit.at]);
+    await endCodesMadeBy(tx, sellerId, id, audit.at);
     await appendAudit(tx, { actor: audit.by.actor, action: audit.action, entityType: "member", entityId: id, payload: audit.payload(m), at: audit.at });
   });
 }
@@ -113,6 +115,7 @@ export async function changeOwnerPin(db: Db, sellerId: number, current: string, 
     await lockTeam(tx, sellerId, by);
     await tx.query("update sellers set owner_pin_hash = $2, recovery_hash = null, session_version = session_version + 1 where id = $1", [sellerId, hashPin(next)]);
     const invites = await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and created_by = 0 and used_at is null and cancelled_at is null returning id", [sellerId, at]);
+    await endCodesMadeBy(tx, sellerId, 0, at);
     await appendAudit(tx, { actor: by.actor, action: "owner.own_pin", entityType: "seller", entityId: sellerId, payload: { invitesEnded: invites.rows.length }, at });
   });
   return true;

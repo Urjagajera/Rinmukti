@@ -747,7 +747,7 @@ Rules are in `packages/core/src/bankStatement.ts`, and recording and undo in `pa
 - **From the seller.** Open the buyer, then **Let them see their past bills and payments**, then **Make a code**. Send the link, and tell them the code separately, for example on a call to the number you already have. It works once, within 3 days. A new code replaces an unused one.
 - **By email.** When real email is set up, the buyer can ask for a code. It goes only to the address the seller already has on file, never one typed on the page. It lasts 10 minutes, with 3 a day for each buyer.
 - **What opens.** That buyer's latest 100 bills and 100 payments from that one business, for 24 hours, on that device only. Five wrong tries end a code.
-- **Ending it.** The buyer can close it on their device. An owner or accountant can end it from the buyer's page. Changing the buyer's email or phone ends it too.
+- **Ending it.** The buyer can close it on their device. An owner or a collections person can end it from the buyer's page. Changing the buyer's email or phone ends it too. So does removing the person who made the code, or changing their role or PIN. A PIN recovery ends every code the business made.
 - **Never shown:** risk and credit scores, notes, names of staff, undone payments and bills the seller wrote off.
 - **Payment record or receipt.** An online payment has a receipt, because the payment company confirmed it. Cash and bank payments have a payment record, which says the seller recorded it.
 

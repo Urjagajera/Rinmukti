@@ -9,6 +9,7 @@ import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { canEmail, emailsLeftToday, type EmailSender } from "./email";
 import { NotFoundError } from "./errors";
+import { lockTeam, type By } from "./members";
 
 const BUSINESS_CODE_DAYS = 3;
 const EMAIL_CODE_MINUTES = 10;
@@ -29,21 +30,29 @@ const byLink = async (db: Db, payToken: string, lock = false) =>
     : null;
 
 /** A code for the business to give the buyer itself. It replaces an earlier one that was not used. */
-export async function issueBuyerCode(db: Db, sellerId: number, buyerCode: string, digest: AccessDigest, actor: string, at: Date) {
+export async function issueBuyerCode(db: Db, sellerId: number, buyerCode: string, digest: AccessDigest, by: By, at: Date) {
   const code = randomCode(2);
   const expiresAt = new Date(at.getTime() + BUSINESS_CODE_DAYS * 86_400_000);
   return db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
     const b = (await tx.query<{ id: number; token: string }>(
       `update buyers set pay_token = coalesce(pay_token, $3) where seller_id = $1 and buyer_code = $2 returning id::int, pay_token as token`,
       [sellerId, buyerCode, randomBytes(12).toString("base64url")])).rows[0];
     if (!b) throw new NotFoundError("No such buyer");
     await tx.query("update buyer_access set ended_at = $2 where buyer_id = $1 and sent_by = 'business' and opened_at is null and ended_at is null", [b.id, at]);
-    await tx.query("insert into buyer_access (seller_id, buyer_id, code_digest, sent_by, created_at, code_expires_at) values ($1, $2, $3, 'business', $4, $5)",
-      [sellerId, b.id, digest(b.id, code), at, expiresAt]);
-    await appendAudit(tx, { actor, action: "buyer_access.code", entityType: "buyer", entityId: b.id, payload: { sentBy: "business" }, at });
+    await tx.query("insert into buyer_access (seller_id, buyer_id, code_digest, sent_by, created_by, created_at, code_expires_at) values ($1, $2, $3, 'business', $4, $5, $6)",
+      [sellerId, b.id, digest(b.id, code), by.memberId, at, expiresAt]);
+    await appendAudit(tx, { actor: by.actor, action: "buyer_access.code", entityType: "buyer", entityId: b.id, payload: { sentBy: "business" }, at });
     return { code, expiresAt, payToken: b.token };
   });
 }
+
+/**
+ * Ends the codes a person made, and any history opened with them, when their own access changes: they still know the codes.
+ * Without a person, everyone's in the business.
+ */
+export const endCodesMadeBy = (tx: Db, sellerId: number, memberId: number | null, at: Date) =>
+  tx.query("update buyer_access set ended_at = $3 where seller_id = $1 and sent_by = 'business' and ended_at is null and ($2::bigint is null or created_by = $2)", [sellerId, memberId, at]);
 
 /** Whether a code can go to the address the business has for this buyer. */
 export async function canEmailCode(db: Db, payToken: string, sender: EmailSender | undefined) {

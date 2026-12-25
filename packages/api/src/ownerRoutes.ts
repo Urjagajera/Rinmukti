@@ -674,7 +674,7 @@ export function registerOwnerRoutes(
   o.post("/api/owner/buyers/:code/access", async (c) => {
     c.header("Cache-Control", "no-store");
     const me = c.get("owner");
-    const { payToken, ...made } = await issueBuyerCode(db, me.sellerId, buyerCode.parse(c.req.param("code")), buyerDigest(authSecret), actor(me), now());
+    const { payToken, ...made } = await issueBuyerCode(db, me.sellerId, buyerCode.parse(c.req.param("code")), buyerDigest(authSecret), by(c), now());
     return c.json({ ...made, link: `${opts.publicBaseUrl.replace(/\/$/, "")}/b/${payToken}/history`, businessName: me.legalName });
   });
   o.post("/api/owner/buyers/:code/access/:id/end", async (c) => {

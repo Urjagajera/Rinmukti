@@ -121,6 +121,42 @@ it("ends when the business, the buyer or a changed contact ends it", async () =>
   expect(await seen(c)).toBe(false);
 });
 
+it("ends a person's codes, and history opened with them, when that person's access changes", async () => {
+  const staff = async (phone: string) => {
+    await api("/team", { name: "Ravi", phone, role: "COLLECTIONS", pin: "482913" });
+    const first = (await api("/login", { code: "TAPI", phone, pin: "482913" })).body.token;
+    const token = (await api("/me/pin", { current: "482913", next: "739104" }, first)).body.token;
+    return { token, id: (await api("/team")).body.team.find((m: any) => m.phone.endsWith(phone)).id as number };
+  };
+  const make = async (buyer: string, by: string) => (await api(`/buyers/${buyer}/access`, {}, by)).body.code as string;
+  const works = async (link: string, code: string) => (await open(link, code)).status === 303;
+
+  const ravi = await staff("9876500001");
+  const used = (await open(TOKEN.B1, await make("B1", ravi.token))).cookie.split(";")[0]!;
+  expect((await history(TOKEN.B1, used)).html).toContain(SHOWN);
+  const unused = await make("B1", ravi.token);
+  const mine = await make("B2", owner);
+  expect((await api(`/team/${ravi.id}/remove`, {})).status).toBe(200);
+  expect((await history(TOKEN.B1, used)).html).not.toContain(SHOWN);
+  expect(await works(TOKEN.B1, unused)).toBe(false);
+  expect(await works(TOKEN.B2, mine)).toBe(true);
+
+  const asha = await staff("9876500002");
+  const hers = await make("B1", asha.token);
+  await api(`/team/${asha.id}`, { role: "VIEWER" });
+  expect(await works(TOKEN.B1, hers)).toBe(false);
+
+  const before = await make("B2", owner);
+  owner = (await api("/me/pin", { current: "2468", next: "605182" })).body.token;
+  expect(await works(TOKEN.B2, before)).toBe(false);
+
+  const recoveryCode = (await api("/recovery-code", { pin: "605182" })).body.recoveryCode;
+  const last = await make("B2", owner);
+  const link = (await api("/recover", { code: "TAPI", recoveryCode })).body.reset;
+  expect((await api("/recover/pin", { reset: link, pin: "918273" })).status).toBe(200);
+  expect(await works(TOKEN.B2, last)).toBe(false);
+});
+
 it("emails a code only to the address on file, a few times a day, for ten minutes", async () => {
   expect((await history(TOKEN.B1)).html).toContain("Email me a code");
   expect((await history(TOKEN.B2)).html).not.toContain("Email me a code"); // no address
