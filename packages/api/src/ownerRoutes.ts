@@ -5,7 +5,7 @@ import { recoveryPdf } from "./recoveryPdf";
 import { integrationStatus } from "./integrations";
 import { permissionFor } from "./permissions";
 import { bodyLimit } from "hono/body-limit";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
@@ -52,6 +52,12 @@ import {
   addMember,
   changeOwnPin,
   getMember,
+  cancelInvite,
+  createInvite,
+  joinWithInvite,
+  listInvites,
+  plain,
+  randomCode,
   listTeam,
   memberLogin,
   removeMember,
@@ -171,7 +177,7 @@ const WRONG_PIN_WINDOW_MS = 10 * 60_000;
 /** New businesses accepted by one server in that window. */
 const MAX_REGISTRATIONS = 20;
 /** Everything else under /api/owner needs a sign-in. */
-const PUBLIC_PATHS = new Set(["/api/owner/login", "/api/owner/register", "/api/owner/recover", "/api/owner/recover/pin"]);
+const PUBLIC_PATHS = new Set(["/api/owner/login", "/api/owner/register", "/api/owner/recover", "/api/owner/recover/pin", "/api/owner/join"]);
 
 /** Endpoints for the MSME business owner (M11). Same app and process as the other APIs. */
 export function registerOwnerRoutes(
@@ -276,10 +282,29 @@ export function registerOwnerRoutes(
     const link = await jwtVerify(body.reset, authSecret, { algorithms: ["HS256"], audience: "owner-pin-reset", currentDate: now() }).catch(() => null);
     if (!link) return c.json({ error: "expired", message: "This recovery link has expired. Start again." }, 401);
     const sellerId = Number(link.payload.sub);
-    const { recoveryCode } = await resetPin(db, sellerId, Number(link.payload.version), body.pin, now());
+    const { recoveryCode, reviewTeam } = await resetPin(db, sellerId, Number(link.payload.version), body.pin, now());
     const owner = (await getOwner(db, sellerId))!;
     wrongPins.delete(owner.code);
-    return c.json({ token: await signIn(owner), recoveryCode });
+    return c.json({ token: await signIn(owner), recoveryCode, reviewTeam });
+  });
+
+  /** Keyed with the server's secret, so a copy of the database is not enough to work out an open invite. */
+  const inviteDigest = (business: string, code: string) => createHmac("sha256", authSecret).update(`invite:${business.toUpperCase()}:${plain(code)}`).digest("hex");
+  o.post("/api/owner/join", bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const body = z.object({ code: z.string().trim().min(2).max(20), invite: z.string().min(1).max(40), name: z.string().max(200), phone: z.string().max(40), pin: z.string().max(8) }).strict().parse(await c.req.json());
+    const name = oneLine(80).safeParse(body.name);
+    if (!name.success) return c.json({ error: "invalid", message: "Enter your name." }, 400);
+    const phone = parseLoosePhone(body.phone);
+    if (!phone) return c.json({ error: "invalid", message: "Enter a 10-digit mobile number." }, 400);
+    const business = body.code.toUpperCase();
+    const key = `#join:${business}`;
+    if (!allowTry(key)) return c.json({ error: "too_many_attempts", message: "Too many tries. Wait 10 minutes, then try again." }, 429);
+    const joined = await joinWithInvite(db, business, inviteDigest(business, body.invite), { name: name.data, phone, pin: body.pin }, now());
+    // One answer for every reason, so guessing teaches nothing.
+    if (!joined) return c.json({ error: "invite", message: "This invite does not work. Check both codes, or ask the owner for a new one." }, 400);
+    wrongPins.delete(key);
+    return c.json({ token: await signIn(asMember((await getOwner(db, joined.sellerId))!, joined.member)) });
   });
 
   o.use("/api/owner/*", async (c, next) => {
@@ -309,7 +334,12 @@ export function registerOwnerRoutes(
       return c.json({ error: "change_pin", message: "Choose your own PIN first." }, 403);
     }
     if (!needs || !can(me.role, needs)) return refuse(c);
-    return next();
+    await next();
+    // Whoever holds a buyer's link can promise, dispute or stop reminders as that buyer. Only people who send them get them.
+    if (!can(me.role, "collect") && c.res.headers.get("content-type")?.startsWith("application/json")) {
+      const text = await c.res.text();
+      c.res = new Response(text.replace(/((?:\/|%2F)(?:b|stop)(?:\/|%2F))[\w-]{12,}/gi, "$1hidden"), c.res);
+    }
   });
 
   const today = () => istDate(now());
@@ -395,7 +425,8 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/whatsapp", async c => {
     const invoice = idParam.optional().parse(c.req.query("invoice"));
-    return c.json(await whatsappDesk(db, c.get("owner").sellerId, invoice, opts.publicBaseUrl, now()));
+    const desk = await whatsappDesk(db, c.get("owner").sellerId, invoice, opts.publicBaseUrl, now());
+    return c.json(can(c.get("owner").role, "collect") ? desk : { ...desk, thread: desk.thread.map((m) => ({ ...m, link: null })) });
   });
   o.post("/api/owner/whatsapp", async c => {
     const base = z.object({ invoice: idParam, buyer: idParam, event: z.uuid(), language: z.enum(["en", "hi", "gu"]) });
@@ -499,7 +530,7 @@ export function registerOwnerRoutes(
   /** The team (M49). The owner who registered is shown first and cannot be changed or removed here. */
   o.get("/api/owner/team", async (c) => {
     const me = c.get("owner");
-    return c.json({ owner: { name: me.ownerName }, me: me.memberId, team: await listTeam(db, me.sellerId) });
+    return c.json({ owner: { name: me.ownerName }, me: me.memberId, team: await listTeam(db, me.sellerId), invites: await listInvites(db, me.sellerId, now()) });
   });
   o.post("/api/owner/team", bodyLimit({ maxSize: 2048 }), async (c) => {
     const me = c.get("owner");
@@ -507,6 +538,20 @@ export function registerOwnerRoutes(
     const phone = parseLoosePhone(body.phone);
     if (!phone) throw new RuleError("Enter a 10-digit mobile number.");
     return c.json({ id: await addMember(db, me.sellerId, { ...body, phone }, actor(me), now()) });
+  });
+  /** The code is in this answer and nowhere else. */
+  o.post("/api/owner/team/invites", bodyLimit({ maxSize: 1024 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const me = c.get("owner");
+    const { role } = z.object({ role: teamRole }).strict().parse(await c.req.json());
+    const code = randomCode(2);
+    const made = await createInvite(db, me.sellerId, role, inviteDigest(me.code, code), me.memberId, actor(me), now());
+    return c.json({ ...made, role, code, business: me.code, businessName: me.legalName });
+  });
+  o.post("/api/owner/team/invites/:id/cancel", async (c) => {
+    const me = c.get("owner");
+    await cancelInvite(db, me.sellerId, idParam.parse(c.req.param("id")), actor(me), now());
+    return c.json({ ok: true });
   });
   const person = (c: Context<Env>) => {
     const id = idParam.parse(c.req.param("id"));

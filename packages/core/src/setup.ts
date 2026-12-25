@@ -38,6 +38,8 @@ export const setupAnswersSchema = z.object({
   workingDays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   language: z.enum(["en", "hi", "gu"]).optional(),
   books: z.enum(["TALLY", "ZOHO", "EXCEL", "PAPER"]).optional(),
+  /** Who calls buyers about late bills. TEAM suggests inviting someone as Collections. */
+  followUp: z.enum(["ME", "TEAM"]).optional(),
 }).strict();
 export type SetupAnswers = z.infer<typeof setupAnswersSchema>;
 
@@ -108,6 +110,8 @@ export function proposeRules(a: SetupAnswers, now: SellerSettings, usual: Remind
     settings.credit = { ...now.credit, newBuyerLimit: a.typicalBill };
     rules.push({ title: "Credit for a new buyer", value: `₹${a.typicalBill.toLocaleString("en-IN")}`, why: "One typical bill, until the buyer has paid three. It is a suggestion and blocks nothing." });
   }
+
+  if (a.followUp === "TEAM") rules.push({ title: "Your team", value: "Invite someone as Collections next", why: "They get calls and reminders, and do not see your cash or credit limits. Nobody is invited for you." });
 
   const legal = legalStanding(next);
   rules.push(!legal.msmed

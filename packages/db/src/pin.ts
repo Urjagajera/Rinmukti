@@ -7,11 +7,13 @@ export function hashPin(pin: string): string {
   return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
+const NOTHING = `scrypt$${"00".repeat(16)}$${"00".repeat(32)}`;
+
+/** Hashes exactly once even when nothing is stored, so timing does not show whether the person exists. */
 export function verifyPin(pin: string, stored: string | null): boolean {
-  if (!stored) return false;
-  const [algo, saltHex, hashHex] = stored.split("$");
+  const [algo, saltHex, hashHex] = (stored ?? NOTHING).split("$");
   if (algo !== "scrypt" || !saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, "hex");
   const actual = scryptSync(pin, Buffer.from(saltHex, "hex"), expected.length);
-  return timingSafeEqual(actual, expected);
+  return timingSafeEqual(actual, expected) && stored !== null;
 }

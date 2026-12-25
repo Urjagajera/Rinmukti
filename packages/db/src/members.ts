@@ -33,7 +33,7 @@ export async function memberLogin(db: Db, code: string, phone: string | null, pi
             m.seller_id::int as "sellerId", m.pin_hash as hash
        from members m join sellers s on s.id = m.seller_id where s.code = $1 and m.phone = $2 and m.removed_at is null and s.owner_pin_hash is not null`,
     [code.trim().toUpperCase(), phone])).rows[0];
-  const ok = verifyPin(pin, row?.hash ?? hashPin("not-a-real-pin"));
+  const ok = verifyPin(pin, row?.hash ?? null);
   if (!row || !ok) return null;
   await db.query("update members set last_sign_in_at = $2 where id = $1", [row.id, at]);
   const { sellerId, hash: _, ...member } = row;
@@ -59,6 +59,9 @@ async function change(db: Db, sellerId: number, id: number, sql: string, params:
     const m = (await tx.query<Member>(`select ${FIELDS} from members where seller_id = $1 and id = $2 and removed_at is null for update`, [sellerId, id])).rows[0];
     if (!m) throw new NotFoundError("No such person in your team");
     await tx.query(`update members set session_version = session_version + 1, ${sql} where id = $1`, [id, ...params]);
+    await tx.query(
+      `update invites v set cancelled_at = $2 where v.created_by = $1 and v.used_at is null and v.cancelled_at is null
+         and not exists (select 1 from members m where m.id = $1 and m.role = 'OWNER' and m.removed_at is null)`, [id, audit.at]);
     await appendAudit(tx, { actor: audit.actor, action: audit.action, entityType: "member", entityId: id, payload: audit.payload(m), at: audit.at });
   });
 }

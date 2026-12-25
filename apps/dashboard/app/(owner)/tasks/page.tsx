@@ -66,7 +66,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                         ? `MSMED limit: ${day(t.statutoryDueDate)}. Options: agree a date, offer part payment, or, once that date has passed, file a case on the MSME ODR portal; interest under s.16 runs from it.`
                         : "Options: agree a date, offer part payment, or stop supplying on credit until it is paid."}
                     </p>
-                    {"url" in t.whatsapp ? (
+                    <Only may="collect">{"url" in t.whatsapp ? (
                       <p style={{ marginTop: 10 }}>
                         <a className="button" href={t.whatsapp.url} target="_blank" rel="noreferrer">
                           Send on WhatsApp
@@ -84,7 +84,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                           {t.whatsapp.blocked !== "opted_out" && <Link href="/buyers">Buyers</Link>}
                         </p>
                       )
-                    )}
+                    )}</Only>
                   </div>
                   <Only may="collect"><form action={markDone} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                     <input type="hidden" name="id" value={t.reminderId} />

@@ -1,9 +1,10 @@
 "use server";
 import { API_URL } from "./api";
 import { getLabels } from "./lang";
+import { redirect } from "next/navigation";
 import { startSession } from "./session";
 
-export interface AccountState { error?: string; values?: Record<string, string>; recoveryCode?: string; reset?: string }
+export interface AccountState { error?: string; values?: Record<string, string>; recoveryCode?: string; reset?: string; reviewTeam?: boolean }
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
 async function send<T>(path: string, body: unknown): Promise<{ data?: T; error?: string }> {
@@ -39,8 +40,18 @@ export async function recover(state: AccountState, fd: FormData): Promise<Accoun
     return r.data ? { reset: r.data.reset } : { error: r.error, values: { code: text(fd, "code") } };
   }
   if (text(fd, "pin") !== text(fd, "pin2")) return { error: t("The two PINs are different."), reset: state.reset };
-  const r = await send<{ token: string; recoveryCode: string }>("/api/owner/recover/pin", { reset: state.reset, pin: text(fd, "pin") });
+  const r = await send<{ token: string; recoveryCode: string; reviewTeam: boolean }>("/api/owner/recover/pin", { reset: state.reset, pin: text(fd, "pin") });
   if (!r.data) return { error: r.error, reset: state.reset };
   await startSession(r.data.token);
-  return { recoveryCode: r.data.recoveryCode };
+  return { recoveryCode: r.data.recoveryCode, reviewTeam: r.data.reviewTeam };
+}
+
+export async function join(_: AccountState, fd: FormData): Promise<AccountState> {
+  const { t } = await getLabels();
+  const values = Object.fromEntries(["code", "invite", "name", "phone"].map((k) => [k, text(fd, k)]));
+  if (text(fd, "pin") !== text(fd, "pin2")) return { error: t("The two PINs are different."), values };
+  const r = await send<{ token: string }>("/api/owner/join", { ...values, pin: text(fd, "pin") });
+  if (!r.data) return { error: r.error, values };
+  await startSession(r.data.token);
+  redirect("/");
 }

@@ -24,9 +24,12 @@ export interface Registration {
 
 // No 0/O or 1/I/L, so it can be copied from paper. 20 characters is about 99 bits.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const newRecoveryCode = () =>
-  Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")).join("-");
-const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** Groups of five, joined by dashes. Two groups are about 49 bits, four about 99. */
+export const randomCode = (groups: number) =>
+  Array.from({ length: groups }, () => Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")).join("-");
+const newRecoveryCode = () => randomCode(4);
+/** How a code is compared: capitals and digits only, however it was typed. */
+export const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** Longer than the demo PINs, because anyone on the internet can try a registered business. */
 export function checkNewPin(pin: string) {
@@ -61,12 +64,15 @@ export async function checkRecoveryCode(db: Db, code: string, recoveryCode: stri
   const row = (await db.query<{ id: number; recovery_hash: string | null; version: number }>(
     "select id::int, recovery_hash, session_version as version from sellers where code = $1 and owner_pin_hash is not null", [code.trim().toUpperCase()],
   )).rows[0];
-  const ok = verifyPin(plain(recoveryCode), row?.recovery_hash ?? hashPin("not-a-real-code"));
+  const ok = verifyPin(plain(recoveryCode), row?.recovery_hash ?? null);
   return row?.recovery_hash && ok ? { sellerId: row.id, version: row.version } : null;
 }
 
-/** Sets the new PIN once per recovery link, ends other sign-ins, and replaces the recovery code. */
-export async function resetPin(db: Db, sellerId: number, version: number, pin: string, at: Date): Promise<{ recoveryCode: string }> {
+/**
+ * Sets the new PIN once per recovery link and replaces the recovery code. Whoever had the old PIN could have added people,
+ * so everyone is signed out, open invites end, and other owners become viewers until the owner who registered restores them.
+ */
+export async function resetPin(db: Db, sellerId: number, version: number, pin: string, at: Date): Promise<{ recoveryCode: string; reviewTeam: boolean }> {
   checkNewPin(pin);
   const recoveryCode = newRecoveryCode();
   return db.transaction(async (tx) => {
@@ -76,8 +82,14 @@ export async function resetPin(db: Db, sellerId: number, version: number, pin: s
       [sellerId, version, hashPin(pin), hashPin(plain(recoveryCode))],
     )).rows[0];
     if (!row) throw new RuleError("This recovery link was already used. Start again.");
-    await appendAudit(tx, { actor: `owner:${row.code}`, action: "owner.pin_reset", entityType: "seller", entityId: sellerId, payload: {}, at });
-    return { recoveryCode };
+    const demoted = (await tx.query<{ id: number }>(
+      "select id::int from members where seller_id = $1 and role = 'OWNER' and removed_at is null order by id for update", [sellerId])).rows.map((m) => m.id);
+    const team = await tx.query(
+      `update members set session_version = session_version + 1, role = case when role = 'OWNER' then 'VIEWER' else role end
+        where seller_id = $1 and removed_at is null returning id`, [sellerId]);
+    await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and used_at is null and cancelled_at is null", [sellerId, at]);
+    await appendAudit(tx, { actor: `owner:${row.code}`, action: "owner.pin_reset", entityType: "seller", entityId: sellerId, payload: { ownersNowViewers: demoted }, at });
+    return { recoveryCode, reviewTeam: team.rows.length > 0 };
   });
 }
 

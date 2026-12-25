@@ -69,7 +69,7 @@ export async function setOwnerPin(db: Db, sellerId: number, pin: string, ownerNa
 export async function ownerLogin(db: Db, code: string, pin: string): Promise<OwnerProfile | null> {
   const r = await db.query<ProfileRow>(`${PROFILE_SQL} where code = $1`, [code.trim().toUpperCase()]);
   const row = r.rows[0];
-  const ok = verifyPin(pin, row?.owner_pin_hash ?? hashPin("not-a-real-pin"));
+  const ok = verifyPin(pin, row?.owner_pin_hash ?? null);
   return row && ok ? toProfile(row) : null;
 }
 

@@ -55,9 +55,9 @@ const PLAN: Record<string, string> = {
   "POST /briefing/generate": "oa", "POST /briefing/schedule": "o",
   "GET /credit": "oav", "POST /credit/:code": "o",
   "GET /settings": "oav", "GET /integrations": "oav", "GET /setup": "oav", "POST /settings": "o", "POST /setup": "o", "POST /setup/preview": "o", "POST /email": "o",
-  "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /recovery-code": "o",
+  "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /team/invites": "o", "POST /team/invites/:id/cancel": "o", "POST /recovery-code": "o",
 };
-const OPEN = ["POST /login", "GET /register", "POST /register", "POST /recover", "POST /recover/pin"];
+const OPEN = ["POST /login", "GET /register", "POST /register", "POST /recover", "POST /recover/pin", "POST /join"];
 
 it("states who may use every route there is", () => {
   const real = [...new Set(app.routes.filter((r) => r.path.startsWith("/api/owner/") && r.method !== "ALL").map((r) => `${r.method} ${r.path.slice("/api/owner".length)}`))].sort();
@@ -191,4 +191,19 @@ it("keeps read notifications per person", async () => {
   await call("VIEWER", "POST", "/notices/read", { keys: [key], read: true });
   const read = async (who: string) => (await call(who, "GET", "/notices")).body.items.find((i: any) => i.key === key).read;
   expect([await read("VIEWER"), await read("OWNER"), await read("COLLECTIONS")]).toEqual([true, false, false]);
+});
+
+it("gives buyer links only to people who send them", async () => {
+  const token = "Abcdef_123456-xy";
+  await db.query("update buyers set pay_token = $2, whatsapp_opt_in = true where seller_id = $1", [seller, token]);
+  await db.query(
+    `insert into reminder_messages (seller_id, buyer_id, channel, language, tone, body, invoice_ids, provider, sent_at, sent_on, checks)
+     select $1, id, 'SMS', 'en', 'FRIENDLY', 'Pay: http://test/b/${token} Stop: http://test/stop/${token}', '{}', 'mock', now(), '2026-12-24', '{}' from buyers where seller_id = $1`, [seller]);
+  const seen = async (who: string) => {
+    const all = [];
+    for (const path of ["/messages", "/tasks", "/whatsapp", "/buyers/B1", "/search?q=Mehta", "/recovery"]) all.push(JSON.stringify((await call(who, "GET", path)).body));
+    return all.join().includes(token);
+  };
+  expect([await seen("OWNER"), await seen("COLLECTIONS"), await seen("ACCOUNTANT"), await seen("VIEWER")]).toEqual([true, true, false, false]);
+  expect((await call("VIEWER", "GET", "/messages")).body.messages[0].body).toBe("Pay: http://test/b/hidden Stop: http://test/stop/hidden");
 });

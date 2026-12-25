@@ -77,9 +77,9 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | 1 | M54 | [Prove the prediction](docs/09-business-platform-plan.md#m54) | M8 | feat/m54-prediction-check | Ready for review. Real data pending |
 | 2 | M53 step 1 | [Email, one real call, Razorpay test mode](docs/09-business-platform-plan.md#m53) | Deployed API, provider accounts | feat/m53-email | Email ready for review, one live email received. Delivery reports, call and Razorpay need the deployed API |
 | 3 | M55 | [The cash cycle story](docs/09-business-platform-plan.md#m55) | M12 | feat/m55-cash-cycle | Ready for review |
-| 4 | M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 for one question | feat/m51-onboarding | Ready for review. Follow-up question waits for M49 |
+| 4 | M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 for one question | feat/m51-onboarding | Ready for review |
 | 5 | M49 | [Members and roles](docs/09-business-platform-plan.md#m49) | M46 | feat/m49-members | Ready for review |
-| 6 | M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | Open | Proposed |
+| 6 | M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | feat/m50-invites | Ready for review |
 | 7 | M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
 | 8 | M53 step 2 | [WhatsApp and per-business payments](docs/09-business-platform-plan.md#m53) | Business verification | Open | Proposed |
 

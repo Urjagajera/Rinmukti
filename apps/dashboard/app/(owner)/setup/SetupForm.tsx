@@ -23,7 +23,7 @@ function read(form: HTMLFormElement): SetupAnswers {
     udyamNumber: text("udyamNumber") || undefined, creditDays: whole("creditDays"), typicalBill: whole("typicalBill"),
     writtenTerms: text("writtenTerms") === "" ? undefined : text("writtenTerms") === "yes",
     hours: text("start") && text("end") ? { start: text("start"), end: text("end") } : undefined,
-    workingDays: days.length ? days : undefined, language: text("language") || undefined, books: text("books") || undefined,
+    workingDays: days.length ? days : undefined, language: text("language") || undefined, books: text("books") || undefined, followUp: text("followUp") || undefined,
   };
   return Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as SetupAnswers;
 }
@@ -79,6 +79,7 @@ export function SetupForm({ start, business, approved, preview, approve }: Props
         <div className="pair"><label>From<input type="time" name="start" defaultValue={start.hours?.start} /></label><label>Until<input type="time" name="end" defaultValue={start.hours?.end} /></label></div>
         <div role="group" aria-label="Working days" className="days">{WEEKDAYS.map((name, d) => <label key={name}><input type="checkbox" name="day" value={d} defaultChecked={start.workingDays?.includes(d)} />{name}</label>)}</div>
         {select("language", "Language for new buyers", [["en", "English"], ["hi", "Hindi"], ["gu", "Gujarati"]], start.language)}
+        {select("followUp", "Who calls buyers about late bills?", [["ME", "I do"], ["TEAM", "Someone in my team"]], start.followUp)}
       </fieldset>
       <button type="submit" disabled={busy}>{busy ? "Working…" : "See my rules"}</button>
     </form>

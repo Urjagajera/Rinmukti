@@ -49,7 +49,7 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
           <input name="code" required autoComplete="username" style={{ width: "100%", marginTop: 4, textTransform: "uppercase" }} />
         </label>
         <label>
-          {t("Your mobile number, if an owner added you")}
+          {t("Your mobile number, if you joined a team")}
           <input name="phone" type="tel" maxLength={20} autoComplete="tel-national" style={{ width: "100%", marginTop: 4 }} />
         </label>
         <label>
@@ -57,7 +57,7 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
           <input name="pin" type="password" inputMode="numeric" required autoComplete="current-password" style={{ width: "100%", marginTop: 4 }} />
         </label>
         <button type="submit">{t("Sign in")}</button>
-        <p className="signin-links"><Link href="/recover">{t("Forgot your PIN?")}</Link>{open && <Link href="/register">{t("Register a business")}</Link>}</p>
+        <p className="signin-links"><Link href="/recover">{t("Forgot your PIN?")}</Link><Link href="/join">{t("Join with an invite")}</Link>{open && <Link href="/register">{t("Register a business")}</Link>}</p>
       </form>
     </SignInShell>
   );

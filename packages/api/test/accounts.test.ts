@@ -118,3 +118,21 @@ it("gives a signed-in owner a new recovery code only with the PIN", async () => 
   expect(JSON.stringify((await db.query("select payload from audit_log")).rows)).not.toContain(made.body.recoveryCode);
   expect((await verifyAuditLog(db)).ok).toBe(true);
 });
+
+it("shuts out whoever used the old PIN when the owner recovers", async () => {
+  const made = (await call("/api/owner/register", { body: business("TAKEN") })).body;
+  const add = (role: string, phone: string) => call("/api/owner/team", { token: made.token, body: { name: "Some One", phone, role, pin: "482913" } });
+  await add("OWNER", "9876500011");
+  await add("ACCOUNTANT", "9876500012");
+  const enter = async (phone: string) => (await call("/api/owner/login", { body: { code: "TAKEN", phone, pin: "482913" } })).body.token;
+  const [intruder, accountant] = [await enter("9876500011"), await enter("9876500012")];
+  const invite = (await call("/api/owner/team/invites", { token: made.token, body: { role: "OWNER" } })).body.code;
+
+  const { reset } = (await call("/api/owner/recover", { body: { code: "TAKEN", recoveryCode: made.recoveryCode } })).body;
+  const done = (await call("/api/owner/recover/pin", { body: { reset, pin: "582017" } })).body;
+  expect(done.reviewTeam).toBe(true);
+  for (const token of [intruder, accountant]) expect((await call("/api/owner/me", { token })).status).toBe(401);
+  expect((await call("/api/owner/me", { token: await enter("9876500011") })).body.role).toBe("VIEWER");
+  expect((await call("/api/owner/me", { token: await enter("9876500012") })).body.role).toBe("ACCOUNTANT");
+  expect((await call("/api/owner/join", { body: { code: "TAKEN", invite, name: "Some One", phone: "9876500013", pin: "739104" } })).body.error).toBe("invite");
+});

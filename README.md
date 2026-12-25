@@ -600,7 +600,8 @@ After registering, the owner answers a short set of questions at **Set up your b
 - **First buyer.** **Add bill** can create a buyer with the first bill. The same firm typed again is refused with a pointer to the saved one.
 - **Changing it later.** Everything is under **Settings**, including the credit cut-offs that used to be fixed. The defaults give the same credit results as before. Answering the setup again replaces the reminder schedule when credit days are given.
 - **Language.** New buyers now get English unless the business or the file says otherwise. Before, they got Gujarati. Saved buyers do not change.
-- **Not asked yet.** Who follows up on payments waits for team logins in M49. The setup page is in English only.
+- **Who calls buyers.** When someone in the team does, the Team page suggests inviting them as Collections. Nobody is invited automatically.
+- **Known limit.** The setup page is in English only.
 
 Run `npm test -- setup.test.ts`. It sets up a textile maker, a parts trader and a service firm and compares their rules.
 
@@ -624,7 +625,23 @@ Open **Team** as an owner to give each person their own sign-in. They use the bu
 - **Who did it.** The audit log names the person for every change. Older entries keep the business name only.
 - **Changes count at once.** A new role, a reset PIN or a removal ends that person's sign-ins and nobody else's. The owner who registered cannot be removed, and nobody can change or remove themselves, so there is always an owner.
 - **Notifications** are marked as read per person.
+- **Buyer payment links** are shown only to owners and Collections. Whoever holds one can promise a date or raise a dispute as that buyer.
+- **After a PIN recovery** everyone is signed out, open invites end and other owners become viewers until the owner who registered restores them. Someone who had the old PIN could have added people.
 
-**Known limits.** Mobile numbers are not verified. The owner sets the starter PIN and has to pass it on, which M50 invites will replace. Wrong-PIN limits are kept in memory per server. Roles are fixed.
+**Known limits.** Mobile numbers are not verified. Wrong-PIN limits are kept in memory per server. Roles are fixed.
 
 Run `npm test -- members.test.ts`. It checks every route for every role against a table written from the plan.
+
+## M50 Invites
+
+On **Team**, an owner picks a role and gets a link and a short code to send from their own WhatsApp or email. Rinmukti sends nothing. The person opens the link, or **Join with an invite** on the sign-in page, and gives their own name, mobile number and PIN. Restart the API for the M50 migration. A hosted database needs `npm run db:migrate`.
+
+- **One use, three days.** An owner can cancel an open invite. A business can have 20 open at a time.
+- **The role is fixed by the invite.** The person joining cannot change it.
+- **The code is shown once.** The database keeps only a hash made with the server's `AUTH_SECRET`, so changing that secret ends open invites. In the link the code comes after the `#`, which browsers do not send to servers.
+- **Guessing.** A wrong, used, expired or cancelled code gets the same answer, and ten wrong tries on a business pause joining it for 10 minutes. Sign-in is not affected.
+- **An owner who is removed or loses the role** takes their open invites with them.
+
+**Known limits.** Whoever has the link can use it, so send it to one person. Mobile numbers are not verified. Someone could pause joining for a business by guessing wrong on purpose.
+
+Run `npm test -- invites.test.ts`.

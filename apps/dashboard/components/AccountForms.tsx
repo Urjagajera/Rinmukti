@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { recover, register } from "@/lib/accountActions";
+import { useActionState, useEffect, useState } from "react";
+import { join, recover, register } from "@/lib/accountActions";
 import { translator, type Lang } from "@/lib/i18n";
 
 /** Shown once. Leaving needs a tick, so it is not clicked away by habit. */
@@ -57,7 +57,7 @@ export function RegisterForm({ lang }: { lang: Lang }) {
 export function RecoverForm({ lang }: { lang: Lang }) {
   const t = translator(lang);
   const [state, submit, busy] = useActionState(recover, {});
-  if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang}/>;
+  if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang} next={state.reviewTeam ? "/team?done=recovered" : "/"}/>;
   return <form action={submit} className="account-form" key={state.reset ? "pin" : "code"}>
     <div><h2>{state.reset ? t("Choose a new PIN") : t("Reset your PIN")}</h2>
       <p className="sub">{state.reset ? t("This works once, for 15 minutes. Other devices are signed out.") : t("Use the recovery code you wrote down when you registered.")}</p></div>
@@ -68,5 +68,36 @@ export function RecoverForm({ lang }: { lang: Lang }) {
     </>}
     <button type="submit" disabled={busy}>{busy ? t("Working…") : state.reset ? t("Save new PIN") : t("Continue")}</button>
     <p className="signin-links">{state.reset ? <a href="/recover">{t("Reset your PIN")}</a> : <Link href="/login">{t("Back to sign in")}</Link>}</p>
+  </form>;
+}
+
+/** The invite link carries both codes after the #, which browsers never send to a server, so they stay out of logs and link previews. */
+export function JoinForm({ lang }: { lang: Lang }) {
+  const t = translator(lang);
+  const [state, submit, busy] = useActionState(join, {});
+  const [link, setLink] = useState<{ code?: string; invite?: string }>({});
+  useEffect(() => {
+    const read = () => {
+      const [code, invite] = window.location.hash.slice(1).split(".");
+      if (code && invite) setLink({ code, invite });
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const v: Record<string, string | undefined> = state.values ?? link;
+  return <form action={submit} className="account-form" key={JSON.stringify(v)}>
+    <div><h2>{t("Join your team")}</h2><p className="sub">{t("Use the invite an owner sent you. You choose your own PIN.")}</p></div>
+    {state.error && <div role="alert" className="banner critical">{state.error}</div>}
+    <div className="pair">
+      <label>{t("Business code")}<input name="code" required minLength={2} maxLength={20} autoComplete="off" style={{ textTransform: "uppercase" }} defaultValue={v.code}/></label>
+      <label>{t("Invite code")}<input name="invite" required maxLength={40} autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX" style={{ textTransform: "uppercase" }} defaultValue={v.invite}/></label>
+    </div>
+    <label>{t("Your name")}<input name="name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={v.name}/></label>
+    <label>{t("Your mobile number")}<input name="phone" type="tel" required maxLength={20} autoComplete="tel-national" placeholder={t("10-digit number")} defaultValue={v.phone}/>
+      <span className="hint">{t("You sign in with it.")}</span></label>
+    <NewPin lang={lang}/>
+    <button type="submit" disabled={busy}>{busy ? t("Working…") : t("Join")}</button>
+    <p className="signin-links"><Link href="/login">{t("Back to sign in")}</Link></p>
   </form>;
 }
