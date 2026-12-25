@@ -46,11 +46,12 @@ export interface ImportOptions {
 }
 
 const HEADER_SEARCH_ROWS = 30;
-const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, " ").replace(/\b(in\s+)?(rs|inr)\b\.?\s*$/, "").replace(/[^a-z0-9]/g, "");
+/** A column heading as letters and digits only, without units in brackets. */
+export const columnName = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, " ").replace(/\b(in\s+)?(rs|inr)\b\.?\s*$/, "").replace(/[^a-z0-9]/g, "");
 
 /** Guesses which column holds what; each column is used once. */
 export function guessMapping(headers: string[]): ImportMapping {
-  const names = headers.map(norm);
+  const names = headers.map(columnName);
   const candidates: Array<{ rank: number; field: ImportField; col: number }> = [];
   for (const field of IMPORT_FIELDS) {
     names.forEach((n, col) => {
@@ -110,7 +111,7 @@ export function parseLooseDate(raw: string, order: DateOrder = "dmy"): string | 
 }
 
 /** Day first, as in India, unless the column can only be month first (a second part above 12, never a first). */
-function dateOrder(values: string[]): DateOrder {
+export function dateOrder(values: string[]): DateOrder {
   let dayFirst = false;
   let monthFirst = false;
   for (const v of values) {
@@ -175,7 +176,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function parseTable(rows: string[][], headerIndex: number, mapping: ImportMapping, options: ImportOptions): ParsedTable {
   const headers = rows[headerIndex] ?? [];
   const body = rows.slice(headerIndex + 1);
-  const names = headers.map(norm);
+  const names = headers.map(columnName);
   const statusCol = names.indexOf("invoicestatus");
   const currencyCol = names.findIndex(h => h === "currencycode" || h === "currency");
   const voucherCol = names.findIndex(h => h === "vouchertype" || h === "vchtype");
@@ -195,9 +196,9 @@ export function parseTable(rows: string[][], headerIndex: number, mapping: Impor
     const rowNumber = headerIndex + i + 2;
     const raw = Object.fromEntries(r.map((c, k) => [headers[k]?.trim() || `Column ${k + 1}`, c]));
     const problems: string[] = [];
-    const status = norm(r[statusCol] ?? "");
+    const status = columnName(r[statusCol] ?? "");
     const currency = (r[currencyCol] ?? "").trim().toUpperCase();
-    const voucher = norm(r[voucherCol] ?? "");
+    const voucher = columnName(r[voucherCol] ?? "");
     if (currency && !["INR", "₹", "RS", "RS."].includes(currency)) problems.push("Only INR invoices can be imported");
     if (voucher && !["sales", "salesinvoice", "sale"].includes(voucher)) problems.push("Export sales invoices only");
     if (status && !["sent","overdue","partiallypaid","paid","unpaid","open","viewed","due"].includes(status))

@@ -44,8 +44,9 @@ async function balanceToday(db: Db, sellerId: number, b: { id: number; amount: n
     `select coalesce(sum(p.amount), 0)::text as total from invoice_payments p join invoices i on i.id = p.invoice_id
       where i.seller_id = $1 and p.paid_on <= $3::date
         and (p.paid_on > $2::date
-             -- Confirmed online later on the same day, so not in the balance the owner typed.
-             or (p.paid_on = $2::date and p.source = 'gateway'
+             -- Online or cash, recorded later on the same day, so not in the balance the owner typed. A bank deposit of
+             -- that day is left out: the balance they read off the bank may already hold it.
+             or (p.paid_on = $2::date and p.source in ('gateway', 'cash')
                  and p.created_at > (select created_at from cash_balances where id = $4)))`,
     [sellerId, b.asOf, today, b.id],
   )).rows[0]!.total);

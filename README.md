@@ -65,7 +65,8 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 | `apps/dashboard` | MSME owner dashboard (Next.js) |
 
 ## Payments: paid only when the gateway confirms
-- An invoice becomes paid **only** from a signature-verified gateway event. No screen or API can mark it paid.
+- An online payment counts **only** from a signature-verified gateway event. Nothing a buyer does or says can mark a bill paid.
+- Cash and bank deposits are recorded by the business itself, from money it holds or its own bank statement ([M58](#m58-cash-bank-transfers-and-bank-statements)).
 - Gateways deliver webhooks at least once, so:
   - each event id is processed once (a repeat gets `duplicate_event`);
   - each gateway payment id is posted once, even inside a different event (`duplicate_payment`);
@@ -662,3 +663,27 @@ Run `npm test -- invites.test.ts`.
 - **Empty business.** The owner's tour starts at the three setup steps instead of the figures.
 
 The steps are in `apps/dashboard/lib/tour.ts`.
+
+## M58 Cash, bank transfers and bank statements
+
+For money that did not come through a payment link. Owners and accountants can record it. Restart the API for the M58 migration. A hosted database needs `npm run db:migrate`.
+
+**One payment.** Open a bill, then **Record a payment**. The form shows what is owed now, this payment and what is left. The person must confirm they have the cash, or see the money in the bank account. A bank payment needs its UTR or cheque number.
+
+**A bank statement.** Payments & reminders, then **Match a bank statement**. It reads the Excel or CSV file from net banking and saves nothing until you confirm. [Example file](apps/dashboard/public/samples/bank-statement.csv).
+
+| Group | When |
+|---|---|
+| Ready to confirm | The description has one bill number, or one buyer who owes exactly this amount on one bill |
+| Please check | Several bills, more than is owed, only the amount fits, a name and bill number that disagree, a payout from a payment company, or money that may already be counted |
+| Already recorded | The same line from an earlier file, the same UTR and amount typed on a bill, or an online payment |
+
+- **Never counted twice.** A statement line, a form and a gateway payment can each be recorded once. The amounts and dates are read from the file again when you confirm, not taken from the browser. A likely repeat asks first.
+- **Open payment links.** A link still charging the old balance is stopped before the payment is saved. If it cannot be stopped, nothing is saved.
+- **Everything agrees.** The bill, buyer, cash forecast, installments, promises, risk and reminders update together. A settled bill has its planned reminders and calls cancelled. A promise counts as kept when the bank date was in time, even if the statement came later.
+- **Undo.** Needs a reason. The balance, promise and reminders go back, and the payment stays on the bill with who undid it, when and why. Both steps are in the audit log. Calls that were cancelled are not booked again.
+- **Money left over** after its bills are paid stays on the payment as not used. To use it, undo the payment and match it again.
+
+Not built: choosing columns by hand when a bank's headings are not recognised, PDF statements, and direct bank connections.
+
+Rules are in `packages/core/src/bankStatement.ts`, and recording and undo in `packages/db/src/offlinePayments.ts`.

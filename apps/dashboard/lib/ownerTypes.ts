@@ -112,12 +112,16 @@ export interface OwnerTask {
   whatsapp: { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" };
 }
 
+/** Where recorded money came from. */
+export const SOURCE_LABEL = { gateway: "Online", cash: "Cash", bank: "Bank transfer or cheque", books_import: "From your books" } as const;
+
 export interface PaymentRow {
+  invoiceId: number;
   paidOn: string;
   invoiceNumber: string;
   buyerName: string;
   amount: number;
-  source: "books_import" | "gateway";
+  source: keyof typeof SOURCE_LABEL;
   receiptNo: string | null;
   receiptToken: string | null;
 }

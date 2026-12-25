@@ -12,6 +12,8 @@ import { NotFoundError, RuleError } from "./errors";
 import { importInvoices } from "./invoiceImport";
 import { scoreOpenInvoices } from "./invoices";
 import { loadSellerSettings } from "./loadSettings";
+import { lockBusiness } from "./lockBusiness";
+import { lockOpenLinks, stopOpenLinks } from "./paymentLinks";
 import type { PaymentGateway } from "./payments";
 
 export interface NewBill {
@@ -110,13 +112,8 @@ export async function correctBill(
   if (reason.length < 3) throw new RuleError("Say why the bill is changing (at least 3 characters).");
   if (to.dueDate < to.invoiceDate) throw new RuleError("The due date is before the bill date.");
   return db.transaction(async (tx) => {
-    const liveLinks = async () => (await tx.query<{ id: number; provider: string; ref: string | null }>(
-      `select id, provider, provider_link_id as ref from invoice_payment_links
-        where seller_id = $1 and $2::bigint = any(invoice_ids) and status in ('created', 'partially_paid') and expires_at > $3
-        order by id for update`,
-      [sellerId, id, at],
-    )).rows;
-    await liveLinks(); // links before the bill, the same order as a payment confirmation, so the two cannot deadlock
+    await lockBusiness(tx, sellerId);
+    await lockOpenLinks(tx, sellerId, [id], at); // links before the bill
     const locked = await tx.query("select 1 from invoices where id = $1 and seller_id = $2 for update", [id, sellerId]);
     if (!locked.rows.length) throw new NotFoundError("No such bill");
     const bill = await getOwnerBill(tx, sellerId, id);
@@ -131,18 +128,7 @@ export async function correctBill(
     if (JSON.stringify(before) === JSON.stringify(after)) return { changed: false };
 
     if (Math.round(before.amount * 100) !== Math.round(after.amount * 100)) {
-      // A link the buyer already opened still charges the old amount, so it is stopped at the gateway first.
-      for (const link of await liveLinks()) {
-        if (!link.ref || (link.provider !== gateway.name && link.provider !== "mock")) {
-          throw new RuleError("The buyer is opening a payment link right now. Try again in a few minutes.");
-        }
-        try {
-          if (link.provider === gateway.name) await gateway.cancelLink(link.ref);
-        } catch {
-          throw new RuleError("The buyer has an open payment link that could not be stopped. They may be paying now. Check Payments, then try again.");
-        }
-        await tx.query("update invoice_payment_links set status = 'cancelled', updated_at = $2 where id = $1", [link.id, at]);
-      }
+      await stopOpenLinks(tx, gateway, sellerId, [id], at);
     }
 
     // Goods counted as accepted on the bill date move with it; a later acceptance date stays.

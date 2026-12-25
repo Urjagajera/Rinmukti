@@ -7,7 +7,7 @@ import { API_URL } from "@/lib/api";
 import { inr, ist } from "@/lib/format";
 import { mayI } from "@/lib/me";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
-import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
+import { LANG_LABEL, SOURCE_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
 /** What happened to one reminder, and what to do about it. Simulated must never look like sent. */
 function deliveryState(m: MessageRow): { level: string; label: string; next?: string } {
@@ -54,9 +54,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           <h1>Payments and reminders</h1>
           <p className="sub">Money received, and what happened to each reminder. SMS and WhatsApp are simulated.</p>
         </div>
-        <Only may="collect"><form action={runNow}>
-          <button type="submit">Send due reminders now</button>
-        </form></Only>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Only may="bills"><Link className="button ghost" href="/activity/statement">Match a bank statement</Link></Only>
+          <Only may="collect"><form action={runNow}>
+            <button type="submit">Send due reminders now</button>
+          </form></Only>
+        </div>
       </div>
       {sp.error && <div className="banner critical">{sp.error}</div>}
       {sp.setup === "needed" && <div className="banner warning">Nothing was sent. <Link href="/setup">Approve your rules</Link> first, then reminders can go out.</div>}
@@ -96,7 +99,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                   <td style={{ whiteSpace: "nowrap" }}>{day(p.paidOn)}</td>
                   <td>
                     {p.buyerName}
-                    <div className="hint">{p.invoiceNumber}</div>
+                    <div className="hint"><Link href={`/receivables/${p.invoiceId}`}>{p.invoiceNumber}</Link></div>
                   </td>
                   <td className="num">{inr(p.amount)}</td>
                   <td>
@@ -112,7 +115,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                         )}
                       </>
                     ) : (
-                      <span className="hint">From your books</span>
+                      <span className="hint">{SOURCE_LABEL[p.source]}</span>
                     )}
                   </td>
                 </tr>

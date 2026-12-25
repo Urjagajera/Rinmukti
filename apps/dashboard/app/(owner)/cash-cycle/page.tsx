@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AmountBars, day } from "@/components/owner";
 import { inr, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
-import type { CashCycle } from "@/lib/ownerTypes";
+import { SOURCE_LABEL, type CashCycle } from "@/lib/ownerTypes";
 import type { BeforePayment, CashStory } from "../../../../../packages/db/src/cashStory";
 
 const monthName = (iso: string, last: boolean) =>
@@ -87,14 +87,14 @@ export default async function CashCyclePage() {
           <table>
             <thead><tr><th>Paid</th><th>Bill</th><th className="num">Amount</th><th>Last thing before it</th></tr></thead>
             <tbody>{story.recent.map((r, n) => <tr key={n}>
-              <td data-label="Paid">{day(r.paidOn)}<div className="hint">{r.source === "gateway" ? "Online" : "From your books"}</div></td>
+              <td data-label="Paid">{day(r.paidOn)}<div className="hint">{SOURCE_LABEL[r.source]}</div></td>
               <td data-label="Bill"><Link href={`/receivables/${r.invoiceId}`}>{r.number}</Link><div className="hint"><Link href={`/buyers/${encodeURIComponent(r.buyerCode)}`}>{r.buyerName}</Link></div></td>
               <td data-label="Amount" className="num">{inr(r.amount)}</td>
               <td data-label="Last thing before it">{BEFORE[r.kind]}{r.actionOn && <div className="hint">{day(r.actionOn)}</div>}</td>
             </tr>)}</tbody>
           </table>
         </div>
-        <p className="hint">Payments from your books have a date but no time, so anything on the same day is not counted as coming first.</p>
+        <p className="hint">Payments that were not made online have a date but no time, so anything on the same day is not counted as coming first.</p>
       </>}
     </>
   );

@@ -93,7 +93,7 @@ Proposed work after the core plan. Start accessibility and reliability work alon
 |---|---|---|---|---|---|
 | M56 | [Identity and session controls](docs/11-product-milestones.md#m56) | Pilot | M46, M49 for members | Open | Proposed |
 | M57 | [Delivery history, failures and retries](docs/11-product-milestones.md#m57) | Pilot | M36, M45, M53 step 1 for live tests | Open | Proposed |
-| M58 | [Bank reconciliation and offline payments](docs/11-product-milestones.md#m58) | Pilot | M10, M43, M49 for permissions | Open | Proposed |
+| M58 | [Bank reconciliation and offline payments](docs/11-product-milestones.md#m58) | Pilot | M10, M43, M49 for permissions | feat/m58-offline-payments | Ready for review |
 | M59 | [Buyer self-service and payment history](docs/11-product-milestones.md#m59) | Adoption | M10, M21, M23, M56 for history access | Open | Proposed |
 | M60 | [Statements, reports and accounting exports](docs/11-product-milestones.md#m60) | Adoption | M12, M42, M55, M58 for offline entries | Open | Proposed |
 | M61 | [Tally and Zoho synchronization](docs/11-product-milestones.md#m61) | Adoption | M28, M43, M58, provider access | Open | Proposed |

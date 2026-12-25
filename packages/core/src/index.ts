@@ -6,6 +6,7 @@ export * from "./settings";
 export * from "./setup";
 export * from "./roles";
 export * from "./tableImport";
+export * from "./bankStatement";
 export * from "./cashForecast";
 export { predictContact } from "./contactIntent";
 export * from "./whatsapp";

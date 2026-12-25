@@ -47,7 +47,7 @@ const PLAN: Record<string, string> = {
   "GET /tasks": "oacv", "GET /payments": "oacv", "GET /messages": "oacv", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
   "GET /voice": "oacv", "GET /whatsapp": "oacv", "POST /ask": "oacv",
-  "POST /bills": "oa", "POST /bills/:id/correct": "oa", "POST /invoices/scan": "oa", "POST /invoices/scan/review": "oa", "POST /invoices/preview": "oa", "POST /invoices/import": "oa",
+  "POST /bills": "oa", "POST /bills/:id/correct": "oa", "POST /bills/:id/payments": "oa", "POST /payments/:id/undo": "oa", "POST /payments/statement/preview": "oa", "POST /payments/statement": "oa", "POST /invoices/scan": "oa", "POST /invoices/scan/review": "oa", "POST /invoices/preview": "oa", "POST /invoices/import": "oa",
   "POST /buyers/:code/contact": "oac",
   "POST /reminders/run": "oc", "POST /tasks/:id/done": "oc", "POST /voice": "oc", "POST /whatsapp": "oc",
   "POST /proof": "oac", "POST /disputes/:id/review": "oac", "POST /installments/:id": "o",

@@ -15,10 +15,10 @@ const RECENT_SHOWN = 12;
 
 export async function getCashStory(db: Db, sellerId: number, asOf: string) {
   const rows = (await db.query<{
-    invoiceId: number; number: string; buyerCode: string; buyerName: string; amount: number; paidOn: string; source: "gateway" | "books_import";
+    invoiceId: number; number: string; buyerCode: string; buyerName: string; amount: number; paidOn: string; source: "gateway" | "books_import" | "cash" | "bank";
     kind: BeforePayment; actionOn: string | null;
   }>(
-    // A payment from the books has only a date, so only actions from before that day are certain to have come first.
+    // A payment that was not made online has only a date, so only actions from before that day are certain to have come first.
     `with paid as (
        select p.id, p.invoice_id, p.amount, p.paid_on, p.source::text as source, i.invoice_number, b.buyer_code, b.name,
               coalesce(g.paid_at, p.paid_on::timestamp at time zone 'Asia/Kolkata') as moment

@@ -22,3 +22,10 @@ export function ist(iso: string, withDate = true) {
     hour12: false,
   });
 }
+
+/** To the paisa when there are any: for recording money, where a rounded figure would be wrong. */
+export const inrExact = (n: number) =>
+  `₹${n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/** Today in India, as YYYY-MM-DD. */
+export const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });

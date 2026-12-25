@@ -15,6 +15,7 @@ export * from "./invoicePayments";
 export * from "./owner";
 export * from "./buyerProfile";
 export * from "./ownerBills";
+export * from "./offlinePayments";
 export * from "./agenda";
 export * from "./accounts";
 export * from "./members";

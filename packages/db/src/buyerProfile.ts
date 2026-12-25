@@ -44,7 +44,7 @@ export async function getBuyerProfile(db: Db, sellerId: number, code: string, to
               invoice_number as bill, amount, id from invoices where buyer_id = $1
        union all
        select coalesce(${ist("g.paid_at")}, p.paid_on::text), 'payment',
-              case p.source when 'gateway' then 'Paid online, receipt ' || g.receipt_no else 'Recorded from your books' end, i.invoice_number, p.amount, p.id
+              case p.source when 'gateway' then 'Paid online, receipt ' || g.receipt_no when 'cash' then 'Cash' when 'bank' then 'Bank transfer or cheque' else 'Recorded from your books' end, i.invoice_number, p.amount, p.id
          from invoice_payments p join invoices i on i.id = p.invoice_id left join invoice_gateway_payments g on g.id = p.gateway_payment_id
         where i.buyer_id = $1
        union all

@@ -8,7 +8,7 @@
  * - completeOwnerTask: closes an escalation step with a note (audited).
  * - getOwnerPayments / getOwnerMessages: recent money in and reminder messages out.
  *
- * Money in is only what was recorded from the books or confirmed by the gateway (M10).
+ * Money in is only what was recorded from the books, confirmed by the gateway (M10), or recorded as cash or a bank deposit (M58).
  */
 import type { Db } from "./client";
 import { expectedTotal, loadCashBills } from "./cashBills";
@@ -356,21 +356,22 @@ export async function completeOwnerTask(
 }
 
 export interface OwnerPaymentRow {
+  invoiceId: number;
   paidOn: string;
   invoiceNumber: string;
   buyerName: string;
   amount: number;
-  source: "books_import" | "gateway";
+  source: "books_import" | "gateway" | "cash" | "bank";
   receiptNo: string | null;
   receiptToken: string | null;
 }
 
 export async function getOwnerPayments(db: Db, sellerId: number, limit = 50): Promise<OwnerPaymentRow[]> {
   const r = await db.query<{
-    paid_on: string; invoice_number: string; name: string; amount: string; source: "books_import" | "gateway";
+    invoice_id: number; paid_on: string; invoice_number: string; name: string; amount: string; source: "books_import" | "gateway" | "cash" | "bank";
     receipt_no: string | null; receipt_token: string | null;
   }>(
-    `select p.paid_on::text, i.invoice_number, b.name, p.amount::text, p.source::text as source,
+    `select i.id::int as invoice_id, p.paid_on::text, i.invoice_number, b.name, p.amount::text, p.source::text as source,
             g.receipt_no, g.receipt_token
        from invoice_payments p
        join invoices i on i.id = p.invoice_id join buyers b on b.id = i.buyer_id
@@ -380,6 +381,7 @@ export async function getOwnerPayments(db: Db, sellerId: number, limit = 50): Pr
     [sellerId, limit],
   );
   return r.rows.map((x) => ({
+    invoiceId: x.invoice_id,
     paidOn: x.paid_on,
     invoiceNumber: x.invoice_number,
     buyerName: x.name,

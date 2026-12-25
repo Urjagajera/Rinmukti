@@ -1,8 +1,8 @@
 /**
  * M10: buyers pay invoices from the link in their reminder.
  *
- * The rule from M5 holds: nothing in the app can mark an invoice paid. A payment link is created at
- * the gateway for the invoices the buyer chose; only a signature-verified gateway event (handled in
+ * The rule from M5 holds: nothing a buyer does in the app can mark an invoice paid. (Cash and bank deposits
+ * are recorded by the business itself, see offlinePayments.ts.) A payment link is created at the gateway for the invoices the buyer chose; only a signature-verified gateway event (handled in
  * payments.ts) posts money, once per event and once per gateway payment. The money is allocated to
  * the chosen invoices, oldest due date first; anything above what is still due is kept as
  * unallocated credit for the seller to sort out, never silently dropped.
@@ -17,6 +17,7 @@ import { buyerDisputes } from "./disputes";
 import { listPlans } from "./installments";
 import { settlePromises } from "./promises";
 import { planInvoiceReminders } from "./reminders";
+import { lockBusiness } from "./lockBusiness";
 import { loadSellerSettings } from "./loadSettings";
 
 const PAYABLE = ["open", "part_paid", "promise_to_pay"];
@@ -234,6 +235,26 @@ export async function createInvoicePaymentLink(
   return { linkId, shortUrl: created.shortUrl, amountPaise, invoiceIds, reused: false };
 }
 
+/** Puts money on one bill, whichever way it came in. The caller holds the bill's lock and has checked what is owed. */
+export async function creditInvoice(
+  tx: Db, inv: { id: number; paise: number; settled: boolean }, paidOn: string,
+  from: { source: "gateway" | "cash" | "bank"; ref: string; gatewayPaymentId?: number; offlinePaymentId?: number },
+) {
+  await tx.query(
+    `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on, gateway_payment_id, offline_payment_id)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [inv.id, from.source, from.ref, inv.paise / 100, paidOn, from.gatewayPaymentId ?? null, from.offlinePaymentId ?? null],
+  );
+  await tx.query(
+    `update invoices set amount_paid = amount_paid + $2::numeric / 100,
+       status = case when $3 then 'paid'::invoice_status
+                     when status in ('disputed', 'promise_to_pay') then status else 'part_paid'::invoice_status end,
+       paid_on = case when $3 then $4::date else paid_on end, updated_at = now()
+     where id = $1`,
+    [inv.id, inv.paise, inv.settled, paidOn],
+  );
+}
+
 /**
  * Called by the webhook handler, inside its transaction, for a paid payment link.
  * Returns null when the link is not an invoice link.
@@ -246,6 +267,11 @@ export async function postInvoiceGatewayPayment(
   gatewayEventId: number,
   eventId: string,
 ): Promise<WebhookResult | null> {
+  const owner = (await tx.query<{ seller_id: number }>(
+    "select seller_id from invoice_payment_links where provider = $1 and provider_link_id = $2", [provider, providerLinkId],
+  )).rows[0];
+  if (!owner) return null;
+  await lockBusiness(tx, owner.seller_id);
   const link = (await tx.query<{ id: number; seller_id: number; buyer_id: number; invoice_ids: Array<number | string>; amount: string; code: string }>(
     `select l.id, l.seller_id, l.buyer_id, l.invoice_ids, l.amount_paise::text as amount, s.code
        from invoice_payment_links l join sellers s on s.id = l.seller_id
@@ -284,19 +310,7 @@ export async function postInvoiceGatewayPayment(
     if (paise <= 0) continue;
     remaining -= paise;
     const settled = paise === owed;
-    await tx.query(
-      `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on, gateway_payment_id)
-       values ($1, 'gateway', $2, $3, $4, $5)`,
-      [inv.id, `${provider}:${pay.id}:${inv.id}`, paise / 100, paidOn, gatewayPaymentId],
-    );
-    await tx.query(
-      `update invoices set amount_paid = amount_paid + $2::numeric / 100,
-         status = case when $3 then 'paid'::invoice_status
-                       when status in ('disputed', 'promise_to_pay') then status else 'part_paid'::invoice_status end,
-         paid_on = case when $3 then $4::date else paid_on end, updated_at = now()
-       where id = $1`,
-      [inv.id, paise, settled, paidOn],
-    );
+    await creditInvoice(tx, { id: inv.id, paise, settled }, paidOn, { source: "gateway", ref: `${provider}:${pay.id}:${inv.id}`, gatewayPaymentId });
     allocations.push({ invoiceId: Number(inv.id), number: inv.invoice_number, paise, settled });
   }
   if (remaining > 0) {

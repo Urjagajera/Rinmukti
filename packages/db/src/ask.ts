@@ -168,7 +168,7 @@ export async function askOwner(db: Db, seller: number, asOf: string, question: s
           source: link("Review payments", "/activity"),
           amount: o.received.last30Days,
           headline: `${money(o.received.last30Days)} received in the last 30 days`,
-          detail: `${o.received.payments30Days} payments recorded in the books or confirmed by the gateway. Promises are excluded.`,
+          detail: `${o.received.payments30Days} payments: from the books, online, cash or bank. Promises are excluded.`,
         };
       case "promises":
         return {

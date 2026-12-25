@@ -81,6 +81,11 @@ import {
   createBill,
   correctBill,
   getOwnerBill,
+  getBillPayments,
+  recordPayment,
+  undoPayment,
+  previewStatement,
+  recordStatement,
   setBuyerContactPreference,
   EMAIL_ADDRESS,
   getEmailSettings,
@@ -171,6 +176,17 @@ const importBody = (maxBytes: number) => z.object({
 });
 /** Shown first on the upload page; the rest are under "More columns". */
 const MAIN_FIELDS: ImportField[] = ["invoice_number", "buyer_name", "invoice_date", "due_date", "amount", "amount_pending", "amount_paid", "paid_on", "buyer_phone", "buyer_city"];
+const paymentBody = z.object({
+  submission: z.uuid(),
+  method: z.enum(["cash", "bank"]),
+  amount: amountText,
+  paidOn: z.iso.date(),
+  reference: z.string().max(60).optional(),
+  note: z.string().max(300).optional(),
+  received: z.literal(true, { error: "Confirm that you have this money. A message or screenshot from the buyer is not enough." }),
+  separate: z.boolean().optional(),
+});
+const allocation = z.object({ invoiceId: z.number().int().positive(), paise: z.number().int().positive() });
 const idParam = z.coerce.number().int().positive();
 
 /** Wrong PINs allowed per business code before a short wait, so a 4-digit PIN cannot be guessed online. */
@@ -716,7 +732,39 @@ export function registerOwnerRoutes(
     const { submission, ...bill } = newBillBody.parse(await c.req.json());
     return c.json(await createBill(db, me.sellerId, bill, submission, today(), actor(me)));
   });
-  o.get("/api/owner/bills/:id", async (c) => c.json(await getOwnerBill(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")))));
+  o.get("/api/owner/bills/:id", async (c) => {
+    const { sellerId } = c.get("owner");
+    const id = idParam.parse(c.req.param("id"));
+    return c.json({ ...(await getOwnerBill(db, sellerId, id)), payments: await getBillPayments(db, sellerId, id) });
+  });
+  /** Cash, or a transfer seen in the bank account (M58). */
+  o.post("/api/owner/bills/:id/payments", async (c) => {
+    const me = c.get("owner");
+    const { submission, amount, received: _, ...p } = paymentBody.parse(await c.req.json());
+    const paise = Math.round(amount * 100);
+    if (paise <= 0) throw new RuleError("Enter an amount above zero.");
+    return c.json(await recordPayment(db, opts.gateway, me.sellerId, idParam.parse(c.req.param("id")), { ...p, paise }, submission, today(), actor(me), now()));
+  });
+  o.post("/api/owner/payments/:id/undo", async (c) => {
+    const me = c.get("owner");
+    const { reason } = z.object({ reason: z.string().max(300) }).parse(await c.req.json());
+    return c.json(await undoPayment(db, me.sellerId, idParam.parse(c.req.param("id")), reason, today(), actor(me), now()));
+  });
+  /** Suggests a bill for each deposit on a bank statement. Saves nothing. */
+  o.post("/api/owner/payments/statement/preview", async (c) => {
+    const body = upload.parse(await c.req.json());
+    return c.json(await previewStatement(db, c.get("owner").sellerId, await readTable(Buffer.from(body.data, "base64")), today()));
+  });
+  /** Records the deposits that were confirmed. The file is read again, so amounts and dates are the bank's. */
+  o.post("/api/owner/payments/statement", async (c) => {
+    const me = c.get("owner");
+    const raw = await c.req.json();
+    const body = upload.parse(raw);
+    const { lines } = z.object({
+      lines: z.array(z.object({ key: z.string().max(80), allocations: z.array(allocation).min(1).max(50) })).min(1).max(2000),
+    }).parse(raw);
+    return c.json(await recordStatement(db, opts.gateway, me.sellerId, await readTable(Buffer.from(body.data, "base64")), lines, today(), actor(me), now()));
+  });
   o.post("/api/owner/bills/:id/correct", async (c) => {
     const me = c.get("owner");
     const body = correctionBody.parse(await c.req.json());

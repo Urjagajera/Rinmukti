@@ -9,7 +9,7 @@ const TABLE: Record<Permission, string[]> = {
     "GET /recovery", "GET /recovery/:id/pdf", "GET /voice", "GET /whatsapp",
     "POST /ask", // answers about cash and credit are checked again in the handler
   ],
-  bills: ["POST /bills", "POST /bills/:id/correct", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import"],
+  bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import"],
   contacts: ["POST /buyers/:code/contact"],
   collect: ["POST /reminders/run", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler

@@ -24,6 +24,7 @@ import { expectedTotal, loadCashBills } from "./cashBills";
 import { appendAudit } from "./audit";
 import { settleCommitments } from "./promises";
 import { planInvoiceReminders } from "./reminders";
+import { lockBusiness } from "./lockBusiness";
 import { loadSellerSettings } from "./loadSettings";
 
 export interface SellerInput {
@@ -102,8 +103,7 @@ export async function ingestParsed(
   const fileName = file.name;
   const sha = file.sha256;
   return db.transaction(async (tx) => {
-    // Serialize reviewed scans per business so even parallel submissions see the first batch.
-    if (file.createOnly) await tx.query("select id from sellers where id=$1 for update", [sellerId]);
+    await lockBusiness(tx, sellerId); // also lets parallel submissions of one scan see the first batch
     const prev = await tx.query<{ id: number }>(
       "select id from invoice_intake_batches where seller_id = $1 and file_sha256 = $2 order by id limit 1",
       [sellerId, sha],
@@ -225,7 +225,8 @@ async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"
        select $1, 'books_import', $2, $3::numeric - credited, $4
          from (select coalesce(sum(amount), 0) as credited from invoice_payments where invoice_id = $1) ledger
         where credited < $3::numeric
-       on conflict (source, external_ref) do nothing`,
+       -- Only after a cash or bank payment on this bill was undone: the books now cover that part too.
+       on conflict (source, external_ref) do update set amount = invoice_payments.amount + excluded.amount, paid_on = excluded.paid_on`,
       [id, `books:${sellerId}:${r.invoice_number}`, r.amount, r.paid_on],
     );
   }
@@ -252,6 +253,7 @@ export async function scoreOpenInvoices(db: Db, sellerId: number, asOf: string):
 
 /** Run in the caller's transaction. A briefing needs new scores only when a promise broke. */
 export async function refreshCollections(db: Db, sellerId: number, asOf: string, at?: Date, mode: "all" | "on-miss" = "all") {
+  await lockBusiness(db, sellerId);
   const { broken, ownerTasks } = await settleCommitments(db, sellerId, asOf, at);
   const scored = mode === "on-miss" && !broken ? 0 : await scoreAfterSettlement(db, sellerId, asOf);
   return { scored, ownerTasks };

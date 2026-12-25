@@ -18,6 +18,27 @@ export async function addBill(_: BillState, fd: FormData): Promise<BillState> {
   redirect(`/receivables/${r.data.id}?saved=new`);
 }
 
+export type PaymentState = BillState & { question?: string };
+
+export async function addPayment(id: number, _: PaymentState, fd: FormData): Promise<PaymentState> {
+  const values = Object.fromEntries(["method", "amount", "paidOn", "reference", "note"].map((k) => [k, text(fd, k)]));
+  const r = await ownerPost<{ id?: number; question?: string }>(`/api/owner/bills/${id}/payments`, {
+    ...values, submission: text(fd, "submission"), received: fd.get("received") === "on", separate: fd.get("separate") === "on",
+  });
+  if (!r.ok || !r.data) return { error: r.message ?? "Check the amount and the date.", values };
+  if (r.data.question) return { question: r.data.question, values };
+  revalidatePath("/", "layout");
+  redirect(`/receivables/${id}?saved=payment`);
+}
+
+export async function undoPayment(id: number, receipt: number, _: BillState, fd: FormData): Promise<BillState> {
+  const reason = text(fd, "reason");
+  const r = await ownerPost(`/api/owner/payments/${receipt}/undo`, { reason });
+  if (!r.ok) return { error: r.message ?? "The payment could not be undone.", values: { reason } };
+  revalidatePath("/", "layout");
+  redirect(`/receivables/${id}?saved=undone`);
+}
+
 export async function changeBill(id: number, _: BillState, fd: FormData): Promise<BillState> {
   const values = Object.fromEntries(["invoiceDate", "dueDate", "amount", "reason"].map((k) => [k, text(fd, k)]));
   const r = await ownerPost<{ changed: boolean }>(`/api/owner/bills/${id}/correct`, values);
