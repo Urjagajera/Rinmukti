@@ -124,6 +124,20 @@ it("cancels the open invites of an owner who is removed or loses the role", asyn
   expect((await join(mine.code, { phone: "9876500007" })).status).toBe(200);
 });
 
+it("cancels the open invites of a co-owner whose PIN changes, and nobody else's", async () => {
+  const second = (await join((await invite("OWNER")).code)).body.token;
+  const theirs = await invite("OWNER", second);
+  const mine = await invite("VIEWER");
+  const changed = await call(second, "POST", "/me/pin", { current: "739104", next: "605182" });
+  expect(changed.status).toBe(200);
+  expect((await join(theirs.code, { phone: "9876500007" })).body).toEqual(REFUSED);
+  const again = await invite("OWNER", changed.body.token);
+  const { id } = (await call(owner, "GET", "/team")).body.team[0];
+  expect((await call(owner, "POST", `/team/${id}/pin`, { pin: "482913" })).status).toBe(200);
+  expect((await join(again.code, { phone: "9876500007" })).body).toEqual(REFUSED);
+  expect((await join(mine.code, { phone: "9876500007" })).status).toBe(200);
+});
+
 it("limits how many invites can be open", async () => {
   for (let i = 0; i < 20; i++) await invite("VIEWER");
   expect((await call(owner, "POST", "/team/invites", { role: "VIEWER" })).status).toBe(409);

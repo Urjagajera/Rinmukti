@@ -75,7 +75,7 @@ export async function addMember(db: Db, sellerId: number, m: { name: string; pho
   });
 }
 
-/** Runs a change on one person of this business, locked, and ends their sign-ins so it counts from their next request. */
+/** Runs a change on one person of this business, locked, and ends their sign-ins and open invites, so it counts from their next request. */
 async function change(db: Db, sellerId: number, id: number, sql: string, params: unknown[], audit: { by: By; action: string; payload: (m: Member) => unknown; at: Date }) {
   await db.transaction(async (tx) => {
     await lockTeam(tx, sellerId, audit.by);
@@ -83,8 +83,7 @@ async function change(db: Db, sellerId: number, id: number, sql: string, params:
     if (!m) throw new NotFoundError("No such person in your team");
     await tx.query(`update members set session_version = session_version + 1, ${sql} where id = $1`, [id, ...params]);
     await tx.query(
-      `update invites v set cancelled_at = $2 where v.created_by = $1 and v.used_at is null and v.cancelled_at is null
-         and not exists (select 1 from members m where m.id = $1 and m.role = 'OWNER' and m.removed_at is null)`, [id, audit.at]);
+      `update invites set cancelled_at = $2 where created_by = $1 and used_at is null and cancelled_at is null`, [id, audit.at]);
     await appendAudit(tx, { actor: audit.by.actor, action: audit.action, entityType: "member", entityId: id, payload: audit.payload(m), at: audit.at });
   });
 }
