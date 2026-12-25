@@ -5,6 +5,7 @@ import { AGENDA, agendaLabel } from "@/components/agenda";
 import { Icon } from "@/components/Icon";
 import { day } from "@/components/owner";
 import { inr } from "@/lib/format";
+import { mayI } from "@/lib/me";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import type { Notices } from "../../../../../packages/db/src/agenda";
 
@@ -17,12 +18,13 @@ async function mark(fd: FormData) {
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const [n, { error }] = await Promise.all([ownerGet<Notices>("/api/owner/notices"), searchParams]);
+  const calls = await mayI("collect");
   const unread = n.items.filter((i) => !i.read);
   const read = n.items.filter((i) => i.read);
   const list = (items: Notices["items"]) => <ul className="notices">
     {items.map((i) => <li key={i.key} className={i.read ? "read" : undefined}>
       <Icon name={AGENDA[i.kind].icon} size={17}/>
-      <Link href={AGENDA[i.kind].href(i)}>
+      <Link href={AGENDA[i.kind].href(i, calls)}>
         <strong>{agendaLabel(i, n.today)} · {i.buyerName}</strong>
         <span className="hint">{i.invoiceNumber} · {inr(i.amount)}</span>
       </Link>

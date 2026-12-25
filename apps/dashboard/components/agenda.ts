@@ -1,12 +1,12 @@
 import type { SymbolName } from "@/components/Icon";
 import type { AgendaItem } from "../../../packages/db/src/agenda";
 
-export const AGENDA: Record<AgendaItem["kind"], { label: string; icon: SymbolName; href: (i: AgendaItem) => string }> = {
+export const AGENDA: Record<AgendaItem["kind"], { label: string; icon: SymbolName; /** `calls`: this person may open the voice page. */ href: (i: AgendaItem, calls: boolean) => string }> = {
   bill: { label: "Bill due", icon: "bill", href: (i) => `/receivables/${i.invoiceId}` },
   promise: { label: "Promised date", icon: "calendar", href: (i) => `/receivables/${i.invoiceId}` },
   installment: { label: "Installment due", icon: "calendar", href: () => "/installments" },
-  call: { label: "Scheduled call", icon: "voice", href: () => "/voice" },
-  callback: { label: "Callback requested", icon: "phone", href: () => "/voice" },
+  call: { label: "Scheduled call", icon: "voice", href: (i, calls) => (calls ? "/voice" : `/receivables/${i.invoiceId}`) },
+  callback: { label: "Callback requested", icon: "phone", href: (i, calls) => (calls ? "/voice" : `/receivables/${i.invoiceId}`) },
   dispute: { label: "Open dispute", icon: "flag", href: () => "/disputes" },
 };
 

@@ -34,14 +34,16 @@ export interface OwnerProfile {
   isTrader: boolean;
   /** Goes up when the PIN is reset; a sign-in from before that is no longer valid. */
   sessionVersion: number;
+  /** The role whose tour they have finished or skipped. */
+  tourRole: string | null;
 }
 
 const PROFILE_SQL = `select id, code, legal_name, owner_name, city, enterprise_size::text as enterprise_size,
-                            udyam_number is not null as udyam, is_trader, owner_pin_hash, session_version from sellers`;
+                            udyam_number is not null as udyam, is_trader, owner_pin_hash, session_version, owner_tour_role from sellers`;
 
 type ProfileRow = {
   id: number; code: string; legal_name: string; owner_name: string | null; city: string; enterprise_size: string;
-  udyam: boolean; is_trader: boolean; owner_pin_hash: string | null; session_version: number;
+  udyam: boolean; is_trader: boolean; owner_pin_hash: string | null; session_version: number; owner_tour_role: string | null;
 };
 
 const toProfile = (r: ProfileRow): OwnerProfile => ({
@@ -54,6 +56,7 @@ const toProfile = (r: ProfileRow): OwnerProfile => ({
   udyamRegistered: r.udyam,
   isTrader: r.is_trader,
   sessionVersion: r.session_version,
+  tourRole: r.owner_tour_role,
 });
 
 export async function setOwnerPin(db: Db, sellerId: number, pin: string, ownerName?: string): Promise<void> {
@@ -105,6 +108,8 @@ export interface OwnerOverview {
   openTasks: number;
   /** Promised payment dates: still ahead, and how the ones decided in the last 30 days went (per invoice). */
   promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
+  /** The last file that was read in, not counting the same file sent again. */
+  lastImport: { on: string; created: number; updated: number } | null;
 }
 
 /** Ageing buckets from the seller's bucket ends, e.g. [15, 30, 60] -> not yet due, 1-15, 16-30, 31-60, over 60. */
@@ -211,6 +216,9 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     )).rows[0]!.n,
     openTasks: tasks,
     promises: { invoices: pr.n, amount: Number(pr.amount), kept30Days: pr.kept, broken30Days: pr.broken },
+    lastImport: (await db.query<{ on: string; created: number; updated: number }>(
+      `select (loaded_at at time zone 'Asia/Kolkata')::date::text as on, invoices_created as created, invoices_updated as updated
+         from invoice_intake_batches where seller_id = $1 and duplicate_of_batch_id is null order by id desc limit 1`, [sellerId])).rows[0] ?? null,
   };
 }
 

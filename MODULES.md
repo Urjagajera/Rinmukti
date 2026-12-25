@@ -80,7 +80,7 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | 4 | M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 for one question | feat/m51-onboarding | Ready for review |
 | 5 | M49 | [Members and roles](docs/09-business-platform-plan.md#m49) | M46 | feat/m49-members | Ready for review |
 | 6 | M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | feat/m50-invites | Ready for review |
-| 7 | M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
+| 7 | M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | feat/m52-role-dashboards | Ready for review |
 | 8 | M53 step 2 | [WhatsApp and per-business payments](docs/09-business-platform-plan.md#m53) | Business verification | Open | Proposed |
 
 ## Product roadmap

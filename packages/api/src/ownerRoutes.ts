@@ -64,6 +64,7 @@ import {
   resetMemberPin,
   setMemberRole,
   type By,
+  finishTour,
   type Member,
   getSetup,
   previewSetup,
@@ -94,7 +95,7 @@ import {
 type SignedIn = OwnerProfile & { memberId: number; memberName: string | null; role: Role; mustChangePin: boolean };
 type Env = { Variables: { owner: SignedIn } };
 const registered = (owner: OwnerProfile): SignedIn => ({ ...owner, memberId: 0, memberName: owner.ownerName, role: "OWNER", mustChangePin: false });
-const asMember = (owner: OwnerProfile, m: Member): SignedIn => ({ ...owner, sessionVersion: m.sessionVersion, memberId: m.id, memberName: m.name, role: m.role, mustChangePin: m.mustChangePin });
+const asMember = (owner: OwnerProfile, m: Member): SignedIn => ({ ...owner, sessionVersion: m.sessionVersion, tourRole: m.tourRole, memberId: m.id, memberName: m.name, role: m.role, mustChangePin: m.mustChangePin });
 const teamRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]);
 
 const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/), phone: z.string().trim().max(20).optional() });
@@ -514,8 +515,13 @@ export function registerOwnerRoutes(
   });
 
   o.get("/api/owner/me", (c) => {
-    const { sessionVersion: _, ...me } = c.get("owner");
-    return c.json({ ...me, may: (Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me.role, p)) });
+    const { sessionVersion: _, tourRole, ...me } = c.get("owner");
+    return c.json({ ...me, tourDone: tourRole === me.role, may: (Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me.role, p)) });
+  });
+  o.post("/api/owner/me/tour", async (c) => {
+    const me = c.get("owner");
+    await finishTour(db, me.sellerId, me.memberId, me.role);
+    return c.json({ ok: true });
   });
   o.post("/api/owner/me/pin", bodyLimit({ maxSize: 1024 }), async (c) => {
     c.header("Cache-Control", "no-store");

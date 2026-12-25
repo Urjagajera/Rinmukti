@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LanguagePicker } from "@/components/LanguagePicker";
@@ -27,6 +28,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}
       hidden={Object.keys(NEEDS).filter((href) => !me.may.includes(NEEDS[href]!))}>
       <LanguagePicker/>
+      <Link className="button ghost" href="/?tour=1">{t("Show the tour")}</Link>
       <form action={signOut}><button className="ghost" type="submit">{t("Sign out")}</button></form>
     </Navigation>
     <main className="main" id="content">{children}</main>

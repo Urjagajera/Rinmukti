@@ -96,7 +96,7 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
     <aside className="desktop-rail">{links}</aside>
     <dialog className="drawer" aria-label="Navigation" ref={drawer} onClick={e => { if (e.target === e.currentTarget) close(); }}>{links}</dialog>
     <header className="workspace-bar">
-      <button className="icon-btn small-only" aria-label={t("Open navigation")} onClick={() => drawer.current?.showModal()}><Icon name="menu" size={21}/></button>
+      <button data-tour="menu" className="icon-btn small-only" aria-label={t("Open navigation")} onClick={() => drawer.current?.showModal()}><Icon name="menu" size={21}/></button>
       <Link className="small-only" href="/"><Logo/></Link>
       <span className="company"><Icon name="office" size={19}/>{company}</span>
       <button className="find" aria-label={t("Search buyers, bills and pages")} onClick={() => finder.current?.showModal()}>

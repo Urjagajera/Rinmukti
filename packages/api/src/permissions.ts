@@ -2,7 +2,7 @@
 import type { Permission } from "@rinmukti/core";
 
 const TABLE: Record<Permission, string[]> = {
-  self: ["GET /me", "POST /me/pin", "POST /notices/read"],
+  self: ["GET /me", "POST /me/pin", "POST /me/tour", "POST /notices/read"],
   read: [
     "GET /overview", "GET /receivables", "GET /search", "GET /buyers", "GET /buyers/:code", "GET /bills/:id", "GET /tasks", "GET /payments",
     "GET /messages", "GET /cash-cycle", "GET /prediction", "GET /notices", "GET /calendar", "GET /disputes", "GET /proof/:id", "GET /installments",

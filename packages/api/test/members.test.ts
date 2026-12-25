@@ -42,7 +42,7 @@ afterAll(() => db.close());
 
 // Written from the plan, not from the code: o owner, a accountant, c collections, v viewer.
 const PLAN: Record<string, string> = {
-  "GET /me": "oacv", "POST /me/pin": "oacv", "POST /notices/read": "oacv",
+  "GET /me": "oacv", "POST /me/pin": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
   "GET /overview": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
   "GET /tasks": "oacv", "GET /payments": "oacv", "GET /messages": "oacv", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
@@ -206,4 +206,18 @@ it("gives buyer links only to people who send them", async () => {
   };
   expect([await seen("OWNER"), await seen("COLLECTIONS"), await seen("ACCOUNTANT"), await seen("VIEWER")]).toEqual([true, true, false, false]);
   expect((await call("VIEWER", "GET", "/messages")).body.messages[0].body).toBe("Pay: http://test/b/hidden Stop: http://test/stop/hidden");
+});
+
+it("remembers the tour per person, and offers a new one with a new role", async () => {
+  await db.query("update members set tour_role = null");
+  await db.query("update sellers set owner_tour_role = null");
+  const done = async () => Promise.all(["OWNER", "ACCOUNTANT", "COLLECTIONS", "OTHER"].map(async (who) => (await call(who, "GET", "/me")).body.tourDone));
+  expect(await done()).toEqual([false, false, false, false]);
+  await call("ACCOUNTANT", "POST", "/me/tour");
+  expect(await done()).toEqual([false, true, false, false]);
+  await call("OWNER", "POST", "/me/tour");
+  expect(await done()).toEqual([true, true, false, false]);
+  await call("OWNER", "POST", `/team/${ids.ACCOUNTANT}`, { role: "VIEWER" });
+  tokens.ACCOUNTANT = (await login("TAPI", "739104", PHONE.ACCOUNTANT)).body.token;
+  expect(await done()).toEqual([true, false, false, false]);
 });

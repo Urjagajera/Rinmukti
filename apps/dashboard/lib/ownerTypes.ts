@@ -20,6 +20,8 @@ export interface Owner {
   memberName: string | null;
   role: Role;
   may: Permission[];
+  /** They have finished or skipped the tour for this role. */
+  tourDone: boolean;
 }
 
 export interface ReceivablesSummary {
@@ -46,6 +48,7 @@ export interface OwnerOverview {
   openDisputes: number;
   openTasks: number;
   promises: { invoices: number; amount: number; kept30Days: number; broken30Days: number };
+  lastImport: { on: string; created: number; updated: number } | null;
 }
 
 export interface Receivable {

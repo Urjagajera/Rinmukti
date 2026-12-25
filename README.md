@@ -645,3 +645,20 @@ On **Team**, an owner picks a role and gets a link and a short code to send from
 **Known limits.** Whoever has the link can use it, so send it to one person. Mobile numbers are not verified. Someone could pause joining for a business by guessing wrong on purpose.
 
 Run `npm test -- invites.test.ts`.
+
+## M52 Role home pages and tour
+
+**Overview** now opens on what each role works with. Restart the API for the M52 migration. A hosted database needs `npm run db:migrate`.
+
+| Role | First on the page | Then |
+|---|---|---|
+| Owner | Whether cash will last, what is owed and overdue | Collection outlook, calls, bills likely to be late, reminders |
+| Accountant | Upload and add bills, last import, money received | Collection outlook, latest payments, cash |
+| Collections | Calls, overdue, promises kept and missed | Promises, installments, call-backs and disputes up to 7 days ahead |
+| Viewer | Same as the owner | No buttons that change anything |
+
+- **Tour.** Each person gets five short steps for their role the first time they open Overview. It can be skipped with a button or Escape, moved through with the arrow keys, and shown again from the account menu. It is in English, Hindi and Gujarati.
+- **Remembered per person**, on the server, so another browser or phone does not repeat it. A new role brings its own tour.
+- **Empty business.** The owner's tour starts at the three setup steps instead of the figures.
+
+The steps are in `apps/dashboard/lib/tour.ts`.

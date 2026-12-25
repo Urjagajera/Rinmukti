@@ -14,8 +14,9 @@ export interface Member {
   mustChangePin: boolean;
   sessionVersion: number;
   lastSignInAt: Date | null;
+  tourRole: string | null;
 }
-const FIELDS = `id::int, name, phone, role, must_change_pin as "mustChangePin", session_version as "sessionVersion", last_sign_in_at as "lastSignInAt"`;
+const FIELDS = `id::int, name, phone, role, must_change_pin as "mustChangePin", session_version as "sessionVersion", last_sign_in_at as "lastSignInAt", tour_role as "tourRole"`;
 
 /** Who asked for a team change, with the session they asked from. memberId 0 is the owner who registered. */
 export interface By { actor: string; memberId: number; version: number }
@@ -36,13 +37,13 @@ export async function getMember(db: Db, sellerId: number, id: number): Promise<M
 
 export async function listTeam(db: Db, sellerId: number) {
   return (await db.query<Member & { needsPin: boolean }>(`select ${FIELDS}, pin_hash = '' as "needsPin" from members where seller_id = $1 and removed_at is null order by id`, [sellerId])).rows
-    .map(({ sessionVersion: _, ...m }) => m);
+    .map(({ sessionVersion: _, tourRole: __, ...m }) => m);
 }
 
 /** Same work whether or not the business, the number or the PIN is right, so timing reveals nothing. */
 export async function memberLogin(db: Db, code: string, phone: string | null, pin: string, at: Date): Promise<{ sellerId: number; member: Member } | null> {
   const row = (await db.query<Member & { sellerId: number; hash: string }>(
-    `select m.id::int, m.name, m.phone, m.role, m.must_change_pin as "mustChangePin", m.session_version as "sessionVersion", m.last_sign_in_at as "lastSignInAt",
+    `select m.id::int, m.name, m.phone, m.role, m.must_change_pin as "mustChangePin", m.session_version as "sessionVersion", m.last_sign_in_at as "lastSignInAt", m.tour_role as "tourRole",
             m.seller_id::int as "sellerId", m.pin_hash as hash
        from members m join sellers s on s.id = m.seller_id where s.code = $1 and m.phone = $2 and m.removed_at is null and s.owner_pin_hash is not null`,
     [code.trim().toUpperCase(), phone])).rows[0];
@@ -51,6 +52,12 @@ export async function memberLogin(db: Db, code: string, phone: string | null, pi
   await db.query("update members set last_sign_in_at = $2 where id = $1", [row.id, at]);
   const { sellerId, hash: _, ...member } = row;
   return { sellerId, member };
+}
+
+/** Finished or skipped: either way it is not shown again by itself. memberId 0 is the owner who registered. */
+export async function finishTour(db: Db, sellerId: number, memberId: number, role: Role) {
+  if (memberId) await db.query("update members set tour_role = $3 where seller_id = $1 and id = $2", [sellerId, memberId, role]);
+  else await db.query("update sellers set owner_tour_role = $2 where id = $1", [sellerId, role]);
 }
 
 export async function addMember(db: Db, sellerId: number, m: { name: string; phone: string; role: Role; pin: string }, by: By, at: Date): Promise<number> {
