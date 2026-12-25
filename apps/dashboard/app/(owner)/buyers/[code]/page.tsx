@@ -67,6 +67,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         <div className="quick">
           {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a>
             : <Link className="button ghost" href="/buyers">Add phone</Link>}
+          <Link className="button ghost" href={`/statements?buyer=${encodeURIComponent(b.code)}`}><Icon name="file"/>Statement</Link>
           <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link></Only>
         </div>
       </div>

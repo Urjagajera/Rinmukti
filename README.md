@@ -756,3 +756,26 @@ Codes are stored only as hashes made with `AUTH_SECRET`, so changing that secret
 **Known limits.** The seller must check who they give the code to. Buyer pages are in English only. Email codes are tested with a fake mail provider, not yet with a real one.
 
 The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api/src/buyerHistory.ts`. Run `npm test -- buyerHistory invoicePayApi`.
+
+## M60 Statements and accounting files
+
+"Can I send my buyer a statement and give my accountant matching figures?" Open **Statements**, or **Statement** on a buyer. Pick a buyer or all buyers, and a period. There are shortcuts for this month, last month and the financial year (April to March). No migration is needed.
+
+| | What it has | Who can get it |
+|---|---|---|
+| On screen | Opening balance, each bill and payment with a running balance, closing balance, then what is overdue, promised and estimated | One buyer: everyone. All buyers: not Collections |
+| PDF for the buyer | The same bills, payments and balances, and the unpaid bills | Everyone |
+| CSV for the accountant | The same rows for one buyer or all of them | Owner, Accountant, Viewer |
+
+- **It always adds up.** Opening balance + billed − received = closing balance. The screen, the PDF and the CSV print one calculation, to the paisa, with dates in India time. With today as the last date, the amount owed and overdue is the same as on Overview.
+- **Money not used on a bill** lowers the closing balance and is shown separately.
+- **Estimates and promises are never counted as money received.** The buyer's PDF has no estimates, scores, notes or undone payments.
+- **Undone payments** are not counted. The screen and the CSV mention them with the reason, so that the accountant can find a difference.
+- **Pointed out to the business, not hidden:** money your books marked as received without a date (counted on the bill's date), bills dated after the period, and written-off bills, which are left out as on Overview.
+- **Simulated payments and demo businesses are labelled** on the screen, in the PDF and in the CSV.
+- **Safe to open.** A name that a spreadsheet would run as a formula is made plain text. Amounts are plain numbers.
+- **Nothing is sent.** Downloading contacts nobody. You choose whether to send the file.
+
+**Known limits.** The page and files are in English only, though names can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns, and no direct link to Tally or other software.
+
+The calculation is `packages/core/src/statement.ts`, the reading `packages/db/src/statements.ts` and the files `packages/api/src/statementFiles.ts`. Run `npm test -- statements`.

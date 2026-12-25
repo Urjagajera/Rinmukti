@@ -25,6 +25,7 @@ export * from "./signIns";
 export * from "./invites";
 export * from "./predictionCheck";
 export * from "./cashStory";
+export * from "./statements";
 export * from "./settings";
 export * from "./setup";
 export * from "./cash";

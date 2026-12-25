@@ -362,8 +362,8 @@ a.icon-btn.bell:hover { background:var(--hover) }
   .filters label.wide { flex-basis:100% }
   .filters :is(button,.button) { flex:1 }
   :root { --space:14px }
-  .quick { width:100% }
-  .quick .button { flex:1; padding:8px 5px }
+  .quick { width:100%; flex-wrap:wrap }
+  .quick .button { flex:1 0 auto; padding:8px 10px; white-space:nowrap }
   .metrics { gap:9px }
   .metric { padding:12px }
   .metric strong { font-size:clamp(17px,5.5vw,24px) }

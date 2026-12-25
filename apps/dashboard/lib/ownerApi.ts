@@ -37,3 +37,19 @@ export async function ownerPost<T = unknown>(path: string, body: unknown): Promi
   const data = (await res.json().catch(() => ({}))) as T & { message?: string };
   return { ok: res.ok, status: res.status, message: data.message, data };
 }
+
+/** Passes a file from the owner API to the browser. The API checks the role and the business. */
+export async function ownerFile(path: string): Promise<Response> {
+  const token = (await cookies()).get(OWNER_COOKIE)?.value;
+  if (!token) return new Response("Sign in again, then download the file.", { status: 401 });
+  const result = await fetch(`${API_URL}${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => null);
+  if (!result?.ok) return new Response("This file is not available.", { status: result?.status ?? 502 });
+  return new Response(result.body, {
+    headers: {
+      "Content-Type": result.headers.get("content-type") ?? "application/octet-stream",
+      "Content-Disposition": result.headers.get("content-disposition") ?? "attachment",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

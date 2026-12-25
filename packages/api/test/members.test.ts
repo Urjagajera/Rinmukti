@@ -46,6 +46,8 @@ const PLAN: Record<string, string> = {
   "GET /overview": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
   "GET /tasks": "oacv", "GET /payments": "oacv", "GET /deliveries": "oacv", "POST /deliveries/:id/retry": "oc", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
+  "GET /buyers/:code/statement": "oacv", "GET /buyers/:code/statement/pdf": "oacv",
+  "GET /statements": "oav", "GET /statements/csv": "oav", "GET /buyers/:code/statement/csv": "oav",
   "GET /voice": "oacv", "GET /whatsapp": "oacv", "POST /ask": "oacv",
   "POST /bills": "oa", "POST /bills/:id/correct": "oa", "POST /bills/:id/payments": "oa", "POST /payments/:id/undo": "oa", "POST /payments/statement/preview": "oa", "POST /payments/statement": "oa", "POST /invoices/scan": "oa", "POST /invoices/scan/review": "oa", "POST /invoices/preview": "oa", "POST /invoices/import": "oa",
   "POST /buyers/:code/contact": "oac",

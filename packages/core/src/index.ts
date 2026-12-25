@@ -9,6 +9,7 @@ export * from "./device";
 export * from "./delivery";
 export * from "./tableImport";
 export * from "./bankStatement";
+export * from "./statement";
 export * from "./cashForecast";
 export { predictContact } from "./contactIntent";
 export * from "./whatsapp";

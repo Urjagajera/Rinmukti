@@ -21,6 +21,8 @@ export const PERMISSIONS = {
   prepare: ["OWNER", "ACCOUNTANT", "COLLECTIONS"],
   /** Resolve a dispute, accept an installment plan. */
   approve: ["OWNER"],
+  /** Every buyer's bills and payments in one file, and the accountant's copy. */
+  accounts: ["OWNER", "ACCOUNTANT", "VIEWER"],
   cashRead: ["OWNER", "ACCOUNTANT", "VIEWER"],
   cashWrite: ["OWNER", "ACCOUNTANT"],
   creditRead: ["OWNER", "ACCOUNTANT", "VIEWER"],

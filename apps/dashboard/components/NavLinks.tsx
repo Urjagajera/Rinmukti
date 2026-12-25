@@ -20,7 +20,7 @@ const groups: [Key, [string, Key, SymbolName][]][] = [
     ["/disputes", "Disputes & delivery", "flag"], ["/recovery", "Recovery assistant", "shield"],
   ]],
   ["Insights", [
-    ["/cash", "Cash forecast", "chart"], ["/cash-cycle", "Cash cycle", "cycle"], ["/prediction", "Prediction check", "clock"], ["/credit", "Buyer credit", "shield"],
+    ["/cash", "Cash forecast", "chart"], ["/cash-cycle", "Cash cycle", "cycle"], ["/statements", "Statements", "file"], ["/prediction", "Prediction check", "clock"], ["/credit", "Buyer credit", "shield"],
   ]],
   ["Tools", [
     ["/voice", "Voice agent", "voice"], ["/whatsapp", "WhatsApp agent", "chat"], ["/upload", "Upload bills", "upload"],

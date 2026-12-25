@@ -95,7 +95,7 @@ Proposed work after the core plan. Start accessibility and reliability work alon
 | M57 | [Delivery history, failures and retries](docs/11-product-milestones.md#m57) | Pilot | M36, M45, M53 step 1 for live tests | feat/m57-delivery-history | Ready for review. Checked with fake providers, live check pending |
 | M58 | [Bank reconciliation and offline payments](docs/11-product-milestones.md#m58) | Pilot | M10, M43, M49 for permissions | feat/m58-offline-payments | Ready for review |
 | M59 | [Buyer self-service and payment history](docs/11-product-milestones.md#m59) | Adoption | M10, M21, M23, M56 for history access | feat/m59-buyer-self-service | Ready for review |
-| M60 | [Statements, reports and accounting exports](docs/11-product-milestones.md#m60) | Adoption | M12, M42, M55, M58 for offline entries | Open | Proposed |
+| M60 | [Statements, reports and accounting exports](docs/11-product-milestones.md#m60) | Adoption | M12, M42, M55, M58 for offline entries | feat/m60-statements | Ready for review |
 | M61 | [Tally and Zoho synchronization](docs/11-product-milestones.md#m61) | Adoption | M28, M43, M58, provider access | Open | Proposed |
 | M62 | [Monitoring, alerts and incident response](docs/11-product-milestones.md#m62) | Pilot | M36, M38, M45, M57 for delivery events | Open | Proposed |
 | M63 | [Backup, restore and data controls](docs/11-product-milestones.md#m63) | Pilot | M32, M46, M49 for member access | Open | Proposed |

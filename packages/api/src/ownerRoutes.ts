@@ -2,6 +2,7 @@ import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
+import { statementPdf, statementsCsv } from "./statementFiles";
 import { integrationStatus } from "./integrations";
 import { permissionFor } from "./permissions";
 import { buyerDigest } from "./buyerHistory";
@@ -97,6 +98,7 @@ import {
   getEmailSettings,
   listDeliveries,
   issueBuyerCode,
+  getStatements,
   listBuyerAccess,
   endBuyerAccess,
   retryDelivery,
@@ -199,6 +201,12 @@ const paymentBody = z.object({
   separate: z.boolean().optional(),
 });
 const allocation = z.object({ invoiceId: z.number().int().positive(), paise: z.number().int().positive() });
+const download = (c: Context, body: string | Uint8Array<ArrayBuffer>, type: string, name: string) => c.body(body, 200, {
+  "Content-Type": type,
+  "Content-Disposition": `attachment; filename="${name.replace(/[^\w.-]/g, "-")}"`,
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+});
 const idParam = z.coerce.number().int().positive();
 
 /** Wrong PINs allowed per business code before a short wait, so a 4-digit PIN cannot be guessed online. */
@@ -426,12 +434,28 @@ export function registerOwnerRoutes(
   o.get("/api/owner/recovery/:id/pdf", async c => {
     const id = idParam.parse(c.req.param("id"));
     const file = await recoveryFile(db, c.get("owner").sellerId, id, today());
-    return c.body(new Uint8Array(await recoveryPdf(file)), 200, {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="recovery-${id}.pdf"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    });
+    return download(c, new Uint8Array(await recoveryPdf(file)), "application/pdf", `recovery-${id}.pdf`);
+  });
+
+  // M60: statements. All five answers come from the same calculation.
+  const statements = (c: Context<Env>, code?: string) => {
+    const { from, to } = z.object({ from: z.iso.date(), to: z.iso.date() }).parse({ from: c.req.query("from"), to: c.req.query("to") });
+    return getStatements(db, c.get("owner").sellerId, from, to, today(), code === undefined ? undefined : buyerCode.parse(code));
+  };
+  const named = (s: { from: string; to: string }, who: string, type: string) => `statement-${who}-${s.from}-to-${s.to}.${type}`;
+  o.get("/api/owner/statements", async (c) => {
+    const { statements: all, ...rest } = await statements(c);
+    return c.json({ ...rest, buyers: all.map(({ entries, unpaid: _, ...s }) => ({ ...s, entries: entries.length })) });
+  });
+  o.get("/api/owner/statements/csv", async (c) => { const s = await statements(c); return download(c, statementsCsv(s), "text/csv; charset=utf-8", named(s, "all-buyers", "csv")); });
+  o.get("/api/owner/buyers/:code/statement", async (c) => { const { statements: [statement], ...rest } = await statements(c, c.req.param("code")); return c.json({ ...rest, statement }); });
+  o.get("/api/owner/buyers/:code/statement/pdf", async (c) => {
+    const s = await statements(c, c.req.param("code"));
+    return download(c, new Uint8Array(await statementPdf(s, s.statements[0]!)), "application/pdf", named(s, s.statements[0]!.buyer.code, "pdf"));
+  });
+  o.get("/api/owner/buyers/:code/statement/csv", async (c) => {
+    const s = await statements(c, c.req.param("code"));
+    return download(c, statementsCsv(s), "text/csv; charset=utf-8", named(s, s.statements[0]!.buyer.code, "csv"));
   });
 
   const maxProof = opts.maxUploadBytes ?? 5_000_000;
