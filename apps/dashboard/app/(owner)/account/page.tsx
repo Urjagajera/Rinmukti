@@ -42,7 +42,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   };
   const name = (device: string) => (device === "Unknown device" ? t("Unknown device") : device);
   const devices = [...a.devices].sort((x, y) => Number(y.here) - Number(x.here));
-  const done = { device: t("Device signed out."), others: t("All your other devices are signed out."), pin: t("PIN changed. Your other devices are signed out.") }[sp.done ?? ""];
+  const done = { device: t("Device signed out."), others: t("All your other devices are signed out."), pin: a.recoveryCode === null ? t("PIN changed. Your other devices are signed out.") : t("PIN changed. Your other devices are signed out, and your old recovery code and open invites have ended. Make a new code below, and check Team for anyone you do not know.") }[sp.done ?? ""];
   const pin = { type: "password", inputMode: "numeric", required: true, minLength: 6, maxLength: 8, pattern: "[0-9]{6,8}", autoComplete: "new-password" } as const;
   return <>
     <div className="topbar"><div><h1>{t("Account and devices")}</h1><p className="sub">{t("Where you are signed in, and how to get back in if you cannot.")}</p></div></div>
@@ -61,7 +61,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     {devices.length > 2 && <form action={endOthers}><button className="ghost" type="submit">{t("Sign out all other devices")}</button></form>}
 
     <h2 className="account-head">{t("Change your PIN")}</h2>
-    <p className="hint">{t("This signs out all your other devices. It does not affect anyone else in your team.")}</p>
+    <p className="hint">{t("This signs out all your other devices. It does not affect anyone else in your team.")}{a.recoveryCode !== null && <> {t("Your recovery code and the invites you made stop working too.")}</>}</p>
     <form action={changePin} className="card account-form" style={{ maxWidth: 460, marginTop: 12 }}>
       <label>{t("Your current PIN")}<input name="current" type="password" inputMode="numeric" required maxLength={8} autoComplete="current-password"/></label>
       <label>{t("New PIN, 6 to 8 digits")}<input name="pin" {...pin}/></label>

@@ -101,7 +101,10 @@ export async function resetMemberPin(db: Db, sellerId: number, id: number, pin: 
   await change(db, sellerId, id, "pin_hash = $2, must_change_pin = true", [hashPin(pin)], { by, action: "team.pin_reset", payload: (m) => ({ name: m.name }), at });
 }
 
-/** The owner who registered changes the business PIN. Their other devices are signed out; the team is not touched. */
+/**
+ * The owner who registered changes the business PIN. Their other devices are signed out; the team is not touched.
+ * Whoever knew the old PIN could have made a recovery code or invited someone, so those end too.
+ */
 export async function changeOwnerPin(db: Db, sellerId: number, current: string, next: string, by: By, at: Date): Promise<boolean> {
   checkNewPin(next);
   const hash = (await db.query<{ hash: string | null }>("select owner_pin_hash as hash from sellers where id = $1", [sellerId])).rows[0]?.hash ?? null;
@@ -109,8 +112,9 @@ export async function changeOwnerPin(db: Db, sellerId: number, current: string, 
   if (current === next) throw new RuleError("Choose a PIN different from the current one.");
   await db.transaction(async (tx) => {
     await lockTeam(tx, sellerId, by);
-    await tx.query("update sellers set owner_pin_hash = $2, session_version = session_version + 1 where id = $1", [sellerId, hashPin(next)]);
-    await appendAudit(tx, { actor: by.actor, action: "owner.own_pin", entityType: "seller", entityId: sellerId, payload: {}, at });
+    await tx.query("update sellers set owner_pin_hash = $2, recovery_hash = null, session_version = session_version + 1 where id = $1", [sellerId, hashPin(next)]);
+    const invites = await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and created_by = 0 and used_at is null and cancelled_at is null returning id", [sellerId, at]);
+    await appendAudit(tx, { actor: by.actor, action: "owner.own_pin", entityType: "seller", entityId: sellerId, payload: { invitesEnded: invites.rows.length }, at });
   });
   return true;
 }

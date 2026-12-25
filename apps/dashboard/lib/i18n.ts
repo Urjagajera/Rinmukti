@@ -269,6 +269,8 @@ const ROWS = [
   ["We only trade goods; we do not make them or provide services", "हम केवल माल का व्यापार करते हैं; बनाते नहीं और सेवा नहीं देते", "અમે ફક્ત માલનો વેપાર કરીએ છીએ; બનાવતા નથી કે સેવા આપતા નથી"],
   ["3 to 20 letters or digits. You sign in with it.", "3 से 20 अक्षर या अंक। इसी से साइन इन करेंगे।", "3 થી 20 અક્ષર કે આંકડા. તેનાથી સાઇન ઇન કરશો."],
   ["PIN, 6 to 8 digits", "PIN, 6 से 8 अंक", "PIN, 6 થી 8 આંકડા"],
+  ["Your recovery code and the invites you made stop working too.", "आपका रिकवरी कोड और आपके बनाए निमंत्रण भी बंद हो जाएँगे।", "તમારો રિકવરી કોડ અને તમે બનાવેલાં આમંત્રણ પણ બંધ થઈ જશે."],
+  ["PIN changed. Your other devices are signed out, and your old recovery code and open invites have ended. Make a new code below, and check Team for anyone you do not know.", "PIN बदल गया। आपके बाकी डिवाइस साइन आउट हो गए हैं, और पुराना रिकवरी कोड और खुले निमंत्रण बंद हो गए हैं। नीचे नया कोड बनाएँ, और टीम में देखें कि कोई अनजान तो नहीं।", "PIN બદલાઈ ગયો. તમારા બીજા ડિવાઇસ સાઇન આઉટ થયા છે, અને જૂનો રિકવરી કોડ અને ખુલ્લાં આમંત્રણ બંધ થયાં છે. નીચે નવો કોડ બનાવો, અને ટીમમાં જુઓ કે કોઈ અજાણ્યું તો નથી."],
   ["New PIN, 6 to 8 digits", "नया PIN, 6 से 8 अंक", "નવો PIN, 6 થી 8 આંકડા"],
   ["Repeat the PIN", "PIN दोबारा लिखें", "PIN ફરી લખો"],
   ["The two PINs are different.", "दोनों PIN अलग हैं।", "બંને PIN અલગ છે."],

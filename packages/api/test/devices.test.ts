@@ -86,7 +86,13 @@ it("changes the owner's PIN without touching the team", async () => {
   const [phone, laptop, accountant] = [await login(UA.phone), await login(UA.laptop), await login(UA.phone, "739104", ACC)];
   expect((await call(laptop, "/me/pin", { current: "0000", next: "582017" })).status).toBe(400);
   expect((await call(laptop, "/me/pin", { current: "2468", next: "123456" })).status).toBe(409);
+  // Whoever knew the old PIN could have made these.
+  expect((await call(laptop, "/recovery-code", { pin: "2468" })).status).toBe(200);
+  const invite = (await call(laptop, "/team/invites", { role: "OWNER" })).body;
   const { token } = (await call(laptop, "/me/pin", { current: "2468", next: "582017" })).body;
+  expect((await call(token, "/me/devices")).body.recoveryCode).toBe(false);
+  expect((await call(token, "/team")).body.invites).toEqual([]);
+  expect((await call("", "/join", { business: "TAPI", code: invite.code, name: "X", phone: "9876500077", pin: "739155" })).status).toBeGreaterThanOrEqual(400);
   expect(await alive(phone, laptop, token, accountant)).toEqual([false, false, true, true]);
   expect(await devices(token)).toMatchObject([{ here: true }]);
   expect(await login(UA.phone)).toBeUndefined();
