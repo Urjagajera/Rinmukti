@@ -7,7 +7,7 @@ import { checkNewPin } from "./accounts";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
-import { getMember, type Member } from "./members";
+import { getMember, lockTeam, type By, type Member } from "./members";
 import { hashPin } from "./pin";
 
 export const INVITE_DAYS = 3;
@@ -21,15 +21,15 @@ export async function listInvites(db: Db, sellerId: number, now: Date) {
       where v.seller_id = $1 and v.${OPEN} order by v.id desc`, [sellerId, now])).rows;
 }
 
-export async function createInvite(db: Db, sellerId: number, role: Role, digest: string, createdBy: number, actor: string, at: Date) {
+export async function createInvite(db: Db, sellerId: number, role: Role, digest: string, by: By, at: Date) {
   const expiresAt = new Date(at.getTime() + INVITE_DAYS * 86_400_000);
   return db.transaction(async (tx) => {
-    await tx.query("select 1 from sellers where id = $1 for update", [sellerId]);
+    await lockTeam(tx, sellerId, by);
     if ((await listInvites(tx, sellerId, at)).length >= MAX_OPEN) throw new RuleError(`You have ${MAX_OPEN} open invites. Cancel some first.`);
     const id = (await tx.query<{ id: number }>(
       "insert into invites (seller_id, role, code_digest, created_by, created_at, expires_at) values ($1, $2, $3, $4, $5, $6) returning id::int",
-      [sellerId, role, digest, createdBy, at, expiresAt])).rows[0]!.id;
-    await appendAudit(tx, { actor, action: "team.invited", entityType: "invite", entityId: id, payload: { role }, at });
+      [sellerId, role, digest, by.memberId, at, expiresAt])).rows[0]!.id;
+    await appendAudit(tx, { actor: by.actor, action: "team.invited", entityType: "invite", entityId: id, payload: { role }, at });
     return { id, expiresAt };
   });
 }
@@ -48,6 +48,8 @@ export async function joinWithInvite(
 ): Promise<{ sellerId: number; member: Member } | null> {
   const pinHash = hashPin(person.pin); // before looking, so a wrong code takes as long as a right one
   return db.transaction(async (tx) => {
+    // In turn with other team changes, so an invite ended by a recovery cannot be used while that recovery is saving.
+    await tx.query("select 1 from sellers where code = $1 for update", [code]);
     const invite = (await tx.query<{ id: number; seller: number; role: Role }>(
       `select v.id::int, v.seller_id::int as seller, v.role from invites v join sellers s on s.id = v.seller_id
         where s.code = $1 and s.owner_pin_hash is not null and v.code_digest = $3 and v.${OPEN} for update of v`, [code, at, digest])).rows[0];

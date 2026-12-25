@@ -7,7 +7,7 @@ import type { SetupAnswers } from "../../../../../packages/core/src/setup";
 import { InviteForm, type Invited } from "./InviteForm";
 import { ROLES, type Role } from "../../../../../packages/core/src/roles";
 
-interface Team { owner: { name: string | null }; me: number; team: Array<{ id: number; name: string; phone: string; role: Role; mustChangePin: boolean; lastSignInAt: string | null }>; invites: Array<{ id: number; role: Role; by: string | null; expiresAt: string }> }
+interface Team { owner: { name: string | null }; me: number; team: Array<{ id: number; name: string; phone: string; role: Role; mustChangePin: boolean; needsPin: boolean; lastSignInAt: string | null }>; invites: Array<{ id: number; role: Role; by: string | null; expiresAt: string }> }
 
 async function finish(r: { ok: boolean; message?: string }, done: string) {
   revalidatePath("/team");
@@ -56,7 +56,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     role: "Role changed. They have been signed out and get the new role when they sign in again.",
     pin: "Starter PIN set. Their old PIN no longer works.", removed: "Removed. They can no longer sign in.",
     cancelled: "Invite cancelled. Its link and code no longer work.",
-    recovered: "Your PIN is reset and everyone was signed out. Check who is here. Other owners are now viewers: remove anyone you do not know, and give the rest their role back.",
+    recovered: "Your PIN is reset. Everyone else is signed out and their PINs no longer work. Remove anyone you do not know, then set a new starter PIN for each person who stays.",
   };
   return <>
     <div className="topbar"><div><h1>Team</h1><p className="sub">Everyone has their own sign-in. The audit log shows who made each change.</p></div></div>
@@ -84,7 +84,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           {t.team.map((m) => <tr key={m.id}>
             <td data-label="Name"><strong>{m.name}</strong><div className="hint">{m.phone}</div></td>
             <td data-label="Role">{ROLES[m.role].label}</td>
-            <td data-label="Last sign-in">{m.lastSignInAt ? `${ist(m.lastSignInAt)} IST` : "Not yet"}{m.mustChangePin && <div className="hint">Still has a starter PIN</div>}</td>
+            <td data-label="Last sign-in">{m.lastSignInAt ? `${ist(m.lastSignInAt)} IST` : "Not yet"}{m.needsPin ? <div className="late-tag">Cannot sign in. Set a starter PIN</div> : m.mustChangePin && <div className="hint">Still has a starter PIN</div>}</td>
             <td data-label="Change">{m.id === t.me ? <span className="hint">This is you</span> : <details><summary>Change</summary>
               <form action={changeRole} className="team-form"><input type="hidden" name="id" value={m.id}/><label>Role{roles(m.role)}</label><button className="ghost" type="submit">Save role</button></form>
               <form action={resetPin} className="team-form"><input type="hidden" name="id" value={m.id}/><label>New starter PIN<input {...starterPin}/></label><button className="ghost" type="submit">Set PIN</button></form>

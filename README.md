@@ -626,7 +626,7 @@ Open **Team** as an owner to give each person their own sign-in. They use the bu
 - **Changes count at once.** A new role, a reset PIN or a removal ends that person's sign-ins and nobody else's. The owner who registered cannot be removed, and nobody can change or remove themselves, so there is always an owner.
 - **Notifications** are marked as read per person.
 - **Buyer payment links** are shown only to owners and Collections. Whoever holds one can promise a date or raise a dispute as that buyer.
-- **After a PIN recovery** everyone is signed out, open invites end and other owners become viewers until the owner who registered restores them. Someone who had the old PIN could have added people.
+- **After a PIN recovery** everyone is signed out, open invites end and nobody else's PIN works until the owner who registered sets a new starter PIN for them. Someone who had the old PIN could have added people or set PINs they know.
 
 **Known limits.** Mobile numbers are not verified. Wrong-PIN limits are kept in memory per server. Roles are fixed.
 

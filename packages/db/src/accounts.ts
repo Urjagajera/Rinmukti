@@ -70,7 +70,8 @@ export async function checkRecoveryCode(db: Db, code: string, recoveryCode: stri
 
 /**
  * Sets the new PIN once per recovery link and replaces the recovery code. Whoever had the old PIN could have added people,
- * so everyone is signed out, open invites end, and other owners become viewers until the owner who registered restores them.
+ * or given someone a PIN they know. So everyone is signed out, open invites end, and nobody else's PIN works until the owner
+ * who registered sets a new starter PIN for them.
  */
 export async function resetPin(db: Db, sellerId: number, version: number, pin: string, at: Date): Promise<{ recoveryCode: string; reviewTeam: boolean }> {
   checkNewPin(pin);
@@ -82,13 +83,10 @@ export async function resetPin(db: Db, sellerId: number, version: number, pin: s
       [sellerId, version, hashPin(pin), hashPin(plain(recoveryCode))],
     )).rows[0];
     if (!row) throw new RuleError("This recovery link was already used. Start again.");
-    const demoted = (await tx.query<{ id: number }>(
-      "select id::int from members where seller_id = $1 and role = 'OWNER' and removed_at is null order by id for update", [sellerId])).rows.map((m) => m.id);
     const team = await tx.query(
-      `update members set session_version = session_version + 1, role = case when role = 'OWNER' then 'VIEWER' else role end
-        where seller_id = $1 and removed_at is null returning id`, [sellerId]);
+      "update members set session_version = session_version + 1, pin_hash = '', must_change_pin = true where seller_id = $1 and removed_at is null returning id", [sellerId]);
     await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and used_at is null and cancelled_at is null", [sellerId, at]);
-    await appendAudit(tx, { actor: `owner:${row.code}`, action: "owner.pin_reset", entityType: "seller", entityId: sellerId, payload: { ownersNowViewers: demoted }, at });
+    await appendAudit(tx, { actor: `owner:${row.code}`, action: "owner.pin_reset", entityType: "seller", entityId: sellerId, payload: { teamPinsEnded: team.rows.length }, at });
     return { recoveryCode, reviewTeam: team.rows.length > 0 };
   });
 }

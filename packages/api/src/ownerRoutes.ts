@@ -63,6 +63,7 @@ import {
   removeMember,
   resetMemberPin,
   setMemberRole,
+  type By,
   type Member,
   getSetup,
   previewSetup,
@@ -203,6 +204,7 @@ export function registerOwnerRoutes(
   const { db, authSecret, now } = opts;
   const o = app as unknown as Hono<Env>;
   const actor = (p: SignedIn) => (p.memberId ? `member:${p.memberId} ${p.memberName}` : `owner:${p.code}`);
+  const by = (p: SignedIn): By => ({ actor: actor(p), memberId: p.memberId, version: p.sessionVersion });
   const refuse = (c: Context<Env>) => c.json({ error: "role", message: `Your role, ${ROLES[c.get("owner").role].label}, does not allow this. Ask an owner of the business.` }, 403);
   /** In memory: one API process serves every sign-in. */
   const wrongPins = new Map<string, { count: number; until: number }>();
@@ -522,7 +524,7 @@ export function registerOwnerRoutes(
     if (!me.memberId) throw new RuleError("The owner who registered changes the PIN with the recovery code, from the sign-in page.");
     const key = `#pin:${me.memberId}`;
     if (!allowTry(key)) return c.json({ error: "too_many_attempts", message: "Too many wrong PINs. Wait 10 minutes, then try again." }, 429);
-    if (!(await changeOwnPin(db, me.sellerId, me.memberId, body.current, body.next, actor(me), now()))) return c.json({ error: "wrong_pin", message: "Your current PIN is wrong." }, 400);
+    if (!(await changeOwnPin(db, me.sellerId, me.memberId, body.current, body.next, by(me), now()))) return c.json({ error: "wrong_pin", message: "Your current PIN is wrong." }, 400);
     wrongPins.delete(key);
     return c.json({ token: await signIn(asMember(me, (await getMember(db, me.sellerId, me.memberId))!)) });
   });
@@ -537,7 +539,7 @@ export function registerOwnerRoutes(
     const body = z.object({ name: oneLine(80), phone: z.string().max(40), role: teamRole, pin: z.string().max(8) }).strict().parse(await c.req.json());
     const phone = parseLoosePhone(body.phone);
     if (!phone) throw new RuleError("Enter a 10-digit mobile number.");
-    return c.json({ id: await addMember(db, me.sellerId, { ...body, phone }, actor(me), now()) });
+    return c.json({ id: await addMember(db, me.sellerId, { ...body, phone }, by(me), now()) });
   });
   /** The code is in this answer and nowhere else. */
   o.post("/api/owner/team/invites", bodyLimit({ maxSize: 1024 }), async (c) => {
@@ -545,7 +547,7 @@ export function registerOwnerRoutes(
     const me = c.get("owner");
     const { role } = z.object({ role: teamRole }).strict().parse(await c.req.json());
     const code = randomCode(2);
-    const made = await createInvite(db, me.sellerId, role, inviteDigest(me.code, code), me.memberId, actor(me), now());
+    const made = await createInvite(db, me.sellerId, role, inviteDigest(me.code, code), by(me), now());
     return c.json({ ...made, role, code, business: me.code, businessName: me.legalName });
   });
   o.post("/api/owner/team/invites/:id/cancel", async (c) => {
@@ -561,16 +563,16 @@ export function registerOwnerRoutes(
   };
   o.post("/api/owner/team/:id", async (c) => {
     const { role } = z.object({ role: teamRole }).strict().parse(await c.req.json());
-    await setMemberRole(db, c.get("owner").sellerId, person(c), role, actor(c.get("owner")), now());
+    await setMemberRole(db, c.get("owner").sellerId, person(c), role, by(c.get("owner")), now());
     return c.json({ ok: true });
   });
   o.post("/api/owner/team/:id/pin", bodyLimit({ maxSize: 1024 }), async (c) => {
     const { pin } = z.object({ pin: z.string().max(8) }).strict().parse(await c.req.json());
-    await resetMemberPin(db, c.get("owner").sellerId, person(c), pin, actor(c.get("owner")), now());
+    await resetMemberPin(db, c.get("owner").sellerId, person(c), pin, by(c.get("owner")), now());
     return c.json({ ok: true });
   });
   o.post("/api/owner/team/:id/remove", async (c) => {
-    await removeMember(db, c.get("owner").sellerId, person(c), actor(c.get("owner")), now());
+    await removeMember(db, c.get("owner").sellerId, person(c), by(c.get("owner")), now());
     return c.json({ ok: true });
   });
 

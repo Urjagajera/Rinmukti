@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { fromPglite, migrate, mockGateway, setOwnerPin, upsertSeller, verifyAuditLog, type Db } from "@rinmukti/db";
+import { addMember, createInvite, resetMemberPin, fromPglite, migrate, mockGateway, setOwnerPin, upsertSeller, verifyAuditLog, type Db } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import { createApp } from "../src";
 import { hostingSettings } from "../src/hosting";
@@ -132,7 +132,18 @@ it("shuts out whoever used the old PIN when the owner recovers", async () => {
   const done = (await call("/api/owner/recover/pin", { body: { reset, pin: "582017" } })).body;
   expect(done.reviewTeam).toBe(true);
   for (const token of [intruder, accountant]) expect((await call("/api/owner/me", { token })).status).toBe(401);
-  expect((await call("/api/owner/me", { token: await enter("9876500011") })).body.role).toBe("VIEWER");
-  expect((await call("/api/owner/me", { token: await enter("9876500012") })).body.role).toBe("ACCOUNTANT");
+  expect([await enter("9876500011"), await enter("9876500012")]).toEqual([undefined, undefined]); // PINs someone else may know
+  const { team } = (await call("/api/owner/team", { token: done.token })).body;
+  expect(team.map((m: { needsPin: boolean }) => m.needsPin)).toEqual([true, true]);
+  await call(`/api/owner/team/${team[1].id}/pin`, { token: done.token, body: { pin: "482913" } });
+  expect((await call("/api/owner/me", { token: await enter("9876500012") })).body).toMatchObject({ role: "ACCOUNTANT", mustChangePin: true });
   expect((await call("/api/owner/join", { body: { code: "TAKEN", invite, name: "Some One", phone: "9876500013", pin: "739104" } })).body.error).toBe("invite");
+  // A request that was let in before the recovery and runs after it
+  const { id } = (await db.query<{ id: number }>("select id::int from sellers where code = 'TAKEN'")).rows[0]!;
+  const stale = [{ actor: "owner:TAKEN", memberId: 0, version: 0 }, { actor: "member", memberId: team[0].id, version: 0 }];
+  for (const by of stale) {
+    await expect(createInvite(db, id, "OWNER", "digest", by, clock)).rejects.toThrow("signed out");
+    await expect(addMember(db, id, { name: "Late", phone: "+919876500014", role: "OWNER", pin: "482913" }, by, clock)).rejects.toThrow("signed out");
+    await expect(resetMemberPin(db, id, team[0].id, "482913", by, clock)).rejects.toThrow("signed out");
+  }
 });
