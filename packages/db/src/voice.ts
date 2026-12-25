@@ -58,7 +58,7 @@ export interface VoiceDialer {
   dial(id: number, phone: string, speech: boolean): Promise<void>;
 }
 
-export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date, dialer?: VoiceDialer) {
+export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date, dialer?: VoiceDialer, actor = "owner:" + seller) {
   return db.transaction(async (tx) => {
     const bill = (
       await tx.query<{ due: string; phone: string }>(
@@ -83,7 +83,7 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
     ).rows[0];
     if (!row) throw new RuleError("This bill already has a pending call.");
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: "voice_scheduled",
       entityType: "voice_call",
       entityId: row.id,
@@ -174,7 +174,7 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
   }
 }
 
-export async function finishVoice(db: Db, seller: number, input: Finish, now: Date) {
+export async function finishVoice(db: Db, seller: number, input: Finish, now: Date, actor = "owner:" + seller) {
   return db.transaction(async (tx) => {
     const call = (
       await tx.query<{ buyer: number; invoice: number; phone: string; lang: string; ok: boolean }>(
@@ -201,7 +201,7 @@ export async function finishVoice(db: Db, seller: number, input: Finish, now: Da
       );
     if (input.outcome === "stop") await tx.query("update buyers set voice_stopped=true where id=$1", [call.buyer]);
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: "voice_outcome",
       entityType: "voice_call",
       entityId: input.id,

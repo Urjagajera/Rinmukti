@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -23,8 +24,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="topbar">
         <div>
           <h1>Calls</h1>
-          <Link href="/voice">Open voice agent →</Link>
-          {" · "}<Link href="/installments">Review installment requests →</Link>
+          <Only may="collect"><Link href="/voice">Open voice agent →</Link>{" · "}</Only>
+          <Link href="/installments">Review installment requests →</Link>
           <p className="sub">
             Reminders have done their part on these bills. They need a call or a decision from you.
           </p>
@@ -85,14 +86,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                       )
                     )}
                   </div>
-                  <form action={markDone} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+                  <Only may="collect"><form action={markDone} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                     <input type="hidden" name="id" value={t.reminderId} />
                     <label>
                       What did you do?
                       <input name="note" required minLength={3} maxLength={1000} placeholder="Called; pays on Friday" style={{ display: "block", marginTop: 4, width: 240 }} />
                     </label>
                     <button type="submit">Mark done</button>
-                  </form>
+                  </form></Only>
                 </div>
               </div>
             );

@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -45,11 +46,11 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           <h1>{t("Buyers")}</h1>
           <p className="sub">{t("Most overdue first. Contact rules apply to every reminder from the next run.")}</p>
         </div>
-        <Link className="button" href="/credit">{t("Review buyer credit")}</Link>
+        <Only may="creditRead"><Link className="button" href="/credit">{t("Review buyer credit")}</Link></Only>
       </div>
       {sp.saved && <div className="banner good">{t("{code}: saved. The change is in the audit log.", { code: sp.saved })}</div>}
       {sp.error && <div className="banner critical">{sp.error}</div>}
-      <div className="sheet records buyers">
+      <Only may="contacts" locked><div className="sheet records buyers">
         <table>
           <thead>
             <tr>
@@ -71,7 +72,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                   <div className="hint">
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>
-                  <Link className="hint" href={`/credit?buyer=${encodeURIComponent(b.buyerCode)}`}>{t("Check credit")} →</Link>
+                  <Only may="creditRead"><Link className="hint" href={`/credit?buyer=${encodeURIComponent(b.buyerCode)}`}>{t("Check credit")} →</Link></Only>
                   <details open={!b.phone}>
                     <summary className="hint">{b.phone ?? t("No phone: reminders are waiting")}</summary>
                     <form action={setContact} style={{ display: "flex", gap: 6, marginTop: 4 }}>
@@ -112,7 +113,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
             {buyers.length === 0 && <tr><td colSpan={8} className="hint"><Link href="/upload">{t("No buyers yet. Upload your first bills and they are added.")}</Link></td></tr>}
           </tbody>
         </table>
-      </div>
+      </div></Only>
       <p className="hint" style={{ marginTop: 8 }}>
         {t("WhatsApp is used only when the buyer agreed to it; otherwise SMS. A buyer who replies STOP is never messaged again until you turn reminders back on with their agreement.")}
       </p>

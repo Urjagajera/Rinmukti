@@ -88,10 +88,11 @@ export async function getAgenda(db: Db, sellerId: number, today: string, from: s
 }
 
 /** Late, due soon and open matters, oldest first, with what the owner has already read. */
-export async function getNotices(db: Db, sellerId: number, today: string) {
+/** memberId 0 is the owner who registered. */
+export async function getNotices(db: Db, sellerId: number, today: string, memberId = 0) {
   const items = await getAgenda(db, sellerId, today, null, addDays(today, SOON_DAYS));
   const read = new Set((await db.query<{ item_key: string }>(
-    "select item_key from notice_reads where seller_id = $1 and item_key = any($2::text[])", [sellerId, items.map((i) => i.key)],
+    "select item_key from notice_reads where seller_id = $1 and item_key = any($2::text[]) and member_id = $3", [sellerId, items.map((i) => i.key), memberId],
   )).rows.map((r) => r.item_key));
   const all = items.map((i) => ({ ...i, read: read.has(i.key) }));
   return { today, items: all, unread: all.filter((i) => !i.read).length };
@@ -99,14 +100,14 @@ export async function getNotices(db: Db, sellerId: number, today: string) {
 export type Notices = Awaited<ReturnType<typeof getNotices>>;
 
 /** Only notifications this owner has now can be marked, so the table cannot fill with anything else. */
-export async function markNotices(db: Db, sellerId: number, keys: string[], read: boolean, today: string, at: Date): Promise<void> {
+export async function markNotices(db: Db, sellerId: number, keys: string[], read: boolean, today: string, at: Date, memberId = 0): Promise<void> {
   const wanted = new Set(keys);
-  const mine = (await getNotices(db, sellerId, today)).items.map((i) => i.key).filter((k) => wanted.has(k));
+  const mine = (await getNotices(db, sellerId, today, memberId)).items.map((i) => i.key).filter((k) => wanted.has(k));
   if (!mine.length) return;
   if (read) {
     await db.query(
-      "insert into notice_reads (seller_id, item_key, read_at) select $1, key, $3 from unnest($2::text[]) as key on conflict do nothing",
-      [sellerId, mine, at],
+      "insert into notice_reads (seller_id, item_key, read_at, member_id) select $1, key, $3, $4 from unnest($2::text[]) as key on conflict do nothing",
+      [sellerId, mine, at, memberId],
     );
-  } else await db.query("delete from notice_reads where seller_id = $1 and item_key = any($2::text[])", [sellerId, mine]);
+  } else await db.query("delete from notice_reads where seller_id = $1 and item_key = any($2::text[]) and member_id = $3", [sellerId, mine, memberId]);
 }

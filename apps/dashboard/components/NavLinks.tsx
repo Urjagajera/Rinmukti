@@ -27,18 +27,20 @@ const groups: [Key, [string, Key, SymbolName][]][] = [
   ]],
 ];
 const settings: [string,Key,SymbolName] = ["/settings", "Settings", "settings"];
-const pages = [...groups.flatMap(([, entries]) => entries), settings];
+const team: [string,Key,SymbolName] = ["/team", "Team", "people"];
+const pages = [...groups.flatMap(([, entries]) => entries), team, settings];
 
-export function Navigation({ company, owner, code, theme, calls, disputes, unread, lang, children }: {
+export function Navigation({ company, owner, code, theme, calls, disputes, unread, lang, hidden, children }: {
   company: string; owner: string; code: string; theme: "light" | "dark";
-  calls: number; disputes: number; unread: number; lang: Lang; children: React.ReactNode;
+  calls: number; disputes: number; unread: number; lang: Lang; /** Pages this person's role does not include. */ hidden: string[]; children: React.ReactNode;
 }) {
   const t = translator(lang);
   const path = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const finder = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  const matches = pages.filter(([, label]) => [label, t(label)].some(name => name.toLowerCase().includes(query.trim().toLowerCase())));
+  const shown = ([href]: typeof settings) => !hidden.includes(href);
+  const matches = pages.filter(shown).filter(([, label]) => [label, t(label)].some(name => name.toLowerCase().includes(query.trim().toLowerCase())));
   const [found, setFound] = useState<{ q: string; result: OwnerSearch | "failed" } | null>(null);
   const q = query.trim();
   // Results are kept with the text they answer, so a slow reply never shows under newer text.
@@ -85,9 +87,9 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
       <button className="icon-btn small-only" onClick={close} aria-label={t("Close navigation")}><Icon name="close"/></button>
     </div>
     <div className="rail-list">{groups.map(([group, entries]) => <div key={group}>
-      <h2>{t(group)}</h2>{entries.map(item)}
+      <h2>{t(group)}</h2>{entries.filter(shown).map(item)}
     </div>)}</div>
-    <div className="rail-end">{item(settings)}</div>
+    <div className="rail-end">{[team, settings].filter(shown).map(item)}</div>
   </nav>;
   return <>
     <a className="skip" href="#content">{t("Skip to content")}</a>

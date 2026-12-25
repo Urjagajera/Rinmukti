@@ -91,7 +91,7 @@ export async function reportDispute(
   });
 }
 
-export async function reviewDispute(db: Db, seller: number, id: number, resolve: boolean, response: string, now: Date) {
+export async function reviewDispute(db: Db, seller: number, id: number, resolve: boolean, response: string, now: Date, actor = "owner:" + seller) {
   return db.transaction(async (tx) => {
     const row = (
       await tx.query<{ invoice: number; status: string }>(
@@ -115,7 +115,7 @@ export async function reviewDispute(db: Db, seller: number, id: number, resolve:
       );
     }
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: resolve ? "dispute.resolved" : "dispute.updated",
       entityType: "invoice_dispute",
       entityId: id,
@@ -179,6 +179,7 @@ export async function attachProof(
   name: string,
   bytes: Buffer,
   now: Date,
+  actor = "owner:" + seller,
 ) {
   const mime =
     bytes.subarray(0, 5).toString() === "%PDF-"
@@ -203,7 +204,7 @@ export async function attachProof(
     ).rows[0];
     if (!file) throw new RuleError("Invoice unavailable or this file is already attached.");
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: "delivery.attached",
       entityType: "delivery_evidence",
       entityId: file.id,

@@ -18,7 +18,7 @@ const localClock = new Intl.DateTimeFormat("en-GB", {
 type Schedule = { enabled: boolean; time: string };
 type Origin = "manual" | "scheduled";
 
-export async function setBriefingSchedule(db: Db, seller: number, schedule: Schedule, at: Date) {
+export async function setBriefingSchedule(db: Db, seller: number, schedule: Schedule, at: Date, actor = "owner:" + seller) {
   if (!briefingClock.test(schedule.time)) throw new RuleError("Choose a daily time in HH:MM format.");
   return db.transaction(async (tx) => {
     const updated = await tx.query(
@@ -30,7 +30,7 @@ export async function setBriefingSchedule(db: Db, seller: number, schedule: Sche
       action: "briefing.schedule",
       entityType: "seller",
       entityId: seller,
-      actor: `owner:${seller}`,
+      actor,
       payload: schedule,
       at,
     });

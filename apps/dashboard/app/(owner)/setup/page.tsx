@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import type { ProposedRule, SetupAnswers } from "../../../../../packages/core/src/setup";
@@ -25,6 +26,6 @@ export default async function SetupPage() {
       <h1>{s.approved ? "Your business setup" : "Set up your business"}</h1>
       <p className="sub">Your answers become your rules. Skip anything you are not sure about. You see every rule before it is used.</p>
     </div></div>
-    <SetupForm start={s.answers} business={s.business} approved={s.approved} preview={preview} approve={approve} />
+    <Only may="rulesWrite" locked><SetupForm start={s.answers} business={s.business} approved={s.approved} preview={preview} approve={approve} /></Only>
   </>;
 }

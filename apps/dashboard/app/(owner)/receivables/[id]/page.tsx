@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { day } from "@/components/owner";
@@ -26,11 +27,11 @@ export default async function BillPage({ params, searchParams }: { params: Promi
         <div><dt>Received</dt><dd><b>{inr(b.received)}</b><span>From your books or online payments</span></dd></div>
         <div><dt>Still owed</dt><dd><b>{inr(b.amount - b.received)}</b><span>Due {day(b.dueDate)}</span></dd></div>
       </dl>
-      <h2>Correct this bill</h2>
+      <Only may="bills"><h2>Correct this bill</h2>
       {b.locked ? <p className="hint">{b.locked}</p> : <>
         <p className="hint">For typing mistakes in the dates or the total. Messages already sent are not changed.</p>
         <BillForm action={changeBill.bind(null, b.id)} initial={{ invoiceDate: b.invoiceDate, dueDate: b.dueDate, amount: b.amount.toLocaleString("en-IN", { maximumFractionDigits: 2 }) }} />
-      </>}
+      </>}</Only>
     </>
   );
 }

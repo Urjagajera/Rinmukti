@@ -29,7 +29,7 @@ const newRecoveryCode = () =>
 const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** Longer than the demo PINs, because anyone on the internet can try a registered business. */
-function checkNewPin(pin: string) {
+export function checkNewPin(pin: string) {
   if (!/^\d{6,8}$/.test(pin)) throw new RuleError("Choose a PIN of 6 to 8 digits.");
   const steps = new Set([...pin].slice(1).map((d, i) => Number(d) - Number(pin[i])));
   if (steps.size === 1 && [0, 1, -1].includes([...steps][0]!)) throw new RuleError("This PIN is too easy to guess. Avoid 111111 or 123456.");

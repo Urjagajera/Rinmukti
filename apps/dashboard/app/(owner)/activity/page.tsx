@@ -1,9 +1,11 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { contactText, day } from "@/components/owner";
 import { API_URL } from "@/lib/api";
 import { inr, ist } from "@/lib/format";
+import { mayI } from "@/lib/me";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
@@ -39,10 +41,10 @@ async function runNow() {
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const [{ payments }, { messages }, { settings }] = await Promise.all([
+  const [{ payments }, { messages }, rules] = await Promise.all([
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
     ownerGet<{ messages: MessageRow[] }>("/api/owner/messages"),
-    ownerGet<SettingsResponse>("/api/owner/settings"),
+    (await mayI("rulesRead")) ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
   ]);
   const receiptBase = (process.env.RINMUKTI_PUBLIC_URL ?? API_URL).replace(/\/$/, "");
   return (
@@ -52,9 +54,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           <h1>Payments and reminders</h1>
           <p className="sub">Money received, and what happened to each reminder. SMS and WhatsApp are simulated.</p>
         </div>
-        <form action={runNow}>
+        <Only may="collect"><form action={runNow}>
           <button type="submit">Send due reminders now</button>
-        </form>
+        </form></Only>
       </div>
       {sp.error && <div className="banner critical">{sp.error}</div>}
       {sp.setup === "needed" && <div className="banner warning">Nothing was sent. <Link href="/setup">Approve your rules</Link> first, then reminders can go out.</div>}
@@ -74,7 +76,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
-        This also runs due <Link href="/voice">voice reminders</Link>, including scheduled live calls. Contact hours follow {contactText(settings.contact)}. Opt-outs apply and WhatsApp requires consent. <Link href="/settings">Change the rules</Link>
+        <Only may="collect">Sending also runs due <Link href="/voice">voice reminders</Link>, including scheduled live calls. </Only>{rules && `Contact hours follow ${contactText(rules.settings.contact)}. `}Opt-outs apply and WhatsApp requires consent. <Only may="rulesWrite"><Link href="/settings">Change the rules</Link></Only>
       </p>
       <section className="grid two">
         <div className="card scroll-x">

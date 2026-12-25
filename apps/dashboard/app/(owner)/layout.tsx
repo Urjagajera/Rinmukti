@@ -4,7 +4,13 @@ import { LanguagePicker } from "@/components/LanguagePicker";
 import { Navigation } from "@/components/NavLinks";
 import { getLabels } from "@/lib/lang";
 import { OWNER_COOKIE, ownerGet } from "@/lib/ownerApi";
-import type { Owner, OwnerOverview } from "@/lib/ownerTypes";
+import { getMe } from "@/lib/me";
+import type { OwnerOverview } from "@/lib/ownerTypes";
+import { ROLES, type Permission } from "../../../../packages/core/src/roles";
+
+const NEEDS: Record<string, Permission> = {
+  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team",
+};
 
 async function signOut() {
   "use server";
@@ -13,12 +19,13 @@ async function signOut() {
 }
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
-  const [me, notices, o] = await Promise.all([ownerGet<Owner>("/api/owner/me"), ownerGet<{ unread: number }>("/api/owner/notices"), ownerGet<OwnerOverview>("/api/owner/overview")]);
+  const [me, notices, o] = await Promise.all([getMe(), ownerGet<{ unread: number }>("/api/owner/notices"), ownerGet<OwnerOverview>("/api/owner/overview")]);
   const { lang, t } = await getLabels();
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
   return <div className="workspace">
-    <Navigation company={me.legalName} owner={me.ownerName || me.code} code={me.code}
-      theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}>
+    <Navigation company={me.legalName} owner={me.memberName || me.code} code={`${me.code} · ${ROLES[me.role].label}`}
+      theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}
+      hidden={Object.keys(NEEDS).filter((href) => !me.may.includes(NEEDS[href]!))}>
       <LanguagePicker/>
       <form action={signOut}><button className="ghost" type="submit">{t("Sign out")}</button></form>
     </Navigation>

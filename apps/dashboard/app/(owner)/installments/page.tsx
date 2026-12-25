@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
@@ -98,7 +99,7 @@ export default async function Installments({
             {p.missed && <p>Missed on {day(p.missed)}. Check Calls for unpaid balances.</p>}
             {p.note && <p style={{ overflowWrap: "anywhere" }}>Your reply · {p.note}</p>}
             {p.status === "pending" && (
-              <form action={review}>
+              <Only may="approve"><form action={review}>
                 <input type="hidden" name="id" value={p.id} />
                 <p className="sub">
                   Approval pauses reminders until a payment is missed. The invoice due date stays the same.
@@ -120,7 +121,7 @@ export default async function Installments({
                     Decline
                   </button>
                 </div>
-              </form>
+              </form></Only>
             )}
           </section>
         ))}

@@ -5,6 +5,7 @@ import { TodayLine } from "@/components/TodayLine";
 import { inr, pct } from "@/lib/format";
 import { LOCALE, type Translate } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
+import { getMe } from "@/lib/me";
 import { ownerGet } from "@/lib/ownerApi";
 import type { CashView, OwnerOverview, OwnerTask, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 
@@ -21,17 +22,18 @@ function receivedChange({ last30Days, previous30Days }: OwnerOverview["received"
 
 export default async function OwnerOverviewPage({ searchParams }: { searchParams: Promise<{ setup?: string }> }) {
   const { setup } = await searchParams;
-  const [o, top, { settings }, cash, { tasks }] = await Promise.all([
+  const { may } = await getMe();
+  const [o, top, rules, cash, { tasks }] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
     ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
-    ownerGet<SettingsResponse>("/api/owner/settings"),
-    ownerGet<CashView>("/api/owner/cash"),
+    may.includes("rulesRead") ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
+    may.includes("cashRead") ? ownerGet<CashView>("/api/owner/cash") : null,
     ownerGet<{ tasks: OwnerTask[] }>("/api/owner/tasks"),
   ]);
   const { lang, t } = await getLabels();
   const s = o.summary;
   const r = o.reminders;
-  const f = cash.forecast;
+  const f = cash?.forecast;
   const overdueBills = o.ageing.slice(1).reduce((n, b) => n + b.invoices, 0);
   const daysLate = (due: string) => daysBetween(due, o.asOf);
 
@@ -50,19 +52,19 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
       <div className="page-intro">
         <div><h1>{t("Overview")}</h1><p className="sub">{date}</p></div>
         <div className="quick">
-          <Link className="button ghost" href="/upload"><Icon name="upload"/>{t("Upload bills")}</Link>
+          {may.includes("bills") && <Link className="button ghost" href="/upload"><Icon name="upload"/>{t("Upload bills")}</Link>}
           <Link className="button" href="/ask"><Icon name="spark"/>{t("Ask Rinmukti")}</Link>
         </div>
       </div>
       {setup === "done" && o.rulesApproved && <div role="status" className="banner good">{t("Your rules are saved. Reminders can start.")}</div>}
-      {!o.rulesApproved && o.hasBills && <div className="banner warning">{t("Reminders are waiting for you to approve your rules.")} <Link href="/setup">{t("Set up your rules")}</Link></div>}
-      {!o.hasBills && <section className="card first-steps">
+      {!o.rulesApproved && o.hasBills && may.includes("rulesWrite") && <div className="banner warning">{t("Reminders are waiting for you to approve your rules.")} <Link href="/setup">{t("Set up your rules")}</Link></div>}
+      {!o.hasBills && may.includes("rulesWrite") && <section className="card first-steps">
         <h2>{t("Get started")}</h2>
         <p className="hint">{t("Three steps bring this page to life.")}</p>
         <ol>
           <li><Link href="/setup">{t("Set up your rules")}</Link>{o.rulesApproved && <b> {t("Done")}</b>}<span>{t("A few questions about your business. No reminder goes out before you approve.")}</span></li>
           <li><Link href="/upload">{t("Upload your unpaid bills")}</Link><span>{t("From Tally, Zoho Books, Excel or a scanned bill. Buyers are added too.")} <Link href="/receivables/new">{t("Or add one bill by hand.")}</Link></span></li>
-          <li><Link href="/cash">{t("Enter your bank balance")}</Link>{cash.balance && <b> {t("Done")}</b>}<span>{t("Rinmukti then warns you before cash runs short.")}</span></li>
+          <li><Link href="/cash">{t("Enter your bank balance")}</Link>{cash?.balance && <b> {t("Done")}</b>}<span>{t("Rinmukti then warns you before cash runs short.")}</span></li>
         </ol>
       </section>}
       <div className="metrics">
@@ -77,12 +79,12 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
 
 
       {f && f.level !== "ok" && <CashPanel f={f} href="/cash" lang={lang} />}
-      {!f && o.hasBills && (
+      {cash && !f && o.hasBills && (
         <p style={{ margin: "20px 0" }}>
           {t("Want a warning before cash runs short?")} <Link href="/cash">{t("Enter your bank balance and payments")}</Link>
         </p>
       )}
-      {cash.balance?.askAgain && (
+      {cash?.balance?.askAgain && (
         <p style={{ margin: "20px 0" }}>
           {t("Your bank balance is {n} days old.", { n: cash.balance.age })} <Link href="/cash">{t("Update it")}</Link>
         </p>
@@ -121,7 +123,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             ))}
           </ul>
         )}
-        <Link className="brief-link" href="/briefing"><Icon name="file" size={17}/>{t("Daily briefing")}<Icon name="arrow" size={16}/></Link>
+        {may.includes("cashRead") && <Link className="brief-link" href="/briefing"><Icon name="file" size={17}/>{t("Daily briefing")}<Icon name="arrow" size={16}/></Link>}
         </section>
       </div>
       <section className="grid two overview-lower">
@@ -204,8 +206,8 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             </tbody>
           </table>
           <p className="hint" style={{ marginTop: 8 }}>
-            {t("Contact hours: {rules}", { rules: contactRules(settings.contact, lang) })}{" · "}
-            <Link href="/activity">{t("See messages")}</Link> · <Link href="/settings">{t("Change the rules")}</Link>
+            {rules && <>{t("Contact hours: {rules}", { rules: contactRules(rules.settings.contact, lang) })}{" · "}</>}
+            <Link href="/activity">{t("See messages")}</Link>{may.includes("rulesWrite") && <> · <Link href="/settings">{t("Change the rules")}</Link></>}
           </p>
         </div>
       </section>

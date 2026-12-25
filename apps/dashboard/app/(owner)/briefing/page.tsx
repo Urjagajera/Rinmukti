@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -152,7 +153,7 @@ export default async function BriefingPage({ searchParams }: { searchParams: Pro
         </p>
       )}
       <section className={`card ${styles.controls}`}>
-        <form action={schedule}>
+        <Only may="rulesWrite"><form action={schedule}>
           <label>
             <input type="checkbox" name="enabled" defaultChecked={settings.enabled} /> Generate daily
           </label>
@@ -160,7 +161,7 @@ export default async function BriefingPage({ searchParams }: { searchParams: Pro
             Time (IST) <input type="time" name="time" required defaultValue={settings.time} />
           </label>
           <button className="ghost">Save schedule</button>
-        </form>
+        </form></Only>
         {saved === "schedule" && <div role="status">Schedule saved.</div>}
         <div className="hint">
           {settings.enabled
@@ -179,9 +180,9 @@ export default async function BriefingPage({ searchParams }: { searchParams: Pro
         {generatedToday ? (
           <a href="#outbox">View today’s saved briefing ↓</a>
         ) : (
-          <form action={generate}>
+          <Only may="cashWrite"><form action={generate}>
             <button>Save to mock outbox</button>
-          </form>
+          </form></Only>
         )}
       </div>
       <Summary s={preview} />

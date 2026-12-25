@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { revalidatePath } from "next/cache";
 import Chat, { type Desk } from "./Chat";
@@ -36,7 +37,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         Use fictional buyers. Conversations, consent, confirmed dates and STOP requests are saved for this business.
       </p>
       {bill ? (
-        <Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} />
+        <Only may="collect" locked><Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} /></Only>
       ) : (
         <div className="card">No open bills or conversations yet.</div>
       )}

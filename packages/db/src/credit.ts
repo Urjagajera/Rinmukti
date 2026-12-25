@@ -42,7 +42,7 @@ export async function buyerCredit(db: Db, seller: number, today: string) {
   return rows.rows.map((row) => ({ code: row.code, name: row.name, ...creditProfile(row, credit) }));
 }
 
-export async function setCreditLimit(db: Db, seller: number, code: string, limit: number | null, now: Date) {
+export async function setCreditLimit(db: Db, seller: number, code: string, limit: number | null, now: Date, actor = "owner:" + seller) {
   if (limit !== null && (!Number.isSafeInteger(limit) || limit < 0 || limit > 99_999_999_999_999))
     throw new RuleError("Invalid credit limit.");
   return db.transaction(async (tx) => {
@@ -56,7 +56,7 @@ export async function setCreditLimit(db: Db, seller: number, code: string, limit
     if (buyer.previous === limit) return;
     await tx.query("update buyers set credit_limit_paise=$2,updated_at=$3 where id=$1", [buyer.id, limit, now]);
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: "buyer.credit_limit",
       entityType: "buyer",
       entityId: buyer.id,

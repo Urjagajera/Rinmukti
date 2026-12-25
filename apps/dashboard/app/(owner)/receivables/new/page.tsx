@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ownerGet } from "@/lib/ownerApi";
@@ -16,8 +17,8 @@ export default async function NewBillPage({ searchParams }: { searchParams: Prom
         <h1>Add a bill</h1>
         <p className="sub">Reminders are planned as soon as it is saved.</p>
       </div></div>
-      <BillForm action={addBill} buyers={list} submission={randomUUID()} creditDays={settings.billing.creditDays}
-        initial={{ buyerCode: list.find((b) => b.code === String(buyer ?? "").toUpperCase())?.code ?? "" }} />
+      <Only may="bills" locked><BillForm action={addBill} buyers={list} submission={randomUUID()} creditDays={settings.billing.creditDays}
+        initial={{ buyerCode: list.find((b) => b.code === String(buyer ?? "").toUpperCase())?.code ?? "" }} /></Only>
       <p className="hint">Many bills? <Link href="/upload">Upload a file or a scanned bill</Link>.</p>
     </>
   );

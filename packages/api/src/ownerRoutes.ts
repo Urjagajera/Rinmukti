@@ -3,13 +3,14 @@ import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { integrationStatus } from "./integrations";
+import { permissionFor } from "./permissions";
 import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -48,6 +49,15 @@ import {
   ownerLogin,
   searchOwner,
   getBuyerProfile,
+  addMember,
+  changeOwnPin,
+  getMember,
+  listTeam,
+  memberLogin,
+  removeMember,
+  resetMemberPin,
+  setMemberRole,
+  type Member,
   getSetup,
   previewSetup,
   approveSetup,
@@ -73,9 +83,14 @@ import {
   type OwnerProfile,
 } from "@rinmukti/db";
 
-type Env = { Variables: { owner: OwnerProfile } };
+/** Whoever is signed in: the owner who registered (memberId 0) or someone they added. */
+type SignedIn = OwnerProfile & { memberId: number; memberName: string | null; role: Role; mustChangePin: boolean };
+type Env = { Variables: { owner: SignedIn } };
+const registered = (owner: OwnerProfile): SignedIn => ({ ...owner, memberId: 0, memberName: owner.ownerName, role: "OWNER", mustChangePin: false });
+const asMember = (owner: OwnerProfile, m: Member): SignedIn => ({ ...owner, sessionVersion: m.sessionVersion, memberId: m.id, memberName: m.name, role: m.role, mustChangePin: m.mustChangePin });
+const teamRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]);
 
-const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/) });
+const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/), phone: z.string().trim().max(20).optional() });
 const oneLine = (max: number) => z.string().trim().min(2).max(max).regex(/^[^\p{Cc}<>]+$/u);
 const registerBody = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/),
@@ -181,7 +196,8 @@ export function registerOwnerRoutes(
 ) {
   const { db, authSecret, now } = opts;
   const o = app as unknown as Hono<Env>;
-  const actor = (p: OwnerProfile) => `owner:${p.code}`;
+  const actor = (p: SignedIn) => (p.memberId ? `member:${p.memberId} ${p.memberName}` : `owner:${p.code}`);
+  const refuse = (c: Context<Env>) => c.json({ error: "role", message: `Your role, ${ROLES[c.get("owner").role].label}, does not allow this. Ask an owner of the business.` }, 403);
   /** In memory: one API process serves every sign-in. */
   const wrongPins = new Map<string, { count: number; until: number }>();
   const upload = importBody(opts.maxUploadBytes ?? 5_000_000);
@@ -195,8 +211,8 @@ export function registerOwnerRoutes(
     wrongPins.set(key, { count: (seen?.count ?? 0) + 1, until: seen?.until ?? t + WRONG_PIN_WINDOW_MS });
     return true;
   }
-  const signIn = (owner: OwnerProfile) =>
-    new SignJWT({ role: "owner", version: owner.sessionVersion })
+  const signIn = (owner: OwnerProfile | SignedIn) =>
+    new SignJWT({ role: "owner", version: owner.sessionVersion, ...("memberId" in owner && owner.memberId ? { member: owner.memberId } : {}) })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(String(owner.sellerId))
       .setIssuedAt()
@@ -205,7 +221,19 @@ export function registerOwnerRoutes(
 
   o.post("/api/owner/login", async (c) => {
     const body = loginBody.parse(await c.req.json());
-    const key = body.code.trim().toUpperCase();
+    const code = body.code.trim().toUpperCase();
+    if (body.phone) {
+      // Someone the owner added. Counted per person, so one of them cannot lock the others out.
+      const phone = parseLoosePhone(body.phone);
+      const key = `${code}|${phone ?? "?"}`;
+      if (!allowTry(key)) return c.json({ error: "too_many_attempts" }, 429);
+      const found = await memberLogin(db, code, phone, body.pin, now());
+      if (!found) return c.json({ error: "invalid_credentials" }, 401);
+      wrongPins.delete(key);
+      const me = asMember((await getOwner(db, found.sellerId))!, found.member);
+      return c.json({ token: await signIn(me), owner: me });
+    }
+    const key = code;
     if (!allowTry(key)) return c.json({ error: "too_many_attempts" }, 429);
     const owner = await ownerLogin(db, body.code, body.pin);
     if (!owner) return c.json({ error: "invalid_credentials" }, 401);
@@ -261,11 +289,26 @@ export function registerOwnerRoutes(
       const { payload } = await jwtVerify(header.startsWith("Bearer ") ? header.slice(7) : "", authSecret, { algorithms: ["HS256"] });
       if (payload.role !== "owner" || !payload.sub) throw new Error("wrong role");
       const owner = await getOwner(db, Number(payload.sub));
-      if (!owner || owner.sessionVersion !== (payload.version ?? 0)) throw new Error("no owner");
-      c.set("owner", owner);
+      if (!owner) throw new Error("no owner");
+      let me: SignedIn;
+      if (payload.member === undefined) me = registered(owner);
+      else {
+        // Read on every request, so a removal or a new role counts at once.
+        const member = await getMember(db, owner.sellerId, Number(payload.member));
+        if (!member) throw new Error("no member");
+        me = asMember(owner, member);
+      }
+      if (me.sessionVersion !== (payload.version ?? 0)) throw new Error("signed out");
+      c.set("owner", me);
     } catch {
       return c.json({ error: "unauthorized" }, 401);
     }
+    const me = c.get("owner");
+    const needs = permissionFor(c.req.method, c.req.path);
+    if (me.mustChangePin && c.req.path !== "/api/owner/me" && c.req.path !== "/api/owner/me/pin") {
+      return c.json({ error: "change_pin", message: "Choose your own PIN first." }, 403);
+    }
+    if (!needs || !can(me.role, needs)) return refuse(c);
     return next();
   });
 
@@ -277,7 +320,7 @@ export function registerOwnerRoutes(
   });
   o.post("/api/owner/briefing/schedule", async c => {
     const input = z.object({ enabled: z.boolean(), time: z.string().regex(briefingClock) }).strict().parse(await c.req.json());
-    await setBriefingSchedule(db, c.get("owner").sellerId, input, now());
+    await setBriefingSchedule(db, c.get("owner").sellerId, input, now(), actor(c.get("owner")));
     return c.json({ ok: true });
   });
   o.post("/api/owner/briefing/generate", async c => {
@@ -291,7 +334,7 @@ export function registerOwnerRoutes(
     }).strict().parse(await c.req.json());
     c.header("Cache-Control", "private, no-store");
     const seller = c.get("owner").sellerId;
-    const answer = await askOwner(db, seller, today(), question);
+    const answer = await askOwner(db, seller, today(), question, { cash: can(c.get("owner").role, "cashRead"), credit: can(c.get("owner").role, "creditRead") });
     if (!opts.askAi || answer.status !== "unsupported" || !eligibleQuestion(question)) return c.json(answer);
     if (!suggestId) return c.json({ ...answer, aiOptions: opts.askAi.providers });
     const suggestion = await opts.askAi.suggest(question, "ask:" + seller + ":" + suggestId);
@@ -327,7 +370,8 @@ export function registerOwnerRoutes(
   }));
   o.post("/api/owner/disputes/:id/review", async c => {
     const body = z.object({ resolve: z.boolean(), response: z.string().trim().min(3).max(1000) }).parse(await c.req.json());
-    await reviewDispute(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.resolve, body.response, now());
+    if (body.resolve && !can(c.get("owner").role, "approve")) return refuse(c);
+    await reviewDispute(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.resolve, body.response, now(), actor(c.get("owner")));
     return c.json({ok: true});
   });
   o.post("/api/owner/proof", bodyLimit({ maxSize: Math.ceil(maxProof / 3) * 4 + 4096 }), async c => {
@@ -337,7 +381,7 @@ export function registerOwnerRoutes(
     }).parse(await c.req.json());
     const bytes = Buffer.from(body.data, "base64");
     if (bytes.length > maxProof) throw new RuleError("File exceeds the upload limit.");
-    return c.json(await attachProof(db, c.get("owner").sellerId, body.invoice, body.kind, body.name, bytes, now()));
+    return c.json(await attachProof(db, c.get("owner").sellerId, body.invoice, body.kind, body.name, bytes, now(), actor(c.get("owner"))));
   });
   o.get("/api/owner/proof/:id", async c => {
     const id = idParam.parse(c.req.param("id"));
@@ -361,13 +405,13 @@ export function registerOwnerRoutes(
       base.extend({ action: z.literal("confirm"), exchange: idParam }),
       base.extend({ action: z.literal("answer"), exchange: idParam, text }),
     ]).parse(await c.req.json());
-    return c.json(await whatsappTurn(db, c.get("owner").sellerId, input, now()));
+    return c.json(await whatsappTurn(db, c.get("owner").sellerId, input, now(), actor(c.get("owner"))));
   });
 
   o.get("/api/owner/installments", async c => c.json(await listPlans(db, c.get("owner").sellerId)));
   o.post("/api/owner/installments/:id", async c => {
     const body = z.object({ approve: z.boolean(), note: z.string().trim().max(300) }).parse(await c.req.json());
-    await reviewPlan(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.approve, body.note, now());
+    await reviewPlan(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.approve, body.note, now(), actor(c.get("owner")));
     return c.json({ ok: true });
   });
 
@@ -383,9 +427,9 @@ export function registerOwnerRoutes(
         outcome:z.enum(["callback","stop","paid_claim","dispute","promise","human","no_answer","cancel"]),
         callback:z.string().max(16).optional()}),
     ]).parse(await c.req.json());
-    if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now(),opts.voice));
+    if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now(),opts.voice,actor(c.get("owner"))));
     if (body.action==="run") await dispatchVoice(db,seller,now(),opts.voice);
-    else await finishVoice(db,seller,body,now());
+    else await finishVoice(db,seller,body,now(),actor(c.get("owner")));
     return c.json({ok:true});
   });
 
@@ -393,6 +437,7 @@ export function registerOwnerRoutes(
     c.header("Cache-Control", "no-store");
     const { pin } = z.object({ pin: z.string().max(8) }).strict().parse(await c.req.json());
     const me = c.get("owner");
+    if (me.memberId) throw new RuleError("Only the owner who registered the business has a recovery code.");
     if (!allowTry(me.code)) return c.json({ error: "too_many_attempts", message: "Too many wrong PINs. Wait 10 minutes, then try again." }, 429);
     const made = await replaceRecoveryCode(db, me.sellerId, pin, now());
     if (!made) return c.json({ error: "wrong_pin", message: "The PIN is wrong." }, 400);
@@ -420,11 +465,11 @@ export function registerOwnerRoutes(
   /** Notifications and the calendar only read records; marking as read is the only change. */
   o.get("/api/owner/notices", async (c) => {
     c.header("Cache-Control", "private, no-store");
-    return c.json(await getNotices(db, c.get("owner").sellerId, today()));
+    return c.json(await getNotices(db, c.get("owner").sellerId, today(), c.get("owner").memberId));
   });
   o.post("/api/owner/notices/read", async (c) => {
     const body = z.object({ keys: z.array(z.string().max(80)).min(1).max(1000), read: z.boolean() }).strict().parse(await c.req.json());
-    await markNotices(db, c.get("owner").sellerId, body.keys, body.read, today(), now());
+    await markNotices(db, c.get("owner").sellerId, body.keys, body.read, today(), now(), c.get("owner").memberId);
     return c.json({ ok: true });
   });
   o.get("/api/owner/calendar", async (c) => {
@@ -435,7 +480,54 @@ export function registerOwnerRoutes(
     return c.json({ today: today(), month, first, last, items: await getAgenda(db, c.get("owner").sellerId, today(), first, last) });
   });
 
-  o.get("/api/owner/me", (c) => c.json(c.get("owner")));
+  o.get("/api/owner/me", (c) => {
+    const { sessionVersion: _, ...me } = c.get("owner");
+    return c.json({ ...me, may: (Object.keys(PERMISSIONS) as Permission[]).filter((p) => can(me.role, p)) });
+  });
+  o.post("/api/owner/me/pin", bodyLimit({ maxSize: 1024 }), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const body = z.object({ current: z.string().max(8), next: z.string().max(8) }).strict().parse(await c.req.json());
+    const me = c.get("owner");
+    if (!me.memberId) throw new RuleError("The owner who registered changes the PIN with the recovery code, from the sign-in page.");
+    const key = `#pin:${me.memberId}`;
+    if (!allowTry(key)) return c.json({ error: "too_many_attempts", message: "Too many wrong PINs. Wait 10 minutes, then try again." }, 429);
+    if (!(await changeOwnPin(db, me.sellerId, me.memberId, body.current, body.next, actor(me), now()))) return c.json({ error: "wrong_pin", message: "Your current PIN is wrong." }, 400);
+    wrongPins.delete(key);
+    return c.json({ token: await signIn(asMember(me, (await getMember(db, me.sellerId, me.memberId))!)) });
+  });
+
+  /** The team (M49). The owner who registered is shown first and cannot be changed or removed here. */
+  o.get("/api/owner/team", async (c) => {
+    const me = c.get("owner");
+    return c.json({ owner: { name: me.ownerName }, me: me.memberId, team: await listTeam(db, me.sellerId) });
+  });
+  o.post("/api/owner/team", bodyLimit({ maxSize: 2048 }), async (c) => {
+    const me = c.get("owner");
+    const body = z.object({ name: oneLine(80), phone: z.string().max(40), role: teamRole, pin: z.string().max(8) }).strict().parse(await c.req.json());
+    const phone = parseLoosePhone(body.phone);
+    if (!phone) throw new RuleError("Enter a 10-digit mobile number.");
+    return c.json({ id: await addMember(db, me.sellerId, { ...body, phone }, actor(me), now()) });
+  });
+  const person = (c: Context<Env>) => {
+    const id = idParam.parse(c.req.param("id"));
+    // Otherwise an owner could shut themselves out by mistake.
+    if (id === c.get("owner").memberId) throw new RuleError("You cannot change or remove yourself. Ask another owner.");
+    return id;
+  };
+  o.post("/api/owner/team/:id", async (c) => {
+    const { role } = z.object({ role: teamRole }).strict().parse(await c.req.json());
+    await setMemberRole(db, c.get("owner").sellerId, person(c), role, actor(c.get("owner")), now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/team/:id/pin", bodyLimit({ maxSize: 1024 }), async (c) => {
+    const { pin } = z.object({ pin: z.string().max(8) }).strict().parse(await c.req.json());
+    await resetMemberPin(db, c.get("owner").sellerId, person(c), pin, actor(c.get("owner")), now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/team/:id/remove", async (c) => {
+    await removeMember(db, c.get("owner").sellerId, person(c), actor(c.get("owner")), now());
+    return c.json({ ok: true });
+  });
 
   o.get("/api/owner/overview", async (c) => c.json(await getOwnerOverview(db, c.get("owner").sellerId, today())));
 
@@ -455,7 +547,7 @@ export function registerOwnerRoutes(
   });
   o.post("/api/owner/credit/:code", async c => {
     const body = z.object({ limitPaise: z.number().int().nonnegative().max(99_999_999_999_999).nullable() }).parse(await c.req.json());
-    await setCreditLimit(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), body.limitPaise, now());
+    await setCreditLimit(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), body.limitPaise, now(), actor(c.get("owner")));
     return c.json({ ok: true });
   });
 
@@ -463,7 +555,8 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/buyers/:code", async (c) => {
     c.header("Cache-Control", "private, no-store");
-    return c.json(await getBuyerProfile(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), today()));
+    const profile = await getBuyerProfile(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), today());
+    return c.json(can(c.get("owner").role, "creditRead") ? profile : { ...profile, credit: null });
   });
 
   o.post("/api/owner/buyers/:code/contact", async (c) => {
@@ -501,7 +594,7 @@ export function registerOwnerRoutes(
   o.get("/api/owner/cash", async (c) => c.json(await getCashView(db, c.get("owner").sellerId, today())));
 
   /** Runs a change to the owner's cash figures; a typing mistake comes back as one sentence. */
-  const cashChange = async (c: Context<Env>, change: (me: OwnerProfile) => Promise<void>) => {
+  const cashChange = async (c: Context<Env>, change: (me: SignedIn) => Promise<void>) => {
     try {
       await change(c.get("owner"));
       return c.json({ ok: true });

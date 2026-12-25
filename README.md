@@ -603,3 +603,28 @@ After registering, the owner answers a short set of questions at **Set up your b
 - **Not asked yet.** Who follows up on payments waits for team logins in M49. The setup page is in English only.
 
 Run `npm test -- setup.test.ts`. It sets up a textile maker, a parts trader and a service firm and compares their rules.
+
+## M49 Members and roles
+
+Open **Team** as an owner to give each person their own sign-in. They use the business code, their mobile number and a starter PIN, and have to choose their own PIN before anything else. The owner who registered signs in as before, with no mobile number. Restart the API for the M49 migration. A hosted database needs `npm run db:migrate`.
+
+| | Owner | Accountant | Collections | Viewer |
+|---|---|---|---|---|
+| Bills and imports | Full | Full | See | See |
+| Buyer contacts | Full | Full | Full | See |
+| Calls, reminders, tasks | Full | See | Full | See |
+| Disputes | Resolve | Reply, add proof | Reply, add proof | See |
+| Installment requests | Decide | See | See | See |
+| Bank balance, cash forecast, daily briefing | Full | Full, except the briefing schedule | Hidden | See |
+| Credit limits, rules, connections | Full | See | Hidden | See |
+| Team | Full | None | None | None |
+
+- **The API decides, not the menu.** `packages/api/src/permissions.ts` lists the permission for every signed-in route, and a route that is not listed is refused. The table itself is in `packages/core/src/roles.ts`. The dashboard uses it to hide or lock what a person cannot use.
+- **Hidden means hidden.** Collections staff do not get cash or credit figures from Ask Rinmukti, buyer pages or search either.
+- **Who did it.** The audit log names the person for every change. Older entries keep the business name only.
+- **Changes count at once.** A new role, a reset PIN or a removal ends that person's sign-ins and nobody else's. The owner who registered cannot be removed, and nobody can change or remove themselves, so there is always an owner.
+- **Notifications** are marked as read per person.
+
+**Known limits.** Mobile numbers are not verified. The owner sets the starter PIN and has to pass it on, which M50 invites will replace. Wrong-PIN limits are kept in memory per server. Roles are fixed.
+
+Run `npm test -- members.test.ts`. It checks every route for every role against a table written from the plan.

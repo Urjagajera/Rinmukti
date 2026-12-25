@@ -9,12 +9,13 @@ async function signIn(formData: FormData) {
   "use server";
   const code = String(formData.get("code") ?? "").trim();
   const pin = String(formData.get("pin") ?? "");
+  const phone = String(formData.get("phone") ?? "").trim();
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/owner/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, pin }),
+      body: JSON.stringify({ code, pin, ...(phone ? { phone } : {}) }),
       cache: "no-store",
     });
   } catch {
@@ -39,13 +40,17 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
         <div><h2>{t("Welcome back")}</h2>
           <p className="sub">{t("Sign in to your business account.")}</p>
         </div>
-        {error === "invalid" && <div role="alert" className="banner critical">{t("Business code or PIN is wrong.")}</div>}
+        {error === "invalid" && <div role="alert" className="banner critical">{t("The sign-in details are wrong.")}</div>}
         {error === "wait" && <div role="alert" className="banner critical">{t("Too many wrong PINs. Wait 10 minutes, then try again.")}</div>}
         {error === "unreachable" && <div role="alert" className="banner critical">{t("Rinmukti is not reachable right now. Try again in a minute.")}</div>}
         {expired && <div className="banner warning">{t("Your session ended. Please sign in again.")}</div>}
         <label>
           {t("Business code")}
           <input name="code" required autoComplete="username" style={{ width: "100%", marginTop: 4, textTransform: "uppercase" }} />
+        </label>
+        <label>
+          {t("Your mobile number, if an owner added you")}
+          <input name="phone" type="tel" maxLength={20} autoComplete="tel-national" style={{ width: "100%", marginTop: 4 }} />
         </label>
         <label>
           PIN

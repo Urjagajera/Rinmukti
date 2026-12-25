@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
@@ -160,7 +161,7 @@ export default async function Disputes({
           <FileLink key={f.id} file={f} />
         ))}
         {!t.closed && (
-          <>
+          <Only may="prepare">
             <Attach desk={desk} ticket={t} />
             <form action={review} className={styles.stack}>
               <input name="id" type="hidden" value={t.id} />
@@ -183,12 +184,12 @@ export default async function Disputes({
                 <button className="ghost" name="action" value="hold">
                   Reply and keep paused
                 </button>
-                <button name="action" value="resolve">
+                <Only may="approve"><button name="action" value="resolve">
                   Resolve dispute
-                </button>
+                </button></Only>
               </div>
             </form>
-          </>
+          </Only>
         )}
       </article>
     );
@@ -228,7 +229,7 @@ export default async function Disputes({
         <aside className={`card ${styles.stack}`}>
           <h2>Delivery records</h2>
           <p className="sub">Save evidence against any invoice, even before a dispute.</p>
-          <Attach desk={desk} />
+          <Only may="prepare"><Attach desk={desk} /></Only>
           {desk.files.map((f) => (
             <div key={f.id}>
               <strong>

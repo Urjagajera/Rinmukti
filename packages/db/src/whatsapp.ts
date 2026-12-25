@@ -81,7 +81,7 @@ type Input = { invoice: number; buyer: number; event: string; language: "en" | "
   | { action: "answer"; exchange: number; text: string }
 );
 
-export async function whatsappTurn(db: Db, seller: number, input: Input, now: Date) {
+export async function whatsappTurn(db: Db, seller: number, input: Input, now: Date, actor = "owner:" + seller) {
   return db.transaction(async (tx) => {
     const bill = (
       await tx.query<Bill>(fields + ",b.pay_token token" + from + " and i.id=$2 and b.id=$3 for update of b,i", [
@@ -113,7 +113,7 @@ export async function whatsappTurn(db: Db, seller: number, input: Input, now: Da
       );
       if (!result.rows.length) throw new RuleError("This handoff is unavailable or already answered.");
       await appendAudit(tx, {
-        actor: "owner:" + seller,
+        actor,
         action: "whatsapp.answered",
         entityType: "whatsapp_exchange",
         entityId: input.exchange,
@@ -203,7 +203,7 @@ export async function whatsappTurn(db: Db, seller: number, input: Input, now: Da
       )
     ).rows[0]!;
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: "whatsapp." + intent,
       entityType: "whatsapp_exchange",
       entityId: row.id,

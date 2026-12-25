@@ -1,3 +1,4 @@
+import type { Permission, Role } from "../../../packages/core/src/roles";
 import type { Key } from "./i18n";
 import type { CashWindow } from "../../../packages/core/src/cashScenario";
 
@@ -14,6 +15,11 @@ export interface Owner {
   enterpriseSize: string;
   udyamRegistered: boolean;
   isTrader: boolean;
+  /** 0 for the owner who registered. */
+  memberId: number;
+  memberName: string | null;
+  role: Role;
+  may: Permission[];
 }
 
 export interface ReceivablesSummary {

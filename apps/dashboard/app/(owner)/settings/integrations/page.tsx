@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { ist } from "@/lib/format";
 import { revalidatePath } from "next/cache";
@@ -37,14 +38,14 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <span className={`status ${STATE[i.state].level}`}><span className="dot" aria-hidden/>{STATE[i.state].label}</span></div>
           <p>{i.detail}</p>
           {i.lastSeen && <p className="hint">Last recorded {ist(i.lastSeen)} IST</p>}
-          {i.area === "email" && email.available && <form action={saveEmail} className="email-switch">
+          {i.area === "email" && email.available && <Only may="rulesWrite"><form action={saveEmail} className="email-switch">
             <input type="hidden" name="enabled" value={String(!email.enabled)} />
             {email.enabled
               ? <><input type="hidden" name="replyTo" value={email.replyTo ?? ""} /><p className="hint">Replies go to {email.replyTo}.</p><button className="ghost" type="submit">Turn off</button></>
               : <><label>Send buyers’ replies to<input type="email" name="replyTo" required maxLength={200} autoComplete="email" defaultValue={email.replyTo ?? ""} /></label>
                 <p className="hint">Buyers will get real emails, within your contact hours and limits. Each one has a link to stop them.</p>
                 <button type="submit">Turn on real emails</button></>}
-          </form>}
+          </form></Only>}
         </li>)}
       </ul>
       <p className="hint">“Working” means a real event from that service has been recorded. Having keys set up is not enough.</p>

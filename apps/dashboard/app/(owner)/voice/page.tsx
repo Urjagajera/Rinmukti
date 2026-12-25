@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { revalidatePath } from "next/cache";
 import VoiceDesk, { type Desk } from "./VoiceDesk";
@@ -12,5 +13,5 @@ async function update(body: unknown) {
 
 export default async function VoicePage() {
   const data = await ownerGet<Desk>("/api/owner/voice");
-  return <VoiceDesk data={data} update={update} />;
+  return <Only may="collect" locked><VoiceDesk data={data} update={update} /></Only>;
 }

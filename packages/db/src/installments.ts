@@ -115,7 +115,7 @@ export async function listPlans(db: Db, seller: number, buyer?: number) {
   });
 }
 
-export async function reviewPlan(db: Db, seller: number, id: number, approve: boolean, note: string, now: Date) {
+export async function reviewPlan(db: Db, seller: number, id: number, approve: boolean, note: string, now: Date, actor = "owner:" + seller) {
   return db.transaction(async (tx) => {
     const plan = (
       await tx.query<Plan & { state: string; current_buyer: number }>(
@@ -156,7 +156,7 @@ export async function reviewPlan(db: Db, seller: number, id: number, approve: bo
       promise,
     ]);
     await appendAudit(tx, {
-      actor: "owner:" + seller,
+      actor,
       action: approve ? "plan.approved" : "plan.declined",
       entityType: "installment_plan",
       entityId: id,

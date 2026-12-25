@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { inr } from "@/lib/format";
@@ -78,7 +79,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
           {tab("Likely late", "HIGH")}
           {tab("Watch", "MEDIUM")}
           {tab("On track", "LOW")}
-          <Link className="button" href="/receivables/new">{t("Add bill")}</Link>
+          <Only may="bills"><Link className="button" href="/receivables/new">{t("Add bill")}</Link></Only>
         </div>
       </div>
 

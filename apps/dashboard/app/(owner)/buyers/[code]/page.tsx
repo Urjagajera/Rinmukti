@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BandStatus, day, DueTag } from "@/components/owner";
@@ -31,7 +32,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   const { email: saved } = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
-  const p = await ownerGet<BuyerProfile>(`/api/owner/buyers/${code}`);
+  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
   const promised = p.bills.filter((i) => i.promisedOn);
   const disputed = p.bills.filter((i) => i.status === "disputed");
@@ -49,29 +50,29 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         <div className="quick">
           {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a>
             : <Link className="button ghost" href="/buyers">Add phone</Link>}
-          <Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link>
+          <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link></Only>
         </div>
       </div>
 
-      <details className="contact" open={saved === "wrong"}>
+      <Only may="contacts"><details className="contact" open={saved === "wrong"}>
         <summary>{b.email ? `Email: ${b.email}` : "No email address. Add one to send reminders by email."}</summary>
         <form action={saveEmail.bind(null, b.code)}>
           <input type="email" name="email" required maxLength={200} defaultValue={b.email ?? ""} aria-label={`Email address of ${b.name}`} />
           <button className="ghost" type="submit">Save</button>
         </form>
-      </details>
+      </details></Only>
       {saved === "saved" && <div role="status" className="banner good">Email address saved.</div>}
       {saved === "wrong" && <div role="alert" className="banner critical">Enter a full email address, such as name@business.in.</div>}
 
       <dl className="facts">
         <div><dt>Owed</dt><dd><b>{inr(p.outstanding)}</b><span>{p.bills.length} unpaid {p.bills.length === 1 ? "bill" : "bills"}</span></dd></div>
         <div><dt>Overdue</dt><dd><b>{inr(p.overdue)}</b><span>Past the due date</span></dd></div>
-        <div><dt>Credit score</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? "Limited history" : "Out of 100"}</span></dd></div>
+        {p.credit && <><div><dt>Credit score</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? "Limited history" : "Out of 100"}</span></dd></div>
         <div><dt>Credit limit</dt><dd><b>{p.credit.limit === null ? "—" : inr(p.credit.limit)}</b>
-          <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>Review credit</Link></span></dd></div>
+          <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>Review credit</Link></span></dd></div></>}
       </dl>
 
-      {p.credit.warnings.length > 0 && <div className="banner warning">
+      {p.credit && p.credit.warnings.length > 0 && <div className="banner warning">
         <strong>Credit warnings</strong>
         <ul>{p.credit.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
       </div>}

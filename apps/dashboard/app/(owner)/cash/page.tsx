@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Scenario from "./Scenario";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -42,7 +43,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const f = v.forecast;
   const small = { padding: "2px 8px", fontSize: 12 };
   return (
-    <>
+    <Only may="cashWrite" locked>
       <div className="topbar">
         <div>
           <h1>Cash ahead</h1>
@@ -181,6 +182,6 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           </p>
         </section>
       )}
-    </>
+    </Only>
   );
 }

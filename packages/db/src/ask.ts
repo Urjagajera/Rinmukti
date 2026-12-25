@@ -14,7 +14,7 @@ const credit = link("Review buyer credit", "/credit");
 const buyerBills = (code: string) => "/receivables?buyer=" + encodeURIComponent(code);
 
 /** No free-form SQL, outbound actions, stored conversations or seller IDs from the question. */
-export async function askOwner(db: Db, seller: number, asOf: string, question: string): Promise<Answer> {
+export async function askOwner(db: Db, seller: number, asOf: string, question: string, may = { cash: true, credit: true }): Promise<Answer> {
   const intent = askIntent(question);
   const base = { asOf, topic: intent.topic, records: [], status: "answer" as const };
   if (intent.topic === "unknown")
@@ -25,6 +25,9 @@ export async function askOwner(db: Db, seller: number, asOf: string, question: s
       detail:
         "Try one of the suggested questions or enter a buyer code like “Buyer B001”. I can only read your records.",
     };
+  if ((intent.topic === "cash" && !may.cash) || (intent.topic === "credit" && !may.credit)) {
+    return { ...base, status: "missing", headline: "Your role does not include this.", detail: "Ask an owner of the business if you need it." };
+  }
   return db.transaction(async (tx): Promise<Answer> => {
     await tx.exec("set transaction isolation level repeatable read, read only");
     const missing = (headline: string, detail: string, source: NonNullable<Answer["source"]>): Answer => ({
@@ -99,10 +102,10 @@ export async function askOwner(db: Db, seller: number, asOf: string, question: s
           return missing("Buyer code not found.", "Check the code in your buyer list.", link("Open buyers", "/buyers"));
         return {
           ...base,
-          source: link("Check buyer credit", "/credit?buyer=" + encodeURIComponent(p.code)),
+          source: may.credit ? link("Check buyer credit", "/credit?buyer=" + encodeURIComponent(p.code)) : link("Open buyer", "/buyers/" + encodeURIComponent(p.code)),
           headline: `${p.name} · ${p.code}`,
           detail:
-            p.score === null
+            !may.credit ? "What this buyer owes now." : p.score === null
               ? "Limited payment history. A credit score needs three qualifying settled bills."
               : `Credit score ${p.score}/100. ${p.warnings.join(" ")}`,
           records: [

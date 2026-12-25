@@ -1,3 +1,4 @@
+import { Only } from "@/components/Only";
 import Link from "next/link";
 import { ownerGet } from "@/lib/ownerApi";
 import type { SetupAnswers } from "../../../../../packages/core/src/setup";
@@ -27,7 +28,7 @@ export default async function UploadPage() {
       <p>Try a sample · <a download href="/samples/invoice.pdf">Invoice PDF</a>
         {" · "} <a download href="/samples/tally-receivables.csv">Tally CSV</a>
         {" · "}<a download href="/samples/zoho-invoices.csv">Zoho Books CSV</a></p>
-      <UploadForm />
+      <Only may="bills" locked><UploadForm /></Only>
       <p className="hint" style={{ marginTop: 16, maxWidth: 640 }}>
         Spreadsheets can update existing bills. Scans only create new bills. Check all amounts against the original before saving.
       </p>

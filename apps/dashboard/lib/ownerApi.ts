@@ -18,6 +18,7 @@ export async function ownerGet<T>(path: string): Promise<T> {
   }
   if (res.status === 401) redirect("/login?expired=1");
   if (res.status === 404) notFound();
+  if (res.status === 403) redirect(((await res.json().catch(() => ({}))) as { error?: string }).error === "change_pin" ? "/change-pin" : "/no-access");
   if (!res.ok) throw new Error(`API error ${res.status}`);
   return (await res.json()) as T;
 }
