@@ -36,6 +36,20 @@ async function saveContact(fd: FormData) {
   });
 }
 
+async function saveCredit(fd: FormData) {
+  "use server";
+  await save("credit", { goodScore: num(fd, "goodScore"), fairScore: num(fd, "fairScore"), lateAfterDays: num(fd, "lateAfterDays"), missedDates: num(fd, "missedDates"), newBuyerLimit: num(fd, "newBuyerLimit") });
+}
+
+async function saveBilling(fd: FormData) {
+  "use server";
+  const written = String(fd.get("writtenTerms") ?? "");
+  await save("billing", {
+    creditDays: String(fd.get("creditDays") ?? "").trim() === "" ? null : num(fd, "creditDays"),
+    writtenTerms: written === "" ? null : written === "yes", language: String(fd.get("language") ?? "") || null,
+  });
+}
+
 async function saveSchedule(fd: FormData) {
   "use server";
   const band = (b: Band) =>
@@ -159,6 +173,8 @@ const SECTION_NAME: Record<string, string> = {
   schedule: "Reminder schedule",
   latePay: "Late-payment bands",
   collections: "Links and cash views",
+  credit: "Buyer credit",
+  billing: "New bills and buyers",
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -176,7 +192,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             Your business rules. Saving applies them at once: open invoices are scored again and reminders replanned. Every change
             is kept in the audit log.
           </p>
-          <p className="sub"><Link href="/settings/integrations">Connections: what is live and what is simulated</Link> · <Link href="/settings/recovery">Recovery code</Link></p>
+          <p className="sub"><Link href="/settings/integrations">Connections: what is live and what is simulated</Link> · <Link href="/settings/recovery">Recovery code</Link> · <Link href="/setup">Answer the setup questions again</Link></p>
         </div>
       </div>
       {sp.saved && (
@@ -352,6 +368,35 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               />
               <span className="hint">Default {dcv.ageingBucketDays.join(", ")}</span>
             </label>
+          </div>
+          <button type="submit">Save</button>
+        </form>
+
+        <form id="billing" action={saveBilling} className="card">
+          <h2>New bills and buyers</h2>
+          <p className="hint">Used when a bill or file does not say. Bills already saved do not change.</p>
+          <div style={fields}>
+            <label style={{ display: "block" }}>Days to pay, empty to ask each time
+              <input type="number" name="creditDays" min={0} max={180} defaultValue={s.billing.creditDays ?? ""} style={{ display: "block", marginTop: 4, width: 160 }} /></label>
+            <label style={{ display: "block" }}>Is the due date agreed in writing?
+              <select name="writtenTerms" defaultValue={s.billing.writtenTerms === null ? "" : s.billing.writtenTerms ? "yes" : "no"} style={{ display: "block", marginTop: 4 }}>
+                <option value="">Only when the file says so</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label style={{ display: "block" }}>Language for new buyers
+              <select name="language" defaultValue={s.billing.language ?? ""} style={{ display: "block", marginTop: 4 }}>
+                <option value="">English</option><option value="hi">Hindi</option><option value="gu">Gujarati</option></select></label>
+          </div>
+          <button type="submit">Save</button>
+        </form>
+
+        <form id="credit" action={saveCredit} className="card">
+          <h2>Buyer credit</h2>
+          <p className="hint">Used for the suggested limit under <Link href="/credit">Buyer credit</Link>. Suggestions never block an order.</p>
+          <div style={fields}>
+            <Field label="Suggest a full typical bill from score" name="goodScore" value={s.credit.goodScore} def={d.credit.goodScore} min={1} max={100} />
+            <Field label="Suggest half of it from score" name="fairScore" value={s.credit.fairScore} def={d.credit.fairScore} min={1} max={100} />
+            <Field label="No more credit once a bill is late by" name="lateAfterDays" value={s.credit.lateAfterDays} def={d.credit.lateAfterDays} min={1} max={365} unit="days" />
+            <Field label="No more credit after missed dates" name="missedDates" value={s.credit.missedDates} def={d.credit.missedDates} min={1} max={20} unit="in 90 days" />
+            <Field label="New buyers, 0 for no suggestion (₹)" name="newBuyerLimit" value={s.credit.newBuyerLimit} def={d.credit.newBuyerLimit} min={0} max={1000000000} />
           </div>
           <button type="submit">Save</button>
         </form>

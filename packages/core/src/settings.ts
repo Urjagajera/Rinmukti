@@ -18,6 +18,7 @@ import {
   type LatePayConfig,
   type ReminderTone,
 } from "./invoices";
+import { DEFAULT_CREDIT_RULES, type CreditRules } from "./credit";
 import {
   DEFAULT_INVOICE_CONTACT_POLICY,
   parseInvoiceContactPolicy,
@@ -186,6 +187,48 @@ export function parseCollectionsSettings(value: unknown): CollectionsSettings {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Credit cut-offs and what a bill gets when the file does not say (M51).
+
+const creditSchema = z
+  .object({
+    goodScore: int(1, 100),
+    fairScore: int(1, 100),
+    lateAfterDays: int(1, 365),
+    missedDates: int(1, 20),
+    newBuyerLimit: int(0, 1_000_000_000),
+  })
+  .refine((c) => c.fairScore < c.goodScore, { message: "the half-limit score must be below the full-limit score", path: ["fairScore"] });
+
+export interface BillingDefaults {
+  /** Due date when a bill has none, in days after the bill. Null = ask every time. */
+  creditDays: number | null;
+  /** True: the due date counts as agreed in writing. False: it does not. Null: only what the file says. */
+  writtenTerms: boolean | null;
+  /** Language for buyers added without one. */
+  language: "en" | "hi" | "gu" | null;
+}
+export const DEFAULT_BILLING: BillingDefaults = { creditDays: null, writtenTerms: null, language: null };
+const billingSchema = z.object({
+  creditDays: int(0, 180).nullable(),
+  writtenTerms: z.boolean().nullable(),
+  language: z.enum(["en", "hi", "gu"]).nullable(),
+});
+
+/** Anything unusable falls back to the default, field by field for billing and as a whole for the credit cut-offs. */
+function parseCreditRules(value: unknown): CreditRules {
+  const r = creditSchema.safeParse({ ...DEFAULT_CREDIT_RULES, ...(isObj(value) ? value : {}) });
+  return r.success ? r.data : DEFAULT_CREDIT_RULES;
+}
+function parseBilling(value: unknown): BillingDefaults {
+  const v = isObj(value) ? value : {};
+  const field = <K extends keyof BillingDefaults>(k: K): BillingDefaults[K] => {
+    const r = billingSchema.shape[k].safeParse(v[k]);
+    return (r.success ? r.data : DEFAULT_BILLING[k]) as BillingDefaults[K];
+  };
+  return { creditDays: field("creditDays"), writtenTerms: field("writtenTerms"), language: field("language") };
+}
+
+// ---------------------------------------------------------------------------------------------
 // All of a seller's settings together.
 
 export interface SellerSettings {
@@ -193,6 +236,8 @@ export interface SellerSettings {
   contact: InvoiceContactPolicy;
   schedule: ReminderSchedule;
   collections: CollectionsSettings;
+  credit: CreditRules;
+  billing: BillingDefaults;
 }
 
 /** Storage keys (app_settings for global values, seller_settings per seller). */
@@ -201,6 +246,8 @@ export const SETTING_KEYS = {
   contact: "invoice_contact_policy",
   schedule: "reminder_schedule",
   collections: "collections_settings",
+  credit: "credit_rules",
+  billing: "billing_defaults",
 } as const;
 export type SettingSection = keyof typeof SETTING_KEYS;
 
@@ -209,6 +256,8 @@ export const DEFAULT_SELLER_SETTINGS: SellerSettings = {
   contact: DEFAULT_INVOICE_CONTACT_POLICY,
   schedule: DEFAULT_REMINDER_SCHEDULE,
   collections: DEFAULT_COLLECTIONS_SETTINGS,
+  credit: DEFAULT_CREDIT_RULES,
+  billing: DEFAULT_BILLING,
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
@@ -231,6 +280,8 @@ export function resolveSellerSettings(layers: Partial<Record<SettingSection, unk
     contact: parseInvoiceContactPolicy(merged("contact")),
     schedule: parseReminderSchedule(merged("schedule")),
     collections: parseCollectionsSettings(merged("collections")),
+    credit: parseCreditRules(merged("credit")),
+    billing: parseBilling(merged("billing")),
   };
 }
 
@@ -268,6 +319,8 @@ export const sellerSettingsInput = z
     schedule: scheduleSchema.optional(),
     latePay: latePaySchema.optional(),
     collections: collectionsSchema.optional(),
+    credit: creditSchema.optional(),
+    billing: billingSchema.optional(),
   })
   .refine((x) => Object.values(x).some((v) => v !== undefined), "nothing to change");
 export type SellerSettingsInput = z.infer<typeof sellerSettingsInput>;

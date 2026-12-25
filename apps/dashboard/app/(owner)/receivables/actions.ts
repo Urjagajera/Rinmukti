@@ -7,8 +7,12 @@ export type BillState = { error?: string; values?: Record<string, string> };
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
 export async function addBill(_: BillState, fd: FormData): Promise<BillState> {
-  const values = Object.fromEntries(["buyerCode", "number", "invoiceDate", "dueDate", "amount", "received"].map((k) => [k, text(fd, k)]));
-  const r = await ownerPost<{ id: number }>("/api/owner/bills", { submission: text(fd, "submission"), ...values });
+  const values = Object.fromEntries(["buyerCode", "newName", "newPhone", "number", "invoiceDate", "dueDate", "amount", "received"].map((k) => [k, text(fd, k)]));
+  const r = await ownerPost<{ id: number }>("/api/owner/bills", {
+    submission: text(fd, "submission"), number: values.number, invoiceDate: values.invoiceDate, amount: values.amount, received: values.received,
+    dueDate: values.dueDate || undefined,
+    ...(values.buyerCode === "+" || !values.buyerCode ? { newBuyer: { name: values.newName, phone: values.newPhone || undefined } } : { buyerCode: values.buyerCode }),
+  });
   if (!r.ok || !r.data) return { error: r.message ?? "Check the buyer, bill number, dates and amounts.", values };
   revalidatePath("/", "layout");
   redirect(`/receivables/${r.data.id}?saved=new`);

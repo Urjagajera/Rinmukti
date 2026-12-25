@@ -3,6 +3,7 @@ import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { RuleError } from "./errors";
 import { loadSellerSettings } from "./loadSettings";
+import { rulesApproved } from "./setup";
 
 type Schedule = {
   invoice: number;
@@ -115,7 +116,7 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
     and v.state='scheduled' and v.scheduled_at <= $2 order by v.scheduled_at,v.id`,
     [seller, now],
   );
-  if (!due.rows.length) return;
+  if (!due.rows.length || !(await rulesApproved(db, seller))) return;
   const policy = (await loadSellerSettings(db, seller)).contact;
   for (const { id } of due.rows) {
     const job = await db.transaction(async (tx) => {

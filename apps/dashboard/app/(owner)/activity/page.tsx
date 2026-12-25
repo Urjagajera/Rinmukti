@@ -28,6 +28,7 @@ async function runNow() {
   revalidatePath("/", "layout");
   if (!r.ok || !r.data) redirect(`/activity?error=${encodeURIComponent(r.message ?? "Reminders could not run.")}`);
   const d = r.data;
+  if (d.setupNeeded) redirect("/activity?setup=needed");
   const q = new URLSearchParams({ sent: String(d.messagesSent), covered: String(d.invoicesCovered), waiting: String(d.waiting) });
   for (const [k, n] of Object.entries(d.emails)) if (n) q.set(`mail_${k}`, String(n));
   if (d.nextAllowedAt) q.set("next", d.nextAllowedAt);
@@ -56,6 +57,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </form>
       </div>
       {sp.error && <div className="banner critical">{sp.error}</div>}
+      {sp.setup === "needed" && <div className="banner warning">Nothing was sent. <Link href="/setup">Approve your rules</Link> first, then reminders can go out.</div>}
       {sp.sent !== undefined && (
         <div className={`banner ${sp.mail_failed ? "critical" : Number(sp.sent) || sp.mail_sent ? "good" : "warning"}`}>
           {sp.mail_sent && `${sp.mail_sent} ${sp.mail_sent === "1" ? "email" : "emails"} sent. `}

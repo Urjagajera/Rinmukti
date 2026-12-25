@@ -240,6 +240,22 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .languages button { flex:1; min-height:36px!important; padding:4px 8px; font-size:13px; font-weight:500; white-space:nowrap; color:var(--text-2); background:transparent; border:1px solid var(--ring) }
 .languages button[aria-pressed=true] { color:var(--brand); border-color:var(--brand); background:var(--soft); font-weight:700 }
 .more-panel .languages { margin-bottom:12px }
+.setup { display:grid; gap:16px; max-width:760px }
+.setup[hidden] { display:none }
+.setup fieldset { margin:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:14px; align-items:end }
+.setup legend { font:650 17px var(--display); padding:0 6px }
+.setup label { display:grid; gap:4px; font-weight:600 }
+.setup :is(input:not([type=checkbox]),select) { width:100%; font-weight:400 }
+.setup .hint { margin:0; align-self:center }
+.setup .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.setup .days { display:flex; flex-wrap:wrap; gap:8px 14px }
+.setup .days label { display:flex; align-items:center; gap:5px; font-weight:400 }
+.setup>button { justify-self:start }
+.rules { margin:14px 0; display:grid; gap:0 }
+.rules>div { display:grid; grid-template-columns:minmax(130px,220px) 1fr; gap:4px 16px; padding:11px 0; border-bottom:1px solid var(--grid) }
+.rules dt { color:var(--text-2) }
+.rules dd { margin:0 }
+.rules span { display:block; color:var(--muted); font-size:13px }
 .first-steps { margin-bottom:20px }
 .first-steps ol { margin:14px 0 0; padding-left:22px; display:grid; gap:12px }
 .first-steps a { font-weight:600; color:var(--brand) }
@@ -321,6 +337,7 @@ a.icon-btn.bell:hover { background:var(--hover) }
   .filters label { flex:1 1 calc(50% - 12px) }
   .timeline li { grid-template-columns:auto minmax(0,1fr) }
   .timeline time { grid-column:2 }
+  .rules>div { grid-template-columns:minmax(0,1fr) }
   .filters label.wide { flex-basis:100% }
   .filters :is(button,.button) { flex:1 }
   :root { --space:14px }

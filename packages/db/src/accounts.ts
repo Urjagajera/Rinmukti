@@ -42,8 +42,8 @@ export async function registerBusiness(db: Db, r: Registration, at: Date): Promi
   const code = r.code.toUpperCase();
   return db.transaction(async (tx) => {
     const row = (await tx.query<{ id: number }>(
-      `insert into sellers (code, legal_name, owner_name, udyam_number, enterprise_size, is_trader, city, state, owner_pin_hash, recovery_hash)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict do nothing returning id::int`,
+      `insert into sellers (code, legal_name, owner_name, udyam_number, enterprise_size, is_trader, city, state, owner_pin_hash, recovery_hash, rules_approved_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, null) on conflict do nothing returning id::int`,
       [code, r.legalName, r.ownerName, r.udyamNumber?.toUpperCase() || null, r.enterpriseSize, r.isTrader, r.city, r.state,
        hashPin(r.pin), hashPin(plain(recoveryCode))],
     )).rows[0];

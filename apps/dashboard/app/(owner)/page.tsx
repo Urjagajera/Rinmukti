@@ -19,7 +19,8 @@ function receivedChange({ last30Days, previous30Days }: OwnerOverview["received"
   return t(change > 0 ? "Last 30 days · {amount} more than the 30 before" : "Last 30 days · {amount} less than the 30 before", { amount });
 }
 
-export default async function OwnerOverviewPage() {
+export default async function OwnerOverviewPage({ searchParams }: { searchParams: Promise<{ setup?: string }> }) {
+  const { setup } = await searchParams;
   const [o, top, { settings }, cash, { tasks }] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
     ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
@@ -53,13 +54,15 @@ export default async function OwnerOverviewPage() {
           <Link className="button" href="/ask"><Icon name="spark"/>{t("Ask Rinmukti")}</Link>
         </div>
       </div>
+      {setup === "done" && o.rulesApproved && <div role="status" className="banner good">{t("Your rules are saved. Reminders can start.")}</div>}
+      {!o.rulesApproved && o.hasBills && <div className="banner warning">{t("Reminders are waiting for you to approve your rules.")} <Link href="/setup">{t("Set up your rules")}</Link></div>}
       {!o.hasBills && <section className="card first-steps">
         <h2>{t("Get started")}</h2>
-        <p className="hint">{t("Your business is ready. Three steps bring this page to life.")}</p>
+        <p className="hint">{t("Three steps bring this page to life.")}</p>
         <ol>
-          <li><Link href="/upload">{t("Upload your unpaid bills")}</Link><span>{t("From Tally, Zoho Books, Excel or a scanned bill. Buyers are added too.")}</span></li>
+          <li><Link href="/setup">{t("Set up your rules")}</Link>{o.rulesApproved && <b> {t("Done")}</b>}<span>{t("A few questions about your business. No reminder goes out before you approve.")}</span></li>
+          <li><Link href="/upload">{t("Upload your unpaid bills")}</Link><span>{t("From Tally, Zoho Books, Excel or a scanned bill. Buyers are added too.")} <Link href="/receivables/new">{t("Or add one bill by hand.")}</Link></span></li>
           <li><Link href="/cash">{t("Enter your bank balance")}</Link>{cash.balance && <b> {t("Done")}</b>}<span>{t("Rinmukti then warns you before cash runs short.")}</span></li>
-          <li><Link href="/settings">{t("Check your contact rules")}</Link><span>{t("Hours, days and how often a buyer may be reminded.")}</span></li>
         </ol>
       </section>}
       <div className="metrics">

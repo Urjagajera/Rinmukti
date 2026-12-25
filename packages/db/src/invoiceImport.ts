@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { buyerNameKey, type ImportMapping, type ImportOptions, type ImportRow, type ParsedTable, type RejectedRow } from "@rinmukti/core";
 import type { Db } from "./client";
 import { ingestParsed, type InvoiceIntakeResult } from "./invoices";
+import { loadSellerSettings } from "./loadSettings";
 
 const CODE_CHARS = 20;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -106,7 +107,9 @@ export async function importInvoices(
   actor?: string,
 ): Promise<InvoiceIntakeResult> {
   const { rows, rejected } = await resolveBuyers(db, sellerId, parsed);
-  return ingestParsed(db, sellerId, file, { rows, rejected, totalRows: parsed.totalRows }, asOf, actor);
+  const { writtenTerms } = (await loadSellerSettings(db, sellerId)).billing;
+  const agreed = writtenTerms ? rows.map((r) => ({ ...r, agreed_due_date: r.agreed_due_date ?? r.due_date })) : rows;
+  return ingestParsed(db, sellerId, file, { rows: agreed, rejected, totalRows: parsed.totalRows }, asOf, actor);
 }
 
 const signature = (headers: string[]) => sha256(JSON.stringify(headers.map((h) => h.trim().toLowerCase())));

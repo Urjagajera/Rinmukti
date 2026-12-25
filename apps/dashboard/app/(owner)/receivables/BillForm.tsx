@@ -1,34 +1,42 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { BillState } from "./actions";
 
 type Buyer = { code: string; name: string };
 
 /** One form for a new bill (with buyers) and for a correction (with a reason). */
-export function BillForm({ action, initial, buyers, submission }: {
+export function BillForm({ action, initial, buyers, submission, creditDays }: {
   action: (state: BillState, fd: FormData) => Promise<BillState>;
   initial: Record<string, string>;
   buyers?: Buyer[];
   submission?: string;
+  /** Usual credit days, when a missing due date can be worked out. */
+  creditDays?: number | null;
 }) {
   const [state, submit, busy] = useActionState(action, {});
   const value = (key: string) => state.values?.[key] ?? initial[key] ?? "";
+  const [picked, setPicked] = useState(buyers?.length ? initial.buyerCode ?? "" : "+");
   return (
     // The key puts typed values back after an error, because the browser clears the form when it is sent.
     <form action={submit} className="card bill-form" key={JSON.stringify(state.values ?? {})}>
       {submission && <input type="hidden" name="submission" value={submission} />}
       {state.error && <div role="alert" className="banner critical">{state.error}</div>}
       {buyers && <>
-        <label>Buyer
-          <select name="buyerCode" required defaultValue={value("buyerCode")}>
+        {buyers.length > 0 && <label>Buyer
+          <select name="buyerCode" required value={picked} onChange={(e) => setPicked(e.target.value)}>
             <option value="">Choose a buyer</option>
+            <option value="+">Someone new</option>
             {buyers.map((b) => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
           </select>
-        </label>
+        </label>}
+        {picked === "+" && <>
+          <label>Buyer’s business name<input name="newName" required minLength={2} maxLength={200} autoComplete="off" defaultValue={value("newName")} /></label>
+          <label>Their phone, optional<input name="newPhone" type="tel" maxLength={20} autoComplete="off" placeholder="10-digit number" defaultValue={value("newPhone")} /></label>
+        </>}
         <label>Bill number<input name="number" required maxLength={60} autoComplete="off" defaultValue={value("number")} /></label>
       </>}
       <label>Bill date<input type="date" name="invoiceDate" required defaultValue={value("invoiceDate")} /></label>
-      <label>Due date<input type="date" name="dueDate" required defaultValue={value("dueDate")} /></label>
+      <label>{creditDays != null ? `Due date, or leave empty for ${creditDays} days` : "Due date"}<input type="date" name="dueDate" required={creditDays == null} defaultValue={value("dueDate")} /></label>
       <label>Bill total (₹)<input name="amount" required inputMode="decimal" maxLength={40} autoComplete="off" placeholder="1,25,000" defaultValue={value("amount")} /></label>
       {buyers
         ? <label>Already received (₹), optional<input name="received" inputMode="decimal" maxLength={40} autoComplete="off" defaultValue={value("received")} /></label>

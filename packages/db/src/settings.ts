@@ -3,7 +3,7 @@
  * Saving checks the values strictly, audits the change, then rescores and replans the seller's
  * open invoices so the new rules apply straight away.
  */
-import { SETTING_KEYS, istDate, sellerSettingsInput, type SellerSettings, type SettingSection } from "@rinmukti/core";
+import { SETTING_KEYS, istDate, sellerSettingsInput, type SellerSettings, type SellerSettingsInput, type SettingSection } from "@rinmukti/core";
 import type { Db } from "./client";
 import { appendAudit } from "./audit";
 import { RuleError } from "./errors";
@@ -35,11 +35,15 @@ export async function saveSellerSettings(
     const where = issue.path.join(".");
     throw new RuleError(where ? `${where}: ${issue.message}` : issue.message);
   }
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => saveSettingsIn(tx, sellerId, parsed.data, actor, at));
+}
+
+/** The same inside the caller's transaction, for values already checked. Open bills are scored again even with nothing to save. */
+export async function saveSettingsIn(tx: Db, sellerId: number, data: SellerSettingsInput, actor: string, at: Date): Promise<SaveSettingsResult> {
     const before = await loadSellerSettings(tx, sellerId);
     const changed: SettingSection[] = [];
     for (const s of SECTIONS) {
-      const value = parsed.data[s];
+      const value = data[s];
       if (value === undefined) continue;
       // latePay: the owner edits bands, grace and floor; weights stay as they were.
       const stored = s === "latePay" ? { ...before.latePay, ...value } : value;
@@ -52,7 +56,7 @@ export async function saveSellerSettings(
       changed.push(s);
     }
     const settings = await loadSellerSettings(tx, sellerId);
-    await appendAudit(tx, {
+    if (changed.length) await appendAudit(tx, {
       actor,
       action: "settings.update",
       entityType: "seller",
@@ -62,5 +66,4 @@ export async function saveSellerSettings(
     });
     const rescored = await scoreOpenInvoices(tx, sellerId, istDate(at));
     return { settings, changed, rescored };
-  });
 }

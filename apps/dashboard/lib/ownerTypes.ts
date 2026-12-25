@@ -30,6 +30,7 @@ export interface ReceivablesSummary {
 export interface OwnerOverview {
   asOf: string;
   hasBills: boolean;
+  rulesApproved: boolean;
   summary: ReceivablesSummary;
   ageing: Array<{ bucket: string; invoices: number; amount: number }>;
   expectedByWeek: Array<{ weekStart: string; amount: number }>;
@@ -219,6 +220,8 @@ export interface ContactPolicy {
   capsPerBuyer: { perDay: number; perWeek: number };
 }
 export interface SellerSettings {
+  credit: { goodScore: number; fairScore: number; lateAfterDays: number; missedDates: number; newBuyerLimit: number };
+  billing: { creditDays: number | null; writtenTerms: boolean | null; language: string | null };
   latePay: {
     bands: { high: number; medium: number };
     graceDays: number;
@@ -251,6 +254,7 @@ export interface SettingsResponse {
 export interface ReminderRun {
   messagesSent: number;
   emails: { sent: number; waiting: number; failed: number };
+  setupNeeded: boolean;
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;

@@ -9,7 +9,7 @@ import type { Context, Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport,
+  addDays, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -48,6 +48,9 @@ import {
   ownerLogin,
   searchOwner,
   getBuyerProfile,
+  getSetup,
+  previewSetup,
+  approveSetup,
   getPredictionCheck,
   getCashStory,
   registerBusiness,
@@ -113,13 +116,14 @@ const amountText = z.string().max(40).transform((s, ctx) => {
 });
 const newBillBody = z.object({
   submission: z.uuid(),
-  buyerCode,
+  buyerCode: buyerCode.optional(),
+  newBuyer: z.object({ name: oneLine(200), phone: z.string().trim().max(40).optional() }).strict().optional(),
   number: z.string().trim().min(1).max(60),
   invoiceDate: z.iso.date(),
-  dueDate: z.iso.date(),
+  dueDate: z.iso.date().optional(),
   amount: z.string().trim().min(1).max(40),
   received: z.string().trim().max(40).optional(),
-}).strict();
+}).strict().refine((b) => (b.buyerCode === undefined) !== (b.newBuyer === undefined), "choose one buyer");
 const correctionBody = z.object({
   invoiceDate: z.iso.date(),
   dueDate: z.iso.date(),
@@ -532,6 +536,14 @@ export function registerOwnerRoutes(
     return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl, opts.voice, opts.email));
   });
 
+  /** Setup (M51): answers become proposed rules. Only the last call saves anything. */
+  o.get("/api/owner/setup", async (c) => c.json(await getSetup(db, c.get("owner").sellerId)));
+  o.post("/api/owner/setup/preview", async (c) => c.json(await previewSetup(db, c.get("owner").sellerId, setupAnswersSchema.parse(await c.req.json()))));
+  o.post("/api/owner/setup", async (c) => {
+    const me = c.get("owner");
+    return c.json(await approveSetup(db, me.sellerId, setupAnswersSchema.parse(await c.req.json()), actor(me), now()));
+  });
+
   /** The business's rules: contact hours and limits, reminder schedule, late-payment bands, cash views. */
   o.get("/api/owner/settings", async (c) =>
     c.json({ settings: await loadSellerSettings(db, c.get("owner").sellerId), defaults: DEFAULT_SELLER_SETTINGS }),
@@ -589,7 +601,9 @@ export function registerOwnerRoutes(
     const headers = sheet.rows[sheet.header.index]!;
     const layout = body.mapping ? null : await loadImportLayout(db, sellerId, headers);
     const mapping = body.mapping ?? layout?.mapping ?? guessMapping(headers);
-    const options = body.options ?? layout?.options ?? {};
+    // The business's usual credit days and language, until this file or its remembered layout says otherwise.
+    const { creditDays, language } = (await loadSellerSettings(db, sellerId)).billing;
+    const options = body.options ?? { ...(creditDays !== null ? { creditDays } : {}), ...(language ? { language } : {}), ...layout?.options };
     const missing = missingForImport(mapping, options);
     const parsed = missing.length ? null : parseTable(sheet.rows, sheet.header.index, mapping, options);
     return { body, buf, sheets, sheet, headers, remembered: !!layout, mapping, options, missing, parsed };

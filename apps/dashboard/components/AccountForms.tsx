@@ -31,7 +31,7 @@ export function RegisterForm({ lang }: { lang: Lang }) {
   const t = translator(lang);
   const [state, submit, busy] = useActionState(register, {});
   const v = state.values ?? {};
-  if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang}/>;
+  if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang} next="/setup"/>;
   return <form action={submit} className="account-form" key={JSON.stringify(v)}>
     <div><h2>{t("Register a business")}</h2><p className="sub">{t("It starts empty. Only you can see what you add.")}</p></div>
     {state.error && <div role="alert" className="banner critical">{state.error}</div>}

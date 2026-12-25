@@ -161,13 +161,16 @@ const ROWS = [
 
   // First steps
   ["Get started", "शुरुआत करें", "શરૂઆત કરો"],
-  ["Your business is ready. Three steps bring this page to life.", "आपका व्यवसाय तैयार है। तीन कदम में यह पेज काम करने लगेगा।", "તમારો વ્યવસાય તૈયાર છે. ત્રણ પગલાંમાં આ પેજ કામ કરતું થશે."],
+  ["Three steps bring this page to life.", "तीन कदम में यह पेज काम करने लगेगा।", "ત્રણ પગલાંમાં આ પેજ કામ કરતું થશે."],
   ["Upload your unpaid bills", "अपने बकाया बिल अपलोड करें", "તમારાં બાકી બિલ અપલોડ કરો"],
   ["From Tally, Zoho Books, Excel or a scanned bill. Buyers are added too.", "Tally, Zoho Books, Excel या स्कैन किए बिल से। खरीदार भी जुड़ जाते हैं।", "Tally, Zoho Books, Excel અથવા સ્કૅન કરેલા બિલમાંથી. ખરીદદારો પણ ઉમેરાય છે."],
   ["Enter your bank balance", "बैंक बैलेंस दर्ज करें", "બૅન્ક બૅલેન્સ દાખલ કરો"],
   ["Rinmukti then warns you before cash runs short.", "फिर नकदी कम होने से पहले Rinmukti आपको चेतावनी देगा।", "પછી રોકડ ઓછી થાય તે પહેલાં Rinmukti તમને ચેતવશે."],
-  ["Check your contact rules", "संपर्क के नियम जाँचें", "સંપર્કના નિયમો તપાસો"],
-  ["Hours, days and how often a buyer may be reminded.", "किस समय, किन दिनों और कितनी बार रिमाइंडर जाए।", "કયા સમયે, કયા દિવસે અને કેટલી વાર રિમાઇન્ડર જાય."],
+  ["Set up your rules", "अपने नियम तय करें", "તમારા નિયમો નક્કી કરો"],
+  ["A few questions about your business. No reminder goes out before you approve.", "आपके व्यवसाय के बारे में कुछ सवाल। आपकी मंज़ूरी से पहले कोई रिमाइंडर नहीं जाएगा।", "તમારા વ્યવસાય વિશે થોડા પ્રશ્નો. તમારી મંજૂરી પહેલાં કોઈ રિમાઇન્ડર નહીં જાય."],
+  ["Reminders are waiting for you to approve your rules.", "रिमाइंडर आपके नियमों की मंज़ूरी का इंतज़ार कर रहे हैं।", "રિમાઇન્ડર તમારા નિયમોની મંજૂરીની રાહ જુએ છે."],
+  ["Your rules are saved. Reminders can start.", "आपके नियम सेव हो गए। अब रिमाइंडर शुरू हो सकते हैं।", "તમારા નિયમો સાચવ્યા. હવે રિમાઇન્ડર શરૂ થઈ શકે છે."],
+  ["Or add one bill by hand.", "या एक बिल खुद जोड़ें।", "અથવા એક બિલ જાતે ઉમેરો."],
   ["Done", "हो गया", "થઈ ગયું"],
 
   // Bills

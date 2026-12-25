@@ -10,7 +10,20 @@ export interface CreditFacts {
   ownerLimit: number | null;
 }
 
-export function creditProfile(f: CreditFacts) {
+/** Cut-offs each business can change. The defaults are the values used before they could be. */
+export interface CreditRules {
+  /** From this score the full typical bill is suggested; from fairScore, half of it. */
+  goodScore: number;
+  fairScore: number;
+  /** An undisputed bill this many days late, or this many missed dates in 90 days, suggests no further credit. */
+  lateAfterDays: number;
+  missedDates: number;
+  /** Rupees suggested for a buyer with fewer than three paid bills; 0 = no suggestion. */
+  newBuyerLimit: number;
+}
+export const DEFAULT_CREDIT_RULES: CreditRules = { goodScore: 80, fairScore: 60, lateAfterDays: 30, missedDates: 2, newBuyerLimit: 0 };
+
+export function creditProfile(f: CreditFacts, rules: CreditRules = DEFAULT_CREDIT_RULES) {
   const n = f.history.length;
   const late = f.history.filter((h) => h.lateness > 0).length;
   const factors = [
@@ -31,14 +44,16 @@ export function creditProfile(f: CreditFacts) {
       `Average delay rose from ${Math.round(avg(3))} to ${Math.round(avg(0))} days across the last two groups of three bills.`,
     );
   if (n >= 3 && late * 2 >= n) warnings.push("At least half the recent settled bills were paid late.");
-  if (f.oldestDays >= 30) warnings.push("An undisputed balance is at least 30 days overdue.");
-  if (f.brokenDates >= 2) warnings.push("Multiple payment dates missed in 90 days.");
+  if (f.oldestDays >= rules.lateAfterDays) warnings.push(`An undisputed balance is at least ${rules.lateAfterDays} days overdue.`);
+  if (f.brokenDates >= rules.missedDates) warnings.push("Multiple payment dates missed in 90 days.");
   if (f.disputed > 0) warnings.push("Disputed amounts count toward exposure. Review them before extending credit.");
   const amounts = f.history.map((h) => h.amount).sort((a, b) => a - b);
   const median = n < 3 ? null : Math.floor((amounts[Math.floor((n - 1) / 2)]! + amounts[Math.floor(n / 2)]!) / 2);
-  const highRisk = f.oldestDays >= 30 || f.brokenDates >= 2;
-  const percent = score === null ? null : highRisk || score < 60 ? 0 : score < 80 ? 50 : 100;
-  const suggested = median === null || percent === null ? null : Math.floor(median * (percent / 100));
+  const highRisk = f.oldestDays >= rules.lateAfterDays || f.brokenDates >= rules.missedDates;
+  const percent = score === null ? null : highRisk || score < rules.fairScore ? 0 : score < rules.goodScore ? 50 : 100;
+  // Too little history for a score: the owner's amount for new buyers, unless this one is already in trouble.
+  const starter = rules.newBuyerLimit > 0 ? (highRisk ? 0 : rules.newBuyerLimit * 100) : null;
+  const suggested = median === null || percent === null ? starter : Math.floor(median * (percent / 100));
   const limit = f.ownerLimit ?? suggested;
   if (limit !== null && f.outstanding > limit) warnings.push("Outstanding balance exceeds the working limit.");
   const available = limit === null ? null : Math.max(0, limit - f.outstanding);

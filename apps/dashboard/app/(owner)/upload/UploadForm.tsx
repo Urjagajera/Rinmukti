@@ -170,7 +170,7 @@ export function UploadForm() {
               <label>
                 Message language for new buyers
                 <select
-                  value={choice.options.language ?? "gu"} disabled={busy} style={{ display: "block", marginTop: 4 }}
+                  value={choice.options.language ?? "en"} disabled={busy} style={{ display: "block", marginTop: 4 }}
                   onChange={(e) => change({ ...choice, options: { ...choice.options, language: e.target.value } })}
                 >
                   {Object.entries(LANG_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

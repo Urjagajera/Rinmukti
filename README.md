@@ -581,3 +581,25 @@ Open **Insights → Cash cycle**. It answers one question: are you being paid so
 - **New buyers.** A buyer with nothing paid yet now shows as **New buyer** instead of **On track**, because there is nothing to predict from. The On track filter still includes them.
 
 Run `npm test -- cashStory` for the cases worked by hand.
+
+## M51 Business setup
+
+After registering, the owner answers a short set of questions at **Set up your business**. Every question can be skipped, and a skipped one keeps the usual setting. The owner then sees each proposed rule with the reason for it and approves them. **No reminder or scheduled call goes out before that**, by hand or on schedule. Businesses that existed before this version count as approved. Restart the API for the M51 migration. A hosted database needs `npm run db:migrate`.
+
+| The owner tells us | It sets |
+|---|---|
+| Kind of business | Only the suggested credit days, shown as a starting point |
+| Makes, resells or provides a service; size; Udyam number | Which legal notices buyers can get. A medium business gets none. A trader never mentions the buyer's tax deduction |
+| Credit days | Due dates that a file leaves out, and the reminder schedule: closer for short credit, earlier for long credit |
+| Whether the date is agreed in writing | The legal limit: the agreed date up to 45 days, or 15 days without one |
+| A typical bill | The suggested credit for a buyer with fewer than three paid bills |
+| Working hours and days, language | When buyers are contacted, and the language for new ones |
+| Tally, Zoho, Excel or paper | Which import instructions come first under **Upload bills** |
+
+- **Suggestions are ours.** They are starting points we chose, not industry data.
+- **First buyer.** **Add bill** can create a buyer with the first bill. The same firm typed again is refused with a pointer to the saved one.
+- **Changing it later.** Everything is under **Settings**, including the credit cut-offs that used to be fixed. The defaults give the same credit results as before. Answering the setup again replaces the reminder schedule when credit days are given.
+- **Language.** New buyers now get English unless the business or the file says otherwise. Before, they got Gujarati. Saved buyers do not change.
+- **Not asked yet.** Who follows up on payments waits for team logins in M49. The setup page is in English only.
+
+Run `npm test -- setup.test.ts`. It sets up a textile maker, a parts trader and a service firm and compares their rules.

@@ -26,6 +26,7 @@ import {
 import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
 import { loadSellerSettings } from "./loadSettings";
+import { rulesApproved } from "./setup";
 import { appendAudit } from "./audit";
 import { canEmail, deliverEmails, emailsLeftToday, type EmailSender } from "./email";
 
@@ -117,6 +118,8 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
 // ---------------------------------------------------------------------------------------------
 
 export interface DispatchResult {
+  /** True when nothing was sent because the owner has not approved the rules yet. */
+  setupNeeded?: boolean;
   messagesSent: number;
   /** Real emails in this run, including retries of earlier ones. waiting = will be tried again. */
   emails: { sent: number; waiting: number; failed: number };
@@ -157,6 +160,8 @@ export async function dispatchReminders(
   const today = istDate(now);
   const result: DispatchResult = { messagesSent: 0, emails: { sent: 0, waiting: 0, failed: 0 }, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], waitingForPhone: 0, blocked: [] };
 
+  // A new business: its plan is visible, but nothing goes out until the owner has approved the rules.
+  if (!(await rulesApproved(db, sellerId))) return { ...result, setupNeeded: true };
   const policy = (await loadSellerSettings(db, sellerId)).contact;
   const seller = (await db.query<{ legal_name: string }>("select legal_name from sellers where id = $1", [sellerId])).rows[0];
   if (!seller) throw new Error(`seller ${sellerId} not found`);

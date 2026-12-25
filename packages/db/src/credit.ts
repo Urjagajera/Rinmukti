@@ -2,6 +2,7 @@ import { creditProfile, type CreditFacts } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { RuleError } from "./errors";
+import { loadSellerSettings } from "./loadSettings";
 
 export async function buyerCredit(db: Db, seller: number, today: string) {
   const rows = await db.query<CreditFacts & { code: string; name: string }>(
@@ -37,7 +38,8 @@ export async function buyerCredit(db: Db, seller: number, today: string) {
    left join misses m on m.buyer_id=b.id where b.seller_id=$1 order by overdue desc,outstanding desc,b.buyer_code`,
     [seller, today],
   );
-  return rows.rows.map((row) => ({ code: row.code, name: row.name, ...creditProfile(row) }));
+  const { credit } = await loadSellerSettings(db, seller);
+  return rows.rows.map((row) => ({ code: row.code, name: row.name, ...creditProfile(row, credit) }));
 }
 
 export async function setCreditLimit(db: Db, seller: number, code: string, limit: number | null, now: Date) {

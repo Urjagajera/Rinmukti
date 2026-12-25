@@ -21,6 +21,7 @@ import { getReceivables, refreshCollections, type ReceivablesSummary } from "./i
 import type { EmailSender } from "./email";
 import { dispatchReminders, type Outbox } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
+import { rulesApproved } from "./setup";
 
 export interface OwnerProfile {
   sellerId: number;
@@ -89,6 +90,8 @@ export interface OwnerOverview {
   asOf: string;
   /** False for a new business with nothing in it yet. */
   hasBills: boolean;
+  /** False until the owner approves the rules in setup. No reminder goes out before that. */
+  rulesApproved: boolean;
   summary: ReceivablesSummary;
   ageing: AgeingBucket[];
   /** Bills not yet late, by the week the money is expected. Late bills are only in the ageing buckets, so no bill counts twice. */
@@ -194,6 +197,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
 
   return {
     asOf,
+    rulesApproved: await rulesApproved(db, sellerId),
     hasBills: (await db.query("select 1 from invoices where seller_id = $1 limit 1", [sellerId])).rows.length > 0,
     summary,
     ageing,
@@ -550,6 +554,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
 export interface ReminderRunSummary {
   messagesSent: number;
   emails: { sent: number; waiting: number; failed: number };
+  setupNeeded: boolean;
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;
@@ -567,6 +572,7 @@ export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox
   return {
     messagesSent: r.messagesSent,
     emails: r.emails,
+    setupNeeded: r.setupNeeded ?? false,
     invoicesCovered: r.invoicesCovered,
     ownerTasks: settled.ownerTasks + r.ownerTasks,
     waiting: r.deferred.length,

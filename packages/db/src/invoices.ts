@@ -185,7 +185,7 @@ async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"
 
   const buyer = await tx.query<{ id: number }>(
     `insert into buyers (seller_id, buyer_code, name, gstin, contact_name, phone, email, preferred_language, city)
-     values ($1, $2, $3, $4, $5, $6, $7, coalesce($8::text, $10::text, 'gu'), $9)
+     values ($1, $2, $3, $4, $5, $6, $7, coalesce($8::text, $10::text, 'en'), $9)
      -- A blank in the file never erases what is saved.
      on conflict (seller_id, buyer_code) do update set name = excluded.name, gstin = coalesce(excluded.gstin, buyers.gstin),
        contact_name = coalesce(excluded.contact_name, buyers.contact_name), phone = coalesce(excluded.phone, buyers.phone),

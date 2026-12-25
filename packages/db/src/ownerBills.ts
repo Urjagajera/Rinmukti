@@ -5,19 +5,23 @@
  *   changed here, and a bill that is settled, promised, disputed or on a plan has to be settled there first.
  */
 import { createHash } from "node:crypto";
-import { parseTable, type ImportField } from "@rinmukti/core";
+import { buyerNameKey, parseTable, type ImportField } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { importInvoices } from "./invoiceImport";
 import { scoreOpenInvoices } from "./invoices";
+import { loadSellerSettings } from "./loadSettings";
 import type { PaymentGateway } from "./payments";
 
 export interface NewBill {
-  buyerCode: string;
+  /** A saved buyer, or newBuyer for the first bill of one. */
+  buyerCode?: string;
+  newBuyer?: { name: string; phone?: string };
   number: string;
   invoiceDate: string;
-  dueDate: string;
+  /** May be left out when the business has usual credit days. */
+  dueDate?: string;
   /** Rupees as typed. */
   amount: string;
   /** Already received before today, if any. */
@@ -26,21 +30,21 @@ export interface NewBill {
 
 /** `submission` is one id per opened form, so a double click or a retry saves one bill. */
 export async function createBill(db: Db, sellerId: number, bill: NewBill, submission: string, today: string, actor: string) {
-  const buyer = (await db.query<{ code: string; name: string }>(
-    "select buyer_code as code, name from buyers where seller_id = $1 and buyer_code = $2",
-    [sellerId, bill.buyerCode.toUpperCase()],
-  )).rows[0];
+  const known = (await db.query<{ code: string; name: string }>("select buyer_code as code, name from buyers where seller_id = $1", [sellerId])).rows;
+  const buyer = bill.newBuyer ? { code: "", name: bill.newBuyer.name } : known.find((b) => b.code === bill.buyerCode?.toUpperCase());
   if (!buyer) throw new NotFoundError("Choose one of your buyers.");
+  const { creditDays, language } = (await loadSellerSettings(db, sellerId)).billing;
 
-  const fields: ImportField[] = ["invoice_number", "buyer_code", "buyer_name", "invoice_date", "due_date", "amount", "amount_paid"];
+  const fields: ImportField[] = ["invoice_number", "buyer_code", "buyer_name", "invoice_date", "due_date", "amount", "amount_paid", "buyer_phone"];
   const parsed = parseTable(
-    [fields, [bill.number, buyer.code, buyer.name, bill.invoiceDate, bill.dueDate, bill.amount, bill.received ?? ""]],
+    [fields, [bill.number, buyer.code, buyer.name, bill.invoiceDate, bill.dueDate ?? "", bill.amount, bill.received ?? "", bill.newBuyer?.phone ?? ""]],
     0,
     Object.fromEntries(fields.map((f, i) => [f, i])),
-    {},
+    { ...(creditDays !== null ? { creditDays } : {}), ...(language ? { language } : {}) },
   );
   const row = parsed.rows[0];
   if (!row) throw new RuleError(parsed.rejected[0]?.reason ?? "Check the bill number, dates and amounts.");
+  if (parsed.badPhones) throw new RuleError("Enter a 10-digit phone number, or leave it empty.");
 
   const sha256 = createHash("sha256").update(JSON.stringify(["manual-bill", submission, bill])).digest("hex");
   const saved = async () => {
@@ -52,6 +56,11 @@ export async function createBill(db: Db, sellerId: number, bill: NewBill, submis
   };
   const before = await saved();
   if (before) return before;
+  if (bill.newBuyer) {
+    // The same firm typed again must not become a second buyer, and must not be merged without the owner knowing.
+    const same = known.find((b) => buyerNameKey(b.name) === buyerNameKey(buyer.name));
+    if (same) throw new RuleError(`You already have ${same.name} (${same.code}). Choose them from the list.`);
+  }
   try {
     await importInvoices(db, sellerId, { name: "Typed by the owner", sha256, createOnly: true }, parsed, today, actor);
   } catch (e) {
