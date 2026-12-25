@@ -85,7 +85,7 @@ async function stopAddress(tx: Db, sellerId: number | null, address: string, rea
 }
 
 interface Claimed {
-  id: number; key: string; to: string; body: string; subject: string; seller: string; replyTo: string; token: string; attempts: number;
+  id: number; key: string; to: string; body: string; subject: string; seller: string; replyTo: string; stopToken: string; attempts: number; maybe: boolean;
 }
 
 /** Sends this seller's waiting emails, first attempts and retries alike. */
@@ -95,12 +95,12 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
   for (;;) {
     const job = await db.transaction(async (tx): Promise<Claimed | "skip" | null> => {
       const m = (await tx.query<Claimed & {
-        buyer: number; maybe: boolean; savedAt: Date; optedOut: boolean; stale: boolean; moved: boolean;
+        buyer: number; savedAt: Date; optedOut: boolean; stale: boolean; moved: boolean;
       }>(
         `select m.id::int, m.delivery_key::text as key, m.recipient as "to", m.body, m.subject, m.attempts, m.maybe_sent as maybe,
                 m.sent_at as "savedAt", m.buyer_id::int as buyer, s.legal_name as seller, s.reply_to_email as "replyTo",
                 lower(b.email) is distinct from lower(m.recipient) as moved,
-                b.pay_token as token, b.opted_out_at is not null as "optedOut",
+                m.stop_token as "stopToken", b.opted_out_at is not null as "optedOut",
                 exists (select 1 from invoices i where i.id = any(m.invoice_ids) and (i.status in ('paid', 'written_off', 'disputed')
                   or exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $3::date))) as stale
            from reminder_messages m join sellers s on s.id = m.seller_id join buyers b on b.id = m.buyer_id
@@ -130,8 +130,9 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
           return "skip";
         }
       }
-      // Claimed: another run leaves it alone until then, even if this process dies now.
-      await tx.query("update reminder_messages set attempts = attempts + 1, next_attempt_at = $2 where id = $1",
+      // Claimed: another run leaves it alone until then, even if this process dies now. From here on it may have been
+      // sent, until the provider clearly says otherwise.
+      await tx.query("update reminder_messages set attempts = attempts + 1, maybe_sent = true, next_attempt_at = $2 where id = $1",
         [m.id, new Date(now.getTime() + RETRY_MINUTES * 60_000 * (m.attempts + 1))]);
       return m;
     });
@@ -140,7 +141,7 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
 
     const result = await sender.send({
       key: job.key, to: job.to, fromName: job.seller, replyTo: job.replyTo, subject: job.subject, text: job.body,
-      stopUrl: `${baseUrl.replace(/\/$/, "")}/b/${job.token}/stop`,
+      stopUrl: `${baseUrl.replace(/\/$/, "")}/stop/${job.stopToken}`,
     }).catch((): SendOutcome => ({ status: "retry", note: "no_answer", maybeSent: true }));
 
     // "and delivery = 'sending'": the provider's own report may already have arrived and knows better.
@@ -149,10 +150,12 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
       await finish(db, job.id, "submitted", null, now);
       out.sent++;
     } else if (result.status === "refused") {
-      await finish(db, job.id, "failed", result.note, now);
+      // An earlier attempt with no clear answer may still have gone out.
+      if (!job.maybe) await db.query("update reminder_messages set maybe_sent = false where id = $1 and delivery = 'sending'", [job.id]);
+      await finish(db, job.id, job.maybe ? "unknown" : "failed", result.note, now);
       out.failed++;
     } else {
-      await db.query("update reminder_messages set delivery_note = $2, maybe_sent = maybe_sent or $3 where id = $1 and delivery = 'sending'", [job.id, result.note, result.maybeSent]);
+      await db.query("update reminder_messages set delivery_note = $2, maybe_sent = $3 where id = $1 and delivery = 'sending'", [job.id, result.note, job.maybe || result.maybeSent]);
       out.waiting++;
     }
   }
@@ -194,15 +197,24 @@ async function stopBuyer(tx: Db, buyerId: number, actor: string, reason: string,
   }
 }
 
-/** The buyer pressed "Stop reminders". Returns the seller's name, or null for an unknown link. */
+/** Who a stop link is from, or null for an unknown link. Changes nothing. */
+export async function readStopLink(db: Db, token: string): Promise<string | null> {
+  return (await db.query<{ seller: string }>(
+    "select s.legal_name as seller from reminder_messages m join sellers s on s.id = m.seller_id where m.stop_token = $1", [token])).rows[0]?.seller ?? null;
+}
+
+/**
+ * Someone pressed "Stop reminders" in an email. The address that email went to is always stopped. The buyer is
+ * stopped too when it is still their address: a stranger who got a mistyped email cannot silence the real buyer.
+ */
 export async function stopRemindersByLink(db: Db, token: string, at: Date): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const b = (await tx.query<{ id: number; sellerId: number; email: string | null; seller: string }>(
-      "select b.id::int, b.seller_id::int as \"sellerId\", b.email, s.legal_name as seller from buyers b join sellers s on s.id = b.seller_id where b.pay_token = $1 for update of b", [token])).rows[0];
-    if (!b) return null;
-    const used = (await tx.query<{ address: string }>("select distinct recipient as address from reminder_messages where buyer_id = $1 and recipient is not null", [b.id])).rows;
-    for (const address of new Set([b.email, ...used.map((u) => u.address)])) if (address) await stopAddress(tx, b.sellerId, address, "stop_link", at);
-    await stopBuyer(tx, b.id, `buyer:${b.id}`, "stop_link", at);
-    return b.seller;
+    const m = (await tx.query<{ buyer: number; sellerId: number; address: string; current: boolean; seller: string }>(
+      `select b.id::int as buyer, m.seller_id::int as "sellerId", m.recipient as address, coalesce(lower(b.email) = lower(m.recipient), false) as current, s.legal_name as seller
+         from reminder_messages m join buyers b on b.id = m.buyer_id join sellers s on s.id = m.seller_id where m.stop_token = $1 for update of b`, [token])).rows[0];
+    if (!m) return null;
+    await stopAddress(tx, m.sellerId, m.address, "stop_link", at);
+    if (m.current) await stopBuyer(tx, m.buyer, `buyer:${m.buyer}`, "stop_link", at);
+    return m.seller;
   });
 }

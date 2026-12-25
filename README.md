@@ -564,7 +564,7 @@ Reminders can go out as real emails through [Resend](https://resend.com). The de
 - A waiting email is dropped if the bill is paid, disputed or promised, or the buyer stops reminders. Bills still due get a new one.
 - An address that bounces for good, or whose owner pressed stop, is never emailed again by that business, even under another buyer. A spam report stops the address for every business. An owner cannot undo these.
 - Correcting a buyer's address drops any waiting email to the old one. If the old address may have received an email, the buyer's payment link changes too, because the link shows their bills.
-- Each email has a link to stop reminders. Opening it changes nothing. The buyer has to press the button, because mail scanners open links.
+- Each email has its own link to stop reminders. It shows no bills and keeps working if the payment link changes. Opening it changes nothing. The buyer has to press the button, because mail scanners open links.
 - **Activity** shows Simulated, Sending, Sent, Delivered, Not delivered, Not sent, or Not sure. Failed emails do not count as ignored reminders in the score.
 
 **Known limits.** The address for replies is not verified, so only give accounts to businesses you know. Replies go to the owner's own inbox and are not read by Rinmukti, so a buyer who writes STOP by email has to be stopped by the owner under **Buyers**. A mail scanner that opens the payment link can make a reminder look opened. "Delivered" means the buyer's mail server took it, not that anyone read it. Live sending has not been tested yet.

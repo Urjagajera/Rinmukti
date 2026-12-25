@@ -73,7 +73,7 @@ it("emails only the approved buyer, once for all their bills, and records the re
   expect(body.from).toBe('"Asha  Best   Textiles  via Rinmukti" <reminders@rinmukti.in>');
   expect(body.text).toContain("A1");
   expect(body.text).toContain("A2");
-  expect(body.text).toMatch(/https:\/\/api\.rinmukti\.in\/b\/[\w-]+\/stop/);
+  expect(body.text).toMatch(/https:\/\/api\.rinmukti\.in\/stop\/[\w-]{24}/);
   expect(body.text).not.toContain("Reply STOP");
   expect((await messages()).map((m) => [m.buyer_code, m.channel, m.delivery])).toEqual([["B1", "EMAIL", "submitted"], ["B2", "SMS", "simulated"], ["B3", "SMS", "simulated"]]);
   await run(later(60));
@@ -218,6 +218,44 @@ it("never retries to an address the owner corrected, and retires a link a strang
   expect((await app.request(`/b/${first}`)).status).toBe(404);
 });
 
+it("retires the link when an import corrects the address, and the old email can still be stopped", async () => {
+  await run();
+  const stop = new URL(sent[0]!.body.headers["List-Unsubscribe"].slice(1, -1)).pathname;
+  const buyer = async () => (await db.query<any>("select pay_token, opted_out_at from buyers where buyer_code = 'B1'")).rows[0];
+  expect((await buyer()).pay_token).not.toBeNull();
+  const file = (email: string) => `invoice_number,buyer_code,buyer_name,buyer_phone,buyer_email,buyer_language,buyer_city,invoice_date,due_date,amount,amount_paid,paid_on
+A9,B1,Buyer B1,+919876543210,${email},en,Surat,2026-12-20,2027-02-01,500,0,`;
+  await ingestInvoiceCsv(db, seller, "same.csv", file("mehta@buyer.in"), "2026-12-24");
+  expect((await buyer()).pay_token).not.toBeNull();
+  await ingestInvoiceCsv(db, seller, "new.csv", file("shah@buyer.in"), "2026-12-24");
+  expect((await buyer()).pay_token).toBeNull();
+
+  // The stranger who got the first email can stop it, without silencing the real buyer.
+  expect((await app.request(stop, { method: "POST" })).status).toBe(200);
+  expect((await buyer()).opted_out_at).toBeNull();
+  expect(await db.transaction((tx) => canEmail(tx, seller, "mehta@buyer.in", sender))).toBe(false);
+  expect(await db.transaction((tx) => canEmail(tx, seller, "shah@buyer.in", sender))).toBe(true);
+});
+
+it("treats an email as possibly sent from the moment the provider is called", async () => {
+  // The address is corrected while the provider is still answering, or the process dies there.
+  answer = async () => {
+    expect((await mehta())[0]).toMatchObject({ delivery: "sending", maybe_sent: true });
+    await setBuyerContactPreference(db, seller, "B1", { email: "shah@buyer.in" }, "owner:TAPI");
+    return ok();
+  };
+  await run();
+  expect((await db.query<any>("select pay_token from buyers where buyer_code = 'B1'")).rows[0].pay_token).toBeNull();
+});
+
+it("does not call an email unsent when an earlier try had no clear answer", async () => {
+  answer = async () => { throw new Error("timeout"); };
+  await run();
+  answer = async () => new Response("", { status: 403 });
+  await run(later(20));
+  expect((await mehta())[0]).toMatchObject({ delivery: "unknown", delivery_note: "sender_not_allowed", maybe_sent: true });
+});
+
 it("keeps each business within its daily limit", async () => {
   await setBuyerContactPreference(db, seller, "B3", { email: "shah@buyer.in" }, "owner:TAPI");
   sender = createEmailSender({ ...env, EMAIL_DAILY_LIMIT: "1" }, provider)!;
@@ -235,7 +273,7 @@ it("stops reminders only when the button is pressed", async () => {
   expect(await page.text()).toContain("Asha &quot;Best&quot; &lt;Textiles&gt;");
   expect((await app.request(path, { method: "POST", body: "List-Unsubscribe=One-Click" })).status).toBe(200);
   expect(await stopped()).toBe(1);
-  expect((await app.request("/b/nosuchtoken/stop", { method: "POST" })).status).toBe(404);
+  expect((await app.request("/stop/nosuchtoken", { method: "POST" })).status).toBe(404);
 });
 
 it("lets the owner switch email on and add a buyer's address", async () => {

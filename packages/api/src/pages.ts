@@ -60,9 +60,8 @@ export function mockCheckoutPage(p: { linkId: string; amountPaise: number; statu
 export function stopPage(token: string, seller: string, done: boolean) {
   return page("Stop reminders", `<div class="card">
     <h1>${done ? "Reminders stopped" : `Stop reminders from ${esc(seller)}?`}</h1>
-    <p>${done ? `${esc(seller)} will not send you more automatic reminders. The bills are still due.` : "You will get no more automatic payment reminders from them. The bills are still due."}</p>
-    ${done ? "" : `<form method="post" action="/b/${esc(token)}/stop"><button>Stop reminders</button></form>`}
-    <p><a href="/b/${esc(token)}">See your bills</a></p>
+    <p>${done ? `${esc(seller)} will not send more reminders to this email address. Any bills are still due.` : "They will send no more payment reminders to this email address. Any bills are still due."}</p>
+    ${done ? "" : `<form method="post" action="/stop/${esc(token)}"><button>Stop reminders</button></form>`}
   </div>`);
 }
 

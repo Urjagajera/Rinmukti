@@ -297,6 +297,7 @@ export async function dispatchReminders(
         token = randomBytes(12).toString("base64url");
         await tx.query("update buyers set pay_token = $2 where id = $1", [buyerId, token]);
       }
+      const stopToken = email ? randomBytes(18).toString("base64url") : null;
       const tone = strongestTone(sendable.map((s) => s.tone));
       const pastStatutory = sendable.filter((s) => s.statutory_due_date !== null && s.statutory_due_date < today);
       const body = renderReminderMessage({
@@ -308,7 +309,7 @@ export async function dispatchReminders(
         asOf: today,
         invoices: sendable.map((s) => ({ number: s.invoice_number, outstanding: Number(s.outstanding), dueDate: s.due_date })),
         payUrl: `${opts.baseUrl.replace(/\/$/, "")}/b/${token}`,
-        ...(email ? { stopUrl: `${opts.baseUrl.replace(/\/$/, "")}/b/${token}/stop` } : {}),
+        ...(email ? { stopUrl: `${opts.baseUrl.replace(/\/$/, "")}/stop/${stopToken}` } : {}),
         statutory: {
           msmed: pastStatutory.some((s) => s.msmed_applies),
           s43bh: pastStatutory.some((s) => s.s43bh_applies),
@@ -322,11 +323,11 @@ export async function dispatchReminders(
       const invoiceIds = sendable.map((s) => Number(s.invoice_id));
       const msg = await tx.query<{ id: number }>(
         `insert into reminder_messages (seller_id, buyer_id, channel, tone, language, body, invoice_ids, provider,
-           provider_ref, sent_at, sent_on, checks, delivery, recipient, delivery_key, next_attempt_at, subject)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id`,
+           provider_ref, sent_at, sent_on, checks, delivery, recipient, delivery_key, next_attempt_at, subject, stop_token)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id`,
         [sellerId, buyerId, channel, tone, messageLanguage(buyer.preferred_language), body, invoiceIds, provider,
          ref, now, today, JSON.stringify(decision.checks), email ? "sending" : "simulated", email ? to : null,
-         email ? randomUUID() : null, email ? now : null, subject],
+         email ? randomUUID() : null, email ? now : null, subject, stopToken],
       );
       const messageId = Number(msg.rows[0]!.id);
       await tx.query(
@@ -377,16 +378,6 @@ export async function setBuyerContactPreference(
   at = new Date(),
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    // A corrected address means earlier emails may have reached a stranger, and their link shows the buyer's bills.
-    // A new link is made with the next reminder; the old one stops working.
-    if (pref.email) {
-      await tx.query(
-        `update buyers b set pay_token = null where b.seller_id = $1 and b.buyer_code = $2 and lower(b.email) is distinct from lower($3)
-           and exists (select 1 from reminder_messages m where m.buyer_id = b.id and m.recipient is not null and lower(m.recipient) <> lower($3)
-             and (m.delivery not in ('sending', 'failed', 'cancelled') or m.maybe_sent))`,
-        [sellerId, buyerCode.toUpperCase(), pref.email],
-      );
-    }
     const r = await tx.query<{ id: number }>(
       `update buyers set
          opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,

@@ -22,6 +22,7 @@ import {
   RuleError,
   signWebhook,
   simulateMockPayment,
+  readStopLink,
   stopRemindersByLink,
   type EmailSender,
   type Db,
@@ -120,13 +121,13 @@ export function createApp(opts: ApiOptions) {
 
   // Opening the page changes nothing, because mail scanners open every link. Only the button stops reminders,
   // or the mail app's own unsubscribe button, which posts to the same address.
-  app.get("/b/:token/stop", async (c) => {
-    const page = await getBuyerPage(db, c.req.param("token"), now());
-    return page ? c.html(stopPage(c.req.param("token"), page.sellerName, false)) : c.html(notFoundPage("Payment page"), 404);
+  app.get("/stop/:token", async (c) => {
+    const seller = await readStopLink(db, c.req.param("token"));
+    return seller ? c.html(stopPage(c.req.param("token"), seller, false)) : c.html(notFoundPage("Link"), 404);
   });
-  app.post("/b/:token/stop", async (c) => {
+  app.post("/stop/:token", async (c) => {
     const seller = await stopRemindersByLink(db, c.req.param("token"), now());
-    return seller ? c.html(stopPage(c.req.param("token"), seller, true)) : c.html(notFoundPage("Payment page"), 404);
+    return seller ? c.html(stopPage(c.req.param("token"), seller, true)) : c.html(notFoundPage("Link"), 404);
   });
 
   app.post("/b/:token/pay", async (c) => {
