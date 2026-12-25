@@ -294,6 +294,7 @@ async function scoreAfterSettlement(db: Db, sellerId: number, asOf: string): Pro
   const ignored = (await db.query<{ buyer_id: number; n: number }>(
     `select m.buyer_id, count(*)::int as n from reminder_messages m
       where m.seller_id = $1 and m.sent_on > $2::date - $3::int and m.sent_on <= $2::date - $4::int and m.link_opened_at is null
+        and m.delivery in ('simulated', 'submitted', 'delivered')
         and not exists (select 1 from invoice_payments p where p.invoice_id = any(m.invoice_ids) and p.paid_on <= m.sent_on + $4::int)
       group by m.buyer_id`,
     [sellerId, asOf, lookbackDays, responseDays],

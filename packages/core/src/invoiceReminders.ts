@@ -196,6 +196,8 @@ export interface ReminderMessageInput {
   asOf: string;
   invoices: Array<{ number: string; outstanding: number; dueDate: string }>;
   payUrl: string;
+  /** Email has a link to stop reminders. Without one the buyer is asked to reply STOP. */
+  stopUrl?: string;
   /** Add the MSMED / s.43B(h) lines (only for a STATUTORY message from an eligible seller). */
   statutory: { msmed: boolean; s43bh: boolean };
 }
@@ -218,6 +220,8 @@ const TEXT: Record<MessageLanguage, {
   s43bh: string;
   alreadyPaid: string;
   stop: string;
+  stopLink: (url: string) => string;
+  subject: (seller: string, overdue: boolean) => string;
 }> = {
   en: {
     date: (iso) => {
@@ -237,6 +241,8 @@ const TEXT: Record<MessageLanguage, {
     s43bh: "Under s.37(2)(g) of the Income-tax Act 2025 (earlier s.43B(h)), a late payment to a micro or small supplier is deductible only in the year it is paid.",
     alreadyPaid: "Already paid? Please ignore this message.",
     stop: "Reply STOP to stop reminders.",
+    stopLink: (u) => `Stop reminders: ${u}`,
+    subject: (s, late) => (late ? `Payment overdue: ${s}` : `Payment reminder from ${s}`),
   },
   hi: {
     date: (iso) => iso.split("-").reverse().join("-"),
@@ -253,6 +259,8 @@ const TEXT: Record<MessageLanguage, {
     s43bh: "आयकर अधिनियम 2025 की धारा 37(2)(g) (पहले धारा 43B(h)) के तहत सूक्ष्म या लघु आपूर्तिकर्ता को देर से किए गए भुगतान की कटौती केवल भुगतान वाले वर्ष में मिलती है।",
     alreadyPaid: "भुगतान कर चुके हैं? तो कृपया इस संदेश को अनदेखा करें।",
     stop: "अनुस्मारक बंद करने के लिए STOP लिखें।",
+    stopLink: (u) => `अनुस्मारक बंद करें: ${u}`,
+    subject: (s, late) => (late ? `भुगतान बकाया: ${s}` : `${s} की ओर से भुगतान अनुस्मारक`),
   },
   gu: {
     date: (iso) => iso.split("-").reverse().join("-"),
@@ -269,11 +277,17 @@ const TEXT: Record<MessageLanguage, {
     s43bh: "આવકવેરા અધિનિયમ 2025 ની કલમ 37(2)(g) (અગાઉ કલમ 43B(h)) હેઠળ સૂક્ષ્મ અથવા લઘુ સપ્લાયરને મોડી ચુકવણીની કપાત ફક્ત ચુકવણીના વર્ષમાં મળે છે.",
     alreadyPaid: "ચુકવણી થઈ ગઈ હોય તો આ સંદેશ અવગણશો.",
     stop: "રિમાઇન્ડર બંધ કરવા STOP લખો.",
+    stopLink: (u) => `રિમાઇન્ડર બંધ કરો: ${u}`,
+    subject: (s, late) => (late ? `ચુકવણી બાકી: ${s}` : `${s} તરફથી ચુકવણીનું રિમાઇન્ડર`),
   },
 };
 
 export function messageLanguage(preferred: string): MessageLanguage {
   return preferred === "hi" || preferred === "gu" ? preferred : "en";
+}
+
+export function renderReminderSubject(m: Pick<ReminderMessageInput, "language" | "tone" | "sellerName">): string {
+  return TEXT[messageLanguage(m.language)].subject(m.sellerName, m.tone !== "FRIENDLY");
 }
 
 /** Renders the one message a buyer gets for all of its due invoices. */
@@ -289,7 +303,7 @@ export function renderReminderMessage(m: ReminderMessageInput): string {
   ];
   if (m.tone === "STATUTORY" && m.statutory.msmed) parts.push(t.msmed);
   if (m.tone === "STATUTORY" && m.statutory.s43bh) parts.push(t.s43bh);
-  parts.push(`${t.alreadyPaid} ${t.stop}`);
+  parts.push(m.stopUrl ? `${t.alreadyPaid}\n\n${t.stopLink(m.stopUrl)}` : `${t.alreadyPaid} ${t.stop}`);
   return parts.join("\n");
 }
 

@@ -3,6 +3,7 @@
  * Messages are fixed text: never a key, phone number, address, connection string or an error from a provider.
  */
 import type { Db } from "@rinmukti/db";
+import { emailConfig } from "./email";
 import { hostingSettings } from "./hosting";
 import { providerConfig } from "./providerConfig";
 import { schedulerHealthy } from "./scheduler";
@@ -16,7 +17,7 @@ import { schedulerHealthy } from "./scheduler";
  */
 export type IntegrationState = "simulated" | "configured" | "unverified" | "disabled" | "failing";
 export interface Integration {
-  area: "payments" | "whatsapp" | "voice" | "ai" | "schedule";
+  area: "payments" | "email" | "whatsapp" | "voice" | "ai" | "schedule";
   state: IntegrationState;
   detail: string;
   /** When the last real event was recorded. */
@@ -41,6 +42,28 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
     return seen
       ? row("payments", "configured", `${mode} A payment confirmation has been received.`, seen)
       : row("payments", "unverified", `${mode} No payment confirmation has been received yet.`);
+  };
+
+  const email = async () => {
+    let config: ReturnType<typeof emailConfig>;
+    try {
+      config = emailConfig(env);
+    } catch {
+      return row("email", "failing", "The server settings for email are incomplete. Whoever runs the server can check them with: npm run providers:check");
+    }
+    if (!config) return row("email", "simulated", "Reminders are recorded here but not emailed.");
+    const r = (await db.query<{ on: boolean; delivered: Date | null; last: string | null }>(
+      `select s.email_reminders as on,
+              (select max(delivery_at) from reminder_messages m where m.seller_id = s.id and m.provider = 'resend' and m.delivery = 'delivered') as delivered,
+              (select delivery from reminder_messages m where m.seller_id = s.id and m.provider = 'resend' and m.delivery not in ('sending', 'cancelled')
+                order by m.id desc limit 1) as last
+         from sellers s where s.id = $1`, [sellerId])).rows[0]!;
+    const who = config.everyone ? "" : " Only approved test addresses can receive them.";
+    if (!r.on) return row("email", "disabled", `Email is available but switched off for your business.${who}`);
+    if (r.last === "failed") return row("email", "failing", "The email service refused the last reminder, so it was not sent.", iso(r.delivered));
+    return r.delivered
+      ? row("email", "configured", `Reminder emails are reaching buyers' mail servers.${who}`, iso(r.delivered))
+      : row("email", "unverified", `Switched on. No email has been confirmed as delivered yet.${who}`);
   };
 
   const providers = async () => {
@@ -87,9 +110,10 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
       : row("schedule", "unverified", `${what} are set up, but have not all finished a first run.`);
   };
 
-  const [pay, [voice, ai], time] = await Promise.all([payments(), providers(), schedule()]);
+  const [pay, mail, [voice, ai], time] = await Promise.all([payments(), email(), providers(), schedule()]);
   return [
     pay,
+    mail,
     row("whatsapp", "simulated", "Reminders are recorded here but not delivered. You can still send one yourself from Calls."),
     voice!, time, ai!,
   ];

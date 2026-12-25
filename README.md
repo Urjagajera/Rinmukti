@@ -544,3 +544,28 @@ Open **Insights → Prediction check**. It scores every past bill again as if it
 - To try real history, upload a sales register with paid dates to a private test business. Remove buyer names, phone numbers and GSTINs first, and keep the file out of Git.
 
 Run `npm test -- predictionCheck search` for the leak checks and a case worked by hand.
+
+## M53 Reminder emails
+
+Reminders can go out as real emails through [Resend](https://resend.com). The default is still simulated. Two switches must both be on: the server settings below, and **Settings → Connections → Email reminders** for each business, where the owner also gives the address for replies.
+
+**Set up**
+
+1. Create a Resend account and an API key. To email anyone but yourself, verify a domain you own. The test sender `onboarding@resend.dev` only reaches the address of your own Resend account.
+2. In the API environment set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_ALLOWED_RECIPIENTS`. Start with the addresses of people who agreed to test. `*` allows every buyer and needs an HTTPS `PUBLIC_BASE_URL`.
+3. Run `npm run providers:check`. Hosted databases need `npm run db:migrate` for the M53 migration first.
+4. For delivery reports, add a webhook in Resend for `<PUBLIC_BASE_URL>/webhooks/resend` with the email events, and set `RESEND_WEBHOOK_SECRET`. This needs the deployed API. Without it an email stays at **Sent** and never shows **Delivered**.
+5. Restart the API, turn email on under Connections, and add the test address on a buyer's page.
+
+**How it behaves**
+
+- One email per buyer covers all their due bills, in English, Hindi or Gujarati, under the same contact hours, limits, promises, disputes and opt-outs as before. Buyers without an approved address still get a simulated message.
+- The email is saved before it is sent and keeps one key for every attempt, so a crash, a retry or two runs at once do not send it twice. An unclear answer is tried up to five times within 23 hours and contact hours. After that it shows **Not sure it was sent**.
+- A waiting email is dropped if the bill is paid, disputed or promised, or the buyer stops reminders. Bills still due get a new one.
+- An address that bounces for good is not used again. A spam report stops all reminders to that buyer.
+- Each email has a link to stop reminders. Opening it changes nothing. The buyer has to press the button, because mail scanners open links.
+- **Activity** shows Simulated, Sending, Sent, Delivered, Not delivered, Not sent, or Not sure. Failed emails do not count as ignored reminders in the score.
+
+**Known limits.** Replies go to the owner's own inbox and are not read by Rinmukti, so a buyer who writes STOP by email has to be stopped by the owner under **Buyers**. A mail scanner that opens the payment link can make a reminder look opened. "Delivered" means the buyer's mail server took it, not that anyone read it. Live sending has not been tested yet.
+
+Run `npm test -- email.test.ts`. It uses a fake provider and never touches the network.

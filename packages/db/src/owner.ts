@@ -18,6 +18,7 @@ import { NotFoundError, RuleError } from "./errors";
 import { hashPin, verifyPin } from "./pin";
 import { addDays, istDate, normaliseInvoiceNumber } from "@rinmukti/core";
 import { getReceivables, refreshCollections, type ReceivablesSummary } from "./invoices";
+import type { EmailSender } from "./email";
 import { dispatchReminders, type Outbox } from "./reminders";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -167,7 +168,8 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
               select 1 from invoice_payments p
                where p.invoice_id = any(m.invoice_ids) and p.paid_on between m.sent_on and m.sent_on + 7))::int as paid
        from reminder_messages m
-      where m.seller_id = $1 and m.sent_on > $2::date - 7 and m.sent_on <= $2::date`,
+      where m.seller_id = $1 and m.sent_on > $2::date - 7 and m.sent_on <= $2::date
+        and m.delivery not in ('failed', 'cancelled', 'bounced')`,
     [sellerId, asOf],
   )).rows[0]!;
   const optedOut = (await db.query<{ n: number }>(
@@ -381,14 +383,20 @@ export interface OwnerMessageRow {
   invoices: number;
   body: string;
   linkOpened: boolean;
+  /** simulated, or what is known about a real email. */
+  delivery: string;
+  deliveryNote: string | null;
+  deliveryAt: string | null;
+  nextAttemptAt: string | null;
 }
 
 export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Promise<OwnerMessageRow[]> {
   const r = await db.query<{
     sent_at: Date | string; name: string; channel: string; tone: string; language: string; n: number; body: string; opened: boolean;
+    delivery: string; delivery_note: string | null; delivery_at: Date | null; next_attempt_at: Date | null;
   }>(
     `select m.sent_at, b.name, m.channel, m.tone, m.language, cardinality(m.invoice_ids) as n, m.body,
-            m.link_opened_at is not null as opened
+            m.link_opened_at is not null as opened, m.delivery, m.delivery_note, m.delivery_at, m.next_attempt_at
        from reminder_messages m join buyers b on b.id = m.buyer_id
       where m.seller_id = $1 order by m.sent_at desc, m.id desc limit $2`,
     [sellerId, limit],
@@ -402,6 +410,10 @@ export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Pr
     invoices: Number(x.n),
     body: x.body,
     linkOpened: x.opened,
+    delivery: x.delivery,
+    deliveryNote: x.delivery_note,
+    deliveryAt: x.delivery_at && new Date(x.delivery_at).toISOString(),
+    nextAttemptAt: x.next_attempt_at && new Date(x.next_attempt_at).toISOString(),
   }));
 }
 
@@ -511,6 +523,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
 
 export interface ReminderRunSummary {
   messagesSent: number;
+  emails: { sent: number; waiting: number; failed: number };
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;
@@ -521,12 +534,13 @@ export interface ReminderRunSummary {
 }
 
 /** Fresh scores, then every due step through the contact rules. Messages go to the given outbox. */
-export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string, dialer?: VoiceDialer): Promise<ReminderRunSummary> {
+export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox: Outbox, baseUrl: string, dialer?: VoiceDialer, email?: EmailSender): Promise<ReminderRunSummary> {
   const settled = await db.transaction((tx) => refreshCollections(tx, sellerId, istDate(at), at));
   await dispatchVoice(db, sellerId, at, dialer);
-  const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl });
+  const r = await dispatchReminders(db, sellerId, at, outbox, { baseUrl, email });
   return {
     messagesSent: r.messagesSent,
+    emails: r.emails,
     invoicesCovered: r.invoicesCovered,
     ownerTasks: settled.ownerTasks + r.ownerTasks,
     waiting: r.deferred.length,
@@ -538,13 +552,13 @@ export async function runRemindersFor(db: Db, sellerId: number, at: Date, outbox
 
 /** Every seller whose owner has signed up (has a PIN). */
 export async function runScheduledReminders(db: Db, at: Date, outbox: Outbox, baseUrl: string,
-  dialer?: VoiceDialer, hooks?: { beforeSeller: () => Promise<void>; onFailure: () => void }) {
+  dialer?: VoiceDialer, hooks?: { beforeSeller: () => Promise<void>; onFailure: () => void }, email?: EmailSender) {
   const sellers = await db.query<{ id: number; code: string }>("select id, code from sellers where owner_pin_hash is not null order by id");
   const out: Array<{ code: string } & ReminderRunSummary> = [];
   for (const s of sellers.rows) {
     await hooks?.beforeSeller();
     try {
-      out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl, dialer)) });
+      out.push({ code: s.code, ...(await runRemindersFor(db, Number(s.id), at, outbox, baseUrl, dialer, email)) });
     } catch (error) {
       if (!hooks) throw error;
       hooks.onFailure();

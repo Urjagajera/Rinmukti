@@ -119,6 +119,10 @@ export interface MessageRow {
   invoices: number;
   body: string;
   linkOpened: boolean;
+  delivery: string;
+  deliveryNote: string | null;
+  deliveryAt: string | null;
+  nextAttemptAt: string | null;
 }
 
 export interface ImportResult {
@@ -240,6 +244,7 @@ export interface SettingsResponse {
 
 export interface ReminderRun {
   messagesSent: number;
+  emails: { sent: number; waiting: number; failed: number };
   invoicesCovered: number;
   ownerTasks: number;
   waiting: number;

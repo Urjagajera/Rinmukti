@@ -41,6 +41,8 @@ Cloud Run disables the in-process reminder and briefing timers because CPU can b
 
 **Registration.** A hosted API refuses new businesses unless `ALLOW_REGISTRATION=on` is set on the service. Registration limits are kept in memory per instance. Leave it off for a judged demo and use a prepared business.
 
+**Email.** `deploy/cloud-run.sh` does not set the M53 email settings yet. Add `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` as Secret Manager secrets and the rest as variables before turning email on.
+
 ## AWS Amplify dashboard
 
 Connect this repository to an **Amplify Gen 3** app. Select the branch containing M32 and the app root `apps/dashboard`. Keep the full repository checkout available. The build installs from the root lockfile and uses modules in `packages/core`. The Gen 3 Next.js adapter and output directory are configured in `apps/dashboard/amplify.jsonc`. Use Node 22+ during the build. [Next.js adapter](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html)

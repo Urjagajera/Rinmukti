@@ -7,6 +7,21 @@ import { inr, ist } from "@/lib/format";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
+/** What happened to one reminder, and what to do about it. Simulated must never look like sent. */
+function deliveryState(m: MessageRow): { level: string; label: string; next?: string } {
+  switch (m.delivery) {
+    case "simulated": return { level: "off", label: "Simulated, not sent" };
+    case "sending": return { level: "warning", label: "Sending", next: m.nextAttemptAt ? `Not confirmed yet. Next try after ${ist(m.nextAttemptAt)} IST.` : undefined };
+    case "submitted": return { level: "good", label: "Sent", next: "Waiting for the buyer’s mail server to confirm." };
+    case "delivered": return { level: "good", label: "Delivered" };
+    case "bounced": return { level: "critical", label: "Not delivered", next: m.deliveryNote === "temporary" ? "The buyer’s mail server refused it this time." : "This address does not work. Ask the buyer for the right one." };
+    case "complained": return { level: "critical", label: "Marked as spam", next: "All reminders to this buyer have stopped. Call them instead." };
+    case "failed": return { level: "critical", label: "Not sent", next: m.deliveryNote === "sender_not_allowed" ? "The email service refused our sending address. Tell whoever runs the server." : "The email service refused it. Call the buyer, or check their address." };
+    case "cancelled": return { level: "off", label: "Not sent, no longer needed" };
+    default: return { level: "warning", label: "Not sure it was sent", next: "The email service gave no clear answer. Check with the buyer before sending another." };
+  }
+}
+
 async function runNow() {
   "use server";
   const r = await ownerPost<ReminderRun>("/api/owner/reminders/run", {});
@@ -14,6 +29,7 @@ async function runNow() {
   if (!r.ok || !r.data) redirect(`/activity?error=${encodeURIComponent(r.message ?? "Reminders could not run.")}`);
   const d = r.data;
   const q = new URLSearchParams({ sent: String(d.messagesSent), covered: String(d.invoicesCovered), waiting: String(d.waiting) });
+  for (const [k, n] of Object.entries(d.emails)) if (n) q.set(`mail_${k}`, String(n));
   if (d.nextAllowedAt) q.set("next", d.nextAllowedAt);
   if (d.waitingForPhone) q.set("nophone", String(d.waitingForPhone));
   if (d.ownerTasks) q.set("tasks", String(d.ownerTasks));
@@ -33,7 +49,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <div className="topbar">
         <div>
           <h1>Payments and reminders</h1>
-          <p className="sub">Payments and simulated messages. SMS and WhatsApp reminders stay in the demo outbox.</p>
+          <p className="sub">Money received, and what happened to each reminder. SMS and WhatsApp are simulated.</p>
         </div>
         <form action={runNow}>
           <button type="submit">Send due reminders now</button>
@@ -41,9 +57,13 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       </div>
       {sp.error && <div className="banner critical">{sp.error}</div>}
       {sp.sent !== undefined && (
-        <div className={`banner ${Number(sp.sent) ? "good" : "warning"}`}>
+        <div className={`banner ${sp.mail_failed ? "critical" : Number(sp.sent) || sp.mail_sent ? "good" : "warning"}`}>
+          {sp.mail_sent && `${sp.mail_sent} ${sp.mail_sent === "1" ? "email" : "emails"} sent. `}
+          {sp.mail_waiting && `${sp.mail_waiting} ${sp.mail_waiting === "1" ? "email is" : "emails are"} waiting to be tried again. `}
+          {sp.mail_failed && `${sp.mail_failed} ${sp.mail_failed === "1" ? "email" : "emails"} could not be sent. `}
           {Number(sp.sent)
-            ? `${sp.sent} messages recorded, covering ${sp.covered} invoices.`
+            ? `${sp.sent} simulated messages recorded, not sent.`
+            : sp.mail_sent || sp.mail_waiting || sp.mail_failed ? ""
             : "No message went out: nothing was due, or every buyer with a due reminder was already messaged today."}
           {Number(sp.waiting) > 0 &&
             ` ${sp.waiting} buyers wait for allowed hours${sp.next ? ` (next at ${ist(sp.next)} IST)` : ""}.`}
@@ -112,11 +132,15 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                   <strong>{m.buyerName}</strong>
                   <span className="hint">
-                    {ist(m.sentAt)} IST · {m.channel === "WHATSAPP" ? "WhatsApp" : m.channel} · {TONE_LABEL[m.tone] ?? m.tone} ·{" "}
+                    {ist(m.sentAt)} IST · {m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "EMAIL" ? "Email" : m.channel} · {TONE_LABEL[m.tone] ?? m.tone} ·{" "}
                     {LANG_LABEL[m.language] ?? m.language} · {m.invoices} {m.invoices === 1 ? "invoice" : "invoices"}
                     {m.linkOpened ? " · link opened" : ""}
                   </span>
                 </div>
+                {(() => {
+                  const s = deliveryState(m);
+                  return <div><span className={`status ${s.level}`}><span className="dot" aria-hidden />{s.label}</span>{s.next && <span className="hint"> · {s.next}</span>}</div>;
+                })()}
                 <details>
                   <summary>Show message</summary>
                   <p style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "6px 0 0" }}>{m.body}</p>

@@ -1,5 +1,6 @@
 import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
 import type { TwilioVoice } from "./twilioVoice";
+import { registerEmailReports } from "./email";
 import type { AskAi } from "./askAi";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -21,11 +22,13 @@ import {
   RuleError,
   signWebhook,
   simulateMockPayment,
+  stopRemindersByLink,
+  type EmailSender,
   type Db,
   type PaymentGateway,
 } from "@rinmukti/db";
 import { registerOwnerRoutes } from "./ownerRoutes";
-import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage } from "./pages";
+import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, stopPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
@@ -44,6 +47,9 @@ export interface ApiOptions {
   /** Whether anyone may register a new business. Off unless set. */
   registration?: boolean;
   voice?: TwilioVoice;
+  /** Sends reminders by email for businesses that turned it on. */
+  email?: EmailSender;
+  emailWebhookSecret?: string;
   askAi?: AskAi;
   now?: () => Date;
 }
@@ -67,7 +73,8 @@ export function createApp(opts: ApiOptions) {
 
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
-  registerOwnerRoutes(app, { db, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  if (opts.emailWebhookSecret) registerEmailReports(app, db, opts.emailWebhookSecret, now);
+  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 
@@ -109,6 +116,17 @@ export function createApp(opts: ApiOptions) {
     if (!v) return c.html(notFoundPage("Payment page"), 404);
     await recordLinkOpened(db, token, now()); // the buyer responded to the reminder
     return c.html(buyerPage(token, v, istDate(now())));
+  });
+
+  // Opening the page changes nothing, because mail scanners open every link. Only the button stops reminders,
+  // or the mail app's own unsubscribe button, which posts to the same address.
+  app.get("/b/:token/stop", async (c) => {
+    const page = await getBuyerPage(db, c.req.param("token"), now());
+    return page ? c.html(stopPage(c.req.param("token"), page.sellerName, false)) : c.html(notFoundPage("Payment page"), 404);
+  });
+  app.post("/b/:token/stop", async (c) => {
+    const seller = await stopRemindersByLink(db, c.req.param("token"), now());
+    return seller ? c.html(stopPage(c.req.param("token"), seller, true)) : c.html(notFoundPage("Payment page"), 404);
   });
 
   app.post("/b/:token/pay", async (c) => {

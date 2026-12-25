@@ -1,5 +1,6 @@
 import { postgresOptions } from "@rinmukti/db";
 import { hostingSettings } from "./hosting";
+import { emailConfig } from "./email";
 import { providerConfig } from "./providerConfig";
 
 export type Finding = { area: string; level: "pass" | "warn" | "fail"; message: string };
@@ -60,6 +61,13 @@ export function preflight(env: NodeJS.ProcessEnv, hosted: boolean): Finding[] {
   } else if (keys[0] && !keys[0].startsWith("rzp_test_")) {
     report("Payments", "fail", "Live payments are unsafe for the demo. Use test keys or mock checkout.");
   } else report("Payments", keys[0] ? "warn" : "pass", keys[0] ? "Razorpay test mode" : "Mock checkout");
+  try {
+    const email = emailConfig(env);
+    report("Email", email ? "warn" : "pass", !email ? "Reminders are only recorded"
+      : `Real email enabled for ${email.everyone ? "every buyer" : "approved addresses"}.${email.webhookSecret ? "" : " Delivery reports are off without RESEND_WEBHOOK_SECRET."}`);
+  } catch (error) {
+    report("Email", "fail", (error as Error).message);
+  }
   try {
     const config = providerConfig(env);
     report("Voice", config.voice === "twilio" ? "fail" : "pass",

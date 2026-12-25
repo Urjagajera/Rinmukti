@@ -7,7 +7,7 @@
  *   escalation steps become tasks for the seller. Timing blocks stay planned and are retried on
  *   the next run; other blocks are final and recorded with their reason.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   chooseChannel,
   evaluateBuyerReminder,
@@ -15,6 +15,7 @@ import {
   messageLanguage,
   planReminders,
   renderReminderMessage,
+  renderReminderSubject,
   splitInvoicesForReminder,
   strongestTone,
   type InvoiceCheck,
@@ -26,6 +27,7 @@ import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
 import { loadSellerSettings } from "./loadSettings";
 import { appendAudit } from "./audit";
+import { canEmail, deliverEmails, type EmailSender } from "./email";
 
 // ---------------------------------------------------------------------------------------------
 // Outbox: where messages go. The mock keeps them in memory; a WhatsApp Cloud API or SMS gateway
@@ -116,6 +118,8 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
 
 export interface DispatchResult {
   messagesSent: number;
+  /** Real emails in this run, including retries of earlier ones. waiting = will be tried again. */
+  emails: { sent: number; waiting: number; failed: number };
   invoicesCovered: number;
   superseded: number;
   ownerTasks: number;
@@ -148,10 +152,10 @@ export async function dispatchReminders(
   sellerId: number,
   now: Date,
   outbox: Outbox,
-  opts: { baseUrl: string },
+  opts: { baseUrl: string; email?: EmailSender },
 ): Promise<DispatchResult> {
   const today = istDate(now);
-  const result: DispatchResult = { messagesSent: 0, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], waitingForPhone: 0, blocked: [] };
+  const result: DispatchResult = { messagesSent: 0, emails: { sent: 0, waiting: 0, failed: 0 }, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], waitingForPhone: 0, blocked: [] };
 
   const policy = (await loadSellerSettings(db, sellerId)).contact;
   const seller = (await db.query<{ legal_name: string }>("select legal_name from sellers where id = $1", [sellerId])).rows[0];
@@ -237,14 +241,21 @@ export async function dispatchReminders(
       );
       const onHold = new Set(paused.rows.map(r => r.id));
       const current = steps.filter(s => !onHold.has(Number(s.invoice_id)));
-      const { sendable, held } = splitInvoicesForReminder(current.map((s) => ({ ...s, id: Number(s.id) })));
+      // Another run may have sent these steps, or the buyer may have paid, since the due list was read.
+      const fresh = new Map((await tx.query<{ id: number; status: string; outstanding: string }>(
+        `select r.id::int, i.status::text as status, (i.amount - i.amount_paid)::text as outstanding
+           from invoice_reminders r join invoices i on i.id = r.invoice_id
+          where r.id = any($1::bigint[]) and r.status = 'planned' and i.status not in ('paid', 'written_off')`,
+        [current.map((s) => s.id)],
+      )).rows.map((r) => [r.id, r]));
+      const { sendable, held } = splitInvoicesForReminder(current.filter((s) => fresh.has(Number(s.id))).map((s) => ({ ...s, ...fresh.get(Number(s.id))! })));
       for (const h of held) {
         await block(tx, h.invoice, h.check, now, result);
       }
       if (sendable.length === 0) return;
 
       const recent = await tx.query<{ sent_at: Date | string }>(
-        `select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2
+        `select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2 and delivery not in ('failed', 'cancelled')
          union all select attempted_at from voice_calls v join invoices i on i.id=v.invoice_id
            where i.buyer_id=$1 and v.delivery='twilio' and attempted_at>$2`,
         [buyerId, new Date(now.getTime() - 7 * 86_400_000)],
@@ -255,7 +266,9 @@ export async function dispatchReminders(
         hasEmail: Boolean(buyer.email),
         recentSends: recent.rows.map((r) => new Date(r.sent_at)),
       };
-      const channel = chooseChannel({ whatsappOptIn: buyer.whatsapp_opt_in, hasPhone: Boolean(buyer.phone), hasEmail: Boolean(buyer.email) });
+      // Email is the only channel that really delivers, so it wins whenever it can be used for this buyer.
+      const email = (await canEmail(tx, sellerId, buyerId, buyer.email, opts.email)) ? opts.email! : null;
+      const channel = email ? "EMAIL" : chooseChannel({ whatsappOptIn: buyer.whatsapp_opt_in, hasPhone: Boolean(buyer.phone), hasEmail: Boolean(buyer.email) });
       const decision = evaluateBuyerReminder(channel, now, ctx, policy);
 
       if (!decision.allowed) {
@@ -295,20 +308,25 @@ export async function dispatchReminders(
         asOf: today,
         invoices: sendable.map((s) => ({ number: s.invoice_number, outstanding: Number(s.outstanding), dueDate: s.due_date })),
         payUrl: `${opts.baseUrl.replace(/\/$/, "")}/b/${token}`,
+        ...(email ? { stopUrl: `${opts.baseUrl.replace(/\/$/, "")}/b/${token}/stop` } : {}),
         statutory: {
           msmed: pastStatutory.some((s) => s.msmed_applies),
           s43bh: pastStatutory.some((s) => s.s43bh_applies),
         },
       });
       const to = channel === "EMAIL" ? buyer.email! : buyer.phone!;
-      const sent = await outbox.send({ channel, to, body });
+      // A real email is only saved here. It goes out below, once this is committed.
+      const provider = email ? email.name : outbox.name;
+      const ref = email ? null : (await outbox.send({ channel, to, body })).ref;
+      const subject = email ? renderReminderSubject({ language: buyer.preferred_language, tone, sellerName: seller.legal_name }) : null;
       const invoiceIds = sendable.map((s) => Number(s.invoice_id));
       const msg = await tx.query<{ id: number }>(
         `insert into reminder_messages (seller_id, buyer_id, channel, tone, language, body, invoice_ids, provider,
-           provider_ref, sent_at, sent_on, checks)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
-        [sellerId, buyerId, channel, tone, messageLanguage(buyer.preferred_language), body, invoiceIds, outbox.name,
-         sent.ref, now, today, JSON.stringify(decision.checks)],
+           provider_ref, sent_at, sent_on, checks, delivery, recipient, delivery_key, next_attempt_at, subject)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id`,
+        [sellerId, buyerId, channel, tone, messageLanguage(buyer.preferred_language), body, invoiceIds, provider,
+         ref, now, today, JSON.stringify(decision.checks), email ? "sending" : "simulated", email ? to : null,
+         email ? randomUUID() : null, email ? now : null, subject],
       );
       const messageId = Number(msg.rows[0]!.id);
       await tx.query(
@@ -317,16 +335,17 @@ export async function dispatchReminders(
       );
       await appendAudit(tx, {
         actor: "system:reminders",
-        action: "reminder.sent",
+        action: email ? "reminder.queued" : "reminder.sent",
         entityType: "buyer",
         entityId: buyerId,
-        payload: { messageId, channel, tone, invoiceIds, provider: outbox.name, providerRef: sent.ref },
+        payload: { messageId, channel, tone, invoiceIds, provider, providerRef: ref },
         at: now,
       });
-      result.messagesSent++;
+      if (!email) result.messagesSent++;
       result.invoicesCovered += invoiceIds.length;
     });
   }
+  if (opts.email) result.emails = await deliverEmails(db, sellerId, now, opts.email, opts.baseUrl);
   return result;
 }
 
@@ -353,7 +372,7 @@ export async function setBuyerContactPreference(
   db: Db,
   sellerId: number,
   buyerCode: string,
-  pref: { optedOut?: boolean; whatsappOptIn?: boolean; phone?: string; language?: string },
+  pref: { optedOut?: boolean; whatsappOptIn?: boolean; phone?: string; email?: string; language?: string },
   actor: string,
   at = new Date(),
 ): Promise<void> {
@@ -362,9 +381,10 @@ export async function setBuyerContactPreference(
       `update buyers set
          opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,
          whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in),
-         phone = coalesce($6::text, phone), preferred_language = coalesce($7::text, preferred_language), updated_at = now()
+         phone = coalesce($6::text, phone), preferred_language = coalesce($7::text, preferred_language),
+         email = coalesce($8::text, email), updated_at = now()
        where seller_id = $1 and buyer_code = $2 returning id`,
-      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at, pref.phone ?? null, pref.language ?? null],
+      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at, pref.phone ?? null, pref.language ?? null, pref.email ?? null],
     );
     if (!r.rows[0]) throw new Error(`unknown buyer ${buyerCode}`);
     await appendAudit(tx, {
@@ -372,7 +392,7 @@ export async function setBuyerContactPreference(
       action: "buyer.contact_preference",
       entityType: "buyer",
       entityId: Number(r.rows[0].id),
-      payload: { ...pref, ...(pref.phone ? { phone: "changed" } : {}) }, // no phone numbers in the log
+      payload: { ...pref, ...(pref.phone ? { phone: "changed" } : {}), ...(pref.email ? { email: "changed" } : {}) }, // no contact details in the log
       at,
     });
   });

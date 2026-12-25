@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { Icon, type SymbolName } from "@/components/Icon";
 import { inr } from "@/lib/format";
-import { ownerGet } from "@/lib/ownerApi";
+import { revalidatePath } from "next/cache";
+import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, STATUS_LABEL } from "@/lib/ownerTypes";
 import type { BuyerProfile } from "../../../../../../packages/db/src/buyerProfile";
 
@@ -19,7 +20,15 @@ const when = (at: string) =>
   new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
   (at.length > 10 ? `, ${at.slice(11)}` : "");
 
-export default async function BuyerPage({ params }: { params: Promise<{ code: string }> }) {
+async function saveEmail(code: string, fd: FormData) {
+  "use server";
+  const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/contact`, { email: String(fd.get("email") ?? "") });
+  revalidatePath("/", "layout");
+  redirect(`/buyers/${encodeURIComponent(code)}?email=${r.ok ? "saved" : "wrong"}`);
+}
+
+export default async function BuyerPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ email?: string }> }) {
+  const { email: saved } = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
   const p = await ownerGet<BuyerProfile>(`/api/owner/buyers/${code}`);
@@ -43,6 +52,16 @@ export default async function BuyerPage({ params }: { params: Promise<{ code: st
           <Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link>
         </div>
       </div>
+
+      <details className="contact" open={saved === "wrong"}>
+        <summary>{b.email ? `Email: ${b.email}` : "No email address. Add one to send reminders by email."}</summary>
+        <form action={saveEmail.bind(null, b.code)}>
+          <input type="email" name="email" required maxLength={200} defaultValue={b.email ?? ""} aria-label={`Email address of ${b.name}`} />
+          <button className="ghost" type="submit">Save</button>
+        </form>
+      </details>
+      {saved === "saved" && <div role="status" className="banner good">Email address saved.</div>}
+      {saved === "wrong" && <div role="alert" className="banner critical">Enter a full email address, such as name@business.in.</div>}
 
       <dl className="facts">
         <div><dt>Owed</dt><dd><b>{inr(p.outstanding)}</b><span>{p.bills.length} unpaid {p.bills.length === 1 ? "bill" : "bills"}</span></dd></div>

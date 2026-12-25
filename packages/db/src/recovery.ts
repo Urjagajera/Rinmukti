@@ -60,7 +60,7 @@ export async function recoveryFile(db: Db, seller: number, id: number, today: st
  select paid_on::text stamp,'Payment' kind,concat('INR ',amount,' · ',source,' · record #',id) detail
  from invoice_payments where invoice_id=$1
  union all select to_char(sent_at at time zone 'Asia/Kolkata','YYYY-MM-DD HH24:MI:SS.US'),'Reminder',
- concat(channel,' · ',tone,' · ',case when provider='mock' then 'simulated' else provider end,' · message #',id)
+ concat(channel,' · ',tone,' · ',delivery,' · message #',id)
  from reminder_messages where seller_id=$2 and $1=any(invoice_ids)
  union all select to_char(attempted_at at time zone 'Asia/Kolkata','YYYY-MM-DD HH24:MI:SS.US'),'Simulated call',
  concat('Call #',id,' · ',coalesce(outcome,state)) from voice_calls where invoice_id=$1 and attempted_at is not null

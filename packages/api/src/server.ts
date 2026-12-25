@@ -11,6 +11,7 @@ import { providerConfig, providerSummary } from "./providerConfig";
 import { hostingSettings } from "./hosting";
 import { createTwilioVoice } from "./twilioVoice";
 import { createAskAi } from "./askAi";
+import { createEmailSender, emailConfig } from "./email";
 import { createScheduler } from "./scheduler";
 import { createApp } from "./app";
 
@@ -61,9 +62,12 @@ const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
 const voice = createTwilioVoice(db, providers, process.env);
 const reminders = process.env.REMINDERS_SCHEDULE !== "off";
-const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders);
+const email = createEmailSender(process.env);
+const emailWebhookSecret = emailConfig(process.env)?.webhookSecret ?? undefined;
+console.log(email ? "Email: Resend, for businesses that turn it on" : "Email: off, reminders are only recorded");
+const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email);
 const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick, reminders } : undefined;
-const app = createApp({ db, env: process.env, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const app = createApp({ db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.
 const firstReminder = Date.now() + intervalMinutes * 60_000;

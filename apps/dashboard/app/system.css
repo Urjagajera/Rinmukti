@@ -121,6 +121,13 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .notices button { min-height:32px; padding:3px 11px; font-size:13px }
 .connections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:14px }
 .connections p { margin:10px 0 0 }
+.email-switch { display:grid; gap:10px; margin-top:14px; justify-items:start }
+.email-switch label { display:grid; gap:4px; width:100%; font-weight:600 }
+.email-switch input { width:100%; font-weight:400 }
+.email-switch p { margin:0 }
+.contact { margin:-8px 0 16px }
+.contact form { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.contact input { flex:0 1 280px; min-width:0 }
 .status.off .dot { background:var(--axis) }
 .weekdays,.month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px }
 .weekdays { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px }

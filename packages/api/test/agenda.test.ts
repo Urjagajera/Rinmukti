@@ -153,6 +153,6 @@ describe("integration status", () => {
 
   it("is only for a signed-in owner", async () => {
     expect((await app.request("/api/owner/integrations")).status).toBe(401);
-    expect((await call("TAPI", "/api/owner/integrations")).body.integrations).toHaveLength(5);
+    expect((await call("TAPI", "/api/owner/integrations")).body.integrations).toHaveLength(6);
   });
 });

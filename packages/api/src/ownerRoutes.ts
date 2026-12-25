@@ -60,6 +60,10 @@ import {
   correctBill,
   getOwnerBill,
   setBuyerContactPreference,
+  EMAIL_ADDRESS,
+  getEmailSettings,
+  setEmailReminders,
+  type EmailSender,
   type Db,
   type PaymentGateway,
   type OwnerProfile,
@@ -97,7 +101,8 @@ const billsQ = z.preprocess((v) => Object.fromEntries(Object.entries(v as Record
 }));
 const buyerCode = z.string().regex(/^[A-Za-z0-9_-]{1,30}$/);
 const contactBody = z
-  .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(), language: z.enum(LANGUAGES).optional() })
+  .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(),
+    email: z.string().trim().max(200).regex(EMAIL_ADDRESS).optional(), language: z.enum(LANGUAGES).optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
 /** Typed as people write it, such as 1,25,000 or ₹ 500. */
 const amountText = z.string().max(40).transform((s, ctx) => {
@@ -154,6 +159,7 @@ export function registerOwnerRoutes(
   opts: {
     db: Db;
     gateway: PaymentGateway;
+    email?: EmailSender;
     voice?: TwilioVoice;
     askAi?: AskAi;
     authSecret: Uint8Array;
@@ -391,7 +397,19 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/integrations", async (c) => {
     c.header("Cache-Control", "private, no-store");
-    return c.json({ integrations: await integrationStatus(db, c.get("owner").sellerId, opts.env ?? {}) });
+    const seller = c.get("owner").sellerId;
+    return c.json({
+      integrations: await integrationStatus(db, seller, opts.env ?? {}),
+      email: { available: !!opts.email, ...await getEmailSettings(db, seller) },
+    });
+  });
+  /** The owner's own switch for real reminder emails. */
+  o.post("/api/owner/email", async (c) => {
+    const me = c.get("owner");
+    const body = z.object({ enabled: z.boolean(), replyTo: z.string().trim().max(200) }).strict().parse(await c.req.json());
+    if (body.enabled && !opts.email) throw new RuleError("Email is not set up on this server yet.");
+    await setEmailReminders(db, me.sellerId, body.enabled, body.replyTo || null, actor(me), now());
+    return c.json({ ok: true });
   });
 
   /** Notifications and the calendar only read records; marking as read is the only change. */
@@ -508,7 +526,7 @@ export function registerOwnerRoutes(
    * answer says when it will. Messages go to the mock outbox until a WhatsApp/SMS provider is set up.
    */
   o.post("/api/owner/reminders/run", async (c) => {
-    return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl, opts.voice));
+    return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl, opts.voice, opts.email));
   });
 
   /** The business's rules: contact hours and limits, reminder schedule, late-payment bands, cash views. */

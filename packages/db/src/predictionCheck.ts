@@ -18,7 +18,7 @@ export async function getPredictionCheck(db: Db, sellerId: number, today: string
   )).rows.map((b): PastBill => ({ ...b, payments: typeof b.payments === "string" ? JSON.parse(b.payments) : b.payments }));
   const reminders = (await db.query<Omit<PastReminder, "billIds"> & { billIds: Array<number | string> }>(
     `select buyer_id::int as "buyerId", sent_on::text as "sentOn", (link_opened_at at time zone 'Asia/Kolkata')::date::text as "openedOn",
-            invoice_ids as "billIds" from reminder_messages where seller_id = $1`,
+            invoice_ids as "billIds" from reminder_messages where seller_id = $1 and delivery in ('simulated', 'submitted', 'delivered')`,
     [sellerId],
   )).rows.map((r): PastReminder => ({ ...r, billIds: r.billIds.map(Number) }));
   const missed = (await db.query<MissedPromise>(

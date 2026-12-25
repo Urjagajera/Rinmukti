@@ -49,8 +49,8 @@ export async function getBuyerProfile(db: Db, sellerId: number, code: string, to
         where i.buyer_id = $1
        union all
        select ${ist("sent_at")}, 'reminder',
-              concat(case channel when 'whatsapp' then 'WhatsApp' when 'sms' then 'SMS' else channel end, ', ', lower(tone),
-                     case when provider = 'mock' then ', simulated' else '' end,
+              concat(case channel when 'WHATSAPP' then 'WhatsApp' when 'SMS' then 'SMS' else initcap(channel) end, ', ', lower(tone),
+                     ', ', delivery,
                      case when link_opened_at is not null then ', link opened' else '' end),
               (select string_agg(i.invoice_number, ', ' order by i.id) from invoices i where i.id = any(invoice_ids)), null, id
          from reminder_messages where buyer_id = $1
