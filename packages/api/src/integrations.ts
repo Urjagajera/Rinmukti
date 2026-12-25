@@ -55,7 +55,8 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
     if (config.voice === "twilio") {
       const seen = await last(
         `select max(v.attempted_at) as at from voice_calls v join invoices i on i.id = v.invoice_id
-          where i.seller_id = $1 and v.delivery = 'twilio' and v.state = 'closed' and v.twilio_sid is not null`);
+          where i.seller_id = $1 and v.delivery = 'twilio' and v.state = 'closed' and v.twilio_sid is not null
+            and v.reason = 'Twilio · completed'`); // busy, failed and unanswered calls are closed too
       voice = seen
         ? row("voice", "configured", "Twilio can call approved numbers. A call has been completed.", seen)
         : row("voice", "unverified", "Twilio is set up for approved numbers. No call has been completed yet.");

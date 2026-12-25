@@ -139,6 +139,18 @@ describe("integration status", () => {
     expect((await status({ ...secrets, REMINDERS_SCHEDULE: "off" })).schedule!.state).toBe("configured");
   });
 
+  it("counts only an answered Twilio call as working", async () => {
+    const close = (reason: string) => db.query(
+      "update voice_calls set delivery = 'twilio', state = 'closed', twilio_sid = 'CA1', attempted_at = now(), reason = $2 where invoice_id = $1", [ids.CALL, reason]);
+    for (const status of ["busy", "failed", "no-answer", "canceled"]) {
+      await close(`Twilio · ${status}`);
+      expect([status, (await voiceStatus(secrets)).state]).toEqual([status, "unverified"]);
+    }
+    await close("Twilio · completed");
+    expect(await voiceStatus(secrets)).toMatchObject({ state: "configured", lastSeen: expect.any(String) });
+  });
+  const voiceStatus = async (env: Record<string, string>) => (await status(env)).voice!;
+
   it("is only for a signed-in owner", async () => {
     expect((await app.request("/api/owner/integrations")).status).toBe(401);
     expect((await call("TAPI", "/api/owner/integrations")).body.integrations).toHaveLength(5);
