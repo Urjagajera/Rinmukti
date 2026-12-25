@@ -126,21 +126,6 @@ export interface PaymentRow {
   receiptToken: string | null;
 }
 
-export interface MessageRow {
-  sentAt: string;
-  buyerName: string;
-  channel: string;
-  tone: string;
-  language: string;
-  invoices: number;
-  body: string;
-  linkOpened: boolean;
-  delivery: string;
-  deliveryNote: string | null;
-  deliveryAt: string | null;
-  nextAttemptAt: string | null;
-}
-
 export interface ImportResult {
   batchId: number;
   totalRows: number;

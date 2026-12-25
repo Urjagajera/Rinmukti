@@ -44,7 +44,7 @@ afterAll(() => db.close());
 const PLAN: Record<string, string> = {
   "GET /me": "oacv", "POST /me/pin": "oacv", "GET /me/devices": "oacv", "POST /me/devices/:id/end": "oacv", "POST /me/devices/end-others": "oacv", "POST /me/signout": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
   "GET /overview": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
-  "GET /tasks": "oacv", "GET /payments": "oacv", "GET /messages": "oacv", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
+  "GET /tasks": "oacv", "GET /payments": "oacv", "GET /deliveries": "oacv", "POST /deliveries/:id/retry": "oc", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
   "GET /voice": "oacv", "GET /whatsapp": "oacv", "POST /ask": "oacv",
   "POST /bills": "oa", "POST /bills/:id/correct": "oa", "POST /bills/:id/payments": "oa", "POST /payments/:id/undo": "oa", "POST /payments/statement/preview": "oa", "POST /payments/statement": "oa", "POST /invoices/scan": "oa", "POST /invoices/scan/review": "oa", "POST /invoices/preview": "oa", "POST /invoices/import": "oa",
@@ -203,11 +203,11 @@ it("gives buyer links only to people who send them", async () => {
      select $1, id, 'SMS', 'en', 'FRIENDLY', 'Pay: http://test/b/${token} Stop: http://test/stop/${token}', '{}', 'mock', now(), '2026-12-24', '{}' from buyers where seller_id = $1`, [seller]);
   const seen = async (who: string) => {
     const all = [];
-    for (const path of ["/messages", "/tasks", "/whatsapp", "/buyers/B1", "/search?q=Mehta", "/recovery"]) all.push(JSON.stringify((await call(who, "GET", path)).body));
+    for (const path of ["/deliveries", "/tasks", "/whatsapp", "/buyers/B1", "/search?q=Mehta", "/recovery"]) all.push(JSON.stringify((await call(who, "GET", path)).body));
     return all.join().includes(token);
   };
   expect([await seen("OWNER"), await seen("COLLECTIONS"), await seen("ACCOUNTANT"), await seen("VIEWER")]).toEqual([true, true, false, false]);
-  expect((await call("VIEWER", "GET", "/messages")).body.messages[0].body).toBe("Pay: http://test/b/hidden Stop: http://test/stop/hidden");
+  expect((await call("VIEWER", "GET", "/deliveries")).body.items[0].body).toBe("Pay: http://test/b/hidden Stop: http://test/stop/hidden");
 });
 
 it("remembers the tour per person, and offers a new one with a new role", async () => {

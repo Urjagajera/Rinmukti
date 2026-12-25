@@ -6,7 +6,7 @@
  *   ageing buckets, money received, and how the reminders are doing.
  * - getOwnerBuyers: what each buyer owes and the contact rules the owner can change.
  * - completeOwnerTask: closes an escalation step with a note (audited).
- * - getOwnerPayments / getOwnerMessages: recent money in and reminder messages out.
+ * - getOwnerPayments: recent money in. Reminders are in deliveries.ts.
  *
  * Money in is only what was recorded from the books, confirmed by the gateway (M10), or recorded as cash or a bank deposit (M58).
  */
@@ -389,49 +389,6 @@ export async function getOwnerPayments(db: Db, sellerId: number, limit = 50): Pr
     source: x.source,
     receiptNo: x.receipt_no,
     receiptToken: x.receipt_token,
-  }));
-}
-
-export interface OwnerMessageRow {
-  sentAt: string;
-  buyerName: string;
-  channel: string;
-  tone: string;
-  language: string;
-  invoices: number;
-  body: string;
-  linkOpened: boolean;
-  /** simulated, or what is known about a real email. */
-  delivery: string;
-  deliveryNote: string | null;
-  deliveryAt: string | null;
-  nextAttemptAt: string | null;
-}
-
-export async function getOwnerMessages(db: Db, sellerId: number, limit = 30): Promise<OwnerMessageRow[]> {
-  const r = await db.query<{
-    sent_at: Date | string; name: string; channel: string; tone: string; language: string; n: number; body: string; opened: boolean;
-    delivery: string; delivery_note: string | null; delivery_at: Date | null; next_attempt_at: Date | null;
-  }>(
-    `select m.sent_at, b.name, m.channel, m.tone, m.language, cardinality(m.invoice_ids) as n, m.body,
-            m.link_opened_at is not null as opened, m.delivery, m.delivery_note, m.delivery_at, m.next_attempt_at
-       from reminder_messages m join buyers b on b.id = m.buyer_id
-      where m.seller_id = $1 order by m.sent_at desc, m.id desc limit $2`,
-    [sellerId, limit],
-  );
-  return r.rows.map((x) => ({
-    sentAt: new Date(x.sent_at).toISOString(),
-    buyerName: x.name,
-    channel: x.channel,
-    tone: x.tone,
-    language: x.language,
-    invoices: Number(x.n),
-    body: x.body,
-    linkOpened: x.opened,
-    delivery: x.delivery,
-    deliveryNote: x.delivery_note,
-    deliveryAt: x.delivery_at && new Date(x.delivery_at).toISOString(),
-    nextAttemptAt: x.next_attempt_at && new Date(x.next_attempt_at).toISOString(),
   }));
 }
 

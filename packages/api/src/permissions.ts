@@ -5,13 +5,13 @@ const TABLE: Record<Permission, string[]> = {
   self: ["GET /me", "POST /me/pin", "POST /me/tour", "GET /me/devices", "POST /me/devices/:id/end", "POST /me/devices/end-others", "POST /me/signout", "POST /notices/read"],
   read: [
     "GET /overview", "GET /receivables", "GET /search", "GET /buyers", "GET /buyers/:code", "GET /bills/:id", "GET /tasks", "GET /payments",
-    "GET /messages", "GET /cash-cycle", "GET /prediction", "GET /notices", "GET /calendar", "GET /disputes", "GET /proof/:id", "GET /installments",
+    "GET /deliveries", "GET /cash-cycle", "GET /prediction", "GET /notices", "GET /calendar", "GET /disputes", "GET /proof/:id", "GET /installments",
     "GET /recovery", "GET /recovery/:id/pdf", "GET /voice", "GET /whatsapp",
     "POST /ask", // answers about cash and credit are checked again in the handler
   ],
   bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import"],
   contacts: ["POST /buyers/:code/contact"],
-  collect: ["POST /reminders/run", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
+  collect: ["POST /reminders/run", "POST /deliveries/:id/retry", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler
   approve: ["POST /installments/:id"],
   // The briefing contains the cash outlook.

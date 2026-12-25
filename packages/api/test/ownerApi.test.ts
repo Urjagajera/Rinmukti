@@ -125,7 +125,7 @@ describe("owner views", () => {
     const { payments } = (await (await get("/api/owner/payments")).json()) as { payments: Array<{ source: string }> };
     expect(payments.length).toBeGreaterThan(0);
     expect(payments.every((p) => p.source === "books_import" || p.source === "gateway")).toBe(true);
-    const { messages } = (await (await get("/api/owner/messages")).json()) as { messages: Array<{ body: string }> };
+    const { items: messages } = (await (await get("/api/owner/deliveries")).json()) as { items: Array<{ body: string }> };
     expect(messages.length).toBeGreaterThan(0);
     expect(messages[0]!.body).toContain("http://test/b/");
   });

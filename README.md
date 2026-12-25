@@ -670,7 +670,7 @@ The steps are in `apps/dashboard/lib/tour.ts`.
 
 - **Your devices.** Each sign-in shows its browser and type of device, when it was last used and when it signed in. The one you are using is marked. Each person sees only their own.
 - **Sign out one device, or all others.** It loses access on its next request. Your other devices and the team stay signed in. Signing out from the menu now ends the sign-in on the server too.
-- **Change your PIN.** This signs out your other devices and nobody else's. The owner who registered can now do this without the recovery code.
+- **Change your PIN.** This signs out your other devices and nobody else's. The owner who registered can now do this without the recovery code. Because someone who knew the old PIN could have made them, the recovery code and any open invites from that owner end too. The page then asks for a new code and a look at Team.
 - **If you cannot sign in.** The page says whether the owner has a recovery code. Members are told to ask an owner for a starter PIN, and are never shown anything about the owner's code.
 - **Mobile numbers** are labelled Not verified. They are a sign-in name only and cannot reset a PIN.
 - Every sign-out from this page and every PIN change is in the audit log.
@@ -684,6 +684,32 @@ The steps are in `apps/dashboard/lib/tour.ts`.
 **Known limits.** Two phones of the same kind have the same name, so compare the times. Last use can be up to five minutes old. Location is not recorded. Someone who knows the PIN can sign in again, so change it too. Recovery uses the paper code only, because no phone number or email is verified yet.
 
 Run `npm test -- devices.test.ts`.
+
+## M57 Reminder history
+
+"Did Mehta receive my reminder? Should I call or wait?" Open **Payments & reminders**, then **See all**, or **Did they get my reminders?** on a buyer. Restart the API for the M57 migration. A hosted database needs `npm run db:migrate`.
+
+Each reminder and call shows its outcome, the next safe step and everything that happened to it, with times and reasons.
+
+| Outcome | Means |
+|---|---|
+| Scheduled | Planned, with the reason if it is waiting |
+| Simulated | Recorded only. The buyer got nothing |
+| On the way | The email service or Twilio has it. No result yet |
+| Reached | The buyer's mail server confirmed the email, or the call was answered |
+| Failed | Refused, bounced, busy or unanswered |
+| Not sure | No clear answer. It may have arrived, so it is never sent again by itself |
+| Not needed | Stopped before sending, for example because the bill was paid |
+
+- **The next step looks at the bill too.** If it is paid, disputed or promised, or the buyer asked to stop, the page says so instead of suggesting another reminder.
+- **Plan it again** appears only when an email certainly did not arrive, nothing newer went out, and it has failed fewer than three times. It puts the bills back in the plan. The next run checks payment, disputes, opt-outs, hours and limits before sending.
+- **One send per reminder.** Each try is saved before the provider is called, so a manual and a scheduled run together send one email. Contact hours are checked before every try. If the email service says it is busy, the rest wait for the next run.
+- **Missing results are looked up, not guessed.** If no report arrives, a reminder run asks Resend about the email, or Twilio about the call. It never sends or dials again to find out. A call with no result after a day is marked Not sure, which frees the bill. A late result still counts.
+- **The history cannot be skipped.** Database triggers write it whenever a message or call changes.
+
+**Known limits.** Checked with fake providers, not yet with live Twilio or Resend lookups. A Resend key that can only send may not be allowed to look up emails, and then only the signed reports count. SMS and WhatsApp are simulated. "Call answered" can be a machine. The page is in English only. Items from before this update show their last known state, not every step.
+
+The wording is in `packages/core/src/delivery.ts`, and the history and retry rules in `packages/db/src/deliveries.ts`. Run `npm test -- deliveries twilioVoice email`.
 
 ## M58 Cash, bank transfers and bank statements
 

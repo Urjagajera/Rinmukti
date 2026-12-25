@@ -56,6 +56,8 @@ export interface VoiceDialer {
   allows(phone: string): boolean;
   speechEnabled: boolean;
   dial(id: number, phone: string, speech: boolean): Promise<void>;
+  /** Looks up calls whose result never arrived. */
+  reconcile?(seller: number, now: Date): Promise<void>;
 }
 
 export async function scheduleVoice(db: Db, seller: number, input: Schedule, now: Date, dialer?: VoiceDialer, actor = "owner:" + seller) {
@@ -109,8 +111,22 @@ export async function requestVoiceFollowUp(tx: Db, callId: number) {
            owner_done_at=null, owner_note=null`, [callId]);
 }
 
+/** A live call with no result after a day will not get one. Closing it frees the bill for another call. */
+async function closeLostCalls(db: Db, seller: number, now: Date) {
+  await db.transaction(async (tx) => {
+    const lost = await tx.query<{ id: number }>(
+      `update voice_calls set state='closed', reason='Twilio · unknown', speech_intent=null
+        where state='dialing' and attempted_at < $2 and invoice_id in (select id from invoices where seller_id=$1) returning id::int`,
+      [seller, new Date(+now - 86400000)]);
+    for (const { id } of lost.rows)
+      await appendAudit(tx, { actor: "scheduler", action: "voice_status", entityType: "voice_call", entityId: id, payload: { status: "unknown" }, at: now });
+  });
+}
+
 // Claim once under the buyer lock. Only the winning worker dials, after commit.
 export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: VoiceDialer) {
+  await dialer?.reconcile?.(seller, now);
+  await closeLostCalls(db, seller, now);
   const due = await db.query<{ id: number }>(
     `select v.id::int from ${calls} where i.seller_id=$1
     and v.state='scheduled' and v.scheduled_at <= $2 order by v.scheduled_at,v.id`,
@@ -136,7 +152,7 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
         reason = "Live calling disabled or number no longer approved";
       } else if (call.ok) {
         const recent = await tx.query<{ at: Date }>(
-          `select sent_at as at from reminder_messages where buyer_id=$1 and sent_at>$2
+          `select sent_at as at from reminder_messages where buyer_id=$1 and sent_at>$2 and delivery not in ('failed','cancelled')
         union all select attempted_at from voice_calls v join invoices i on i.id=v.invoice_id where i.buyer_id=$1 and attempted_at>$2`,
           [call.buyer, new Date(+now - 7 * 86400000)],
         );

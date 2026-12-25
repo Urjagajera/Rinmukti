@@ -272,3 +272,42 @@ it("requires explicit enablement, preserves keypad delivery and rejects an unsaf
   expect(menu).not.toContain("/menu");
   expect((await db.query("select reserved_micros::int amount from provider_spend")).rows).toEqual([{ amount: 100000 }]);
 });
+
+it("asks Twilio about a call with no result instead of dialing again", async () => {
+  const sid = "CA" + String(seq).padStart(32, "0");
+  const wait = (m: number) => new Date(+at + m * 60_000);
+  const found = (over = {}) => ({ sid, status: "no-answer", dateCreated: at, ...over });
+  const lookup = { get: vi.fn(async (_: string) => found()), list: vi.fn(async () => [found(), found({ sid: "CA" + "e".repeat(32), dateCreated: wait(-30) })]) };
+  const asking = createTwilioVoice(db, providerConfig(env), env, dial, lookup)!;
+
+  // The status report was lost.
+  const id = await plan();
+  await dispatchVoice(db, seller, at, asking);
+  await dispatchVoice(db, seller, wait(2), asking);
+  expect(lookup.get).not.toHaveBeenCalled(); // it may still be ringing
+  await dispatchVoice(db, seller, wait(5), asking);
+  expect(await state(id)).toMatchObject({ state: "closed", reason: "Twilio · no-answer" });
+
+  // Placing the call timed out, so there is no reference. One call at that moment matches.
+  await db.query("update voice_calls set state='dialing', reason='x', twilio_sid=null where id=$1", [id]);
+  lookup.list.mockResolvedValueOnce([found(), found({ sid: "CA" + "d".repeat(32) })]); // two could be ours: do not guess
+  await dispatchVoice(db, seller, wait(5), asking);
+  expect((await state(id)).state).toBe("dialing");
+  await dispatchVoice(db, seller, wait(5), asking);
+  expect(await state(id)).toMatchObject({ state: "closed", reason: "Twilio · no-answer", twilio_sid: sid });
+  expect(dial).toHaveBeenCalledTimes(1);
+});
+
+it("frees the bill after a day without a result, and still believes a late one", async () => {
+  const id = await plan();
+  dial.mockRejectedValueOnce(new Error("timeout"));
+  await dispatchVoice(db, seller, at, voice);
+  await dispatchVoice(db, seller, new Date(+at + 25 * 3_600_000), undefined); // even with calling switched off
+  expect(await state(id)).toMatchObject({ state: "closed", reason: "Twilio · unknown" });
+  await callback(id, "status", { CallStatus: "busy" });
+  await callback(id, "status", { CallStatus: "completed" }); // a repeat with another result changes nothing
+  expect(await state(id)).toMatchObject({ state: "closed", reason: "Twilio · busy" });
+  expect((await db.query("select state from delivery_events where call_id=$1 order by id", [id])).rows.map((r) => r.state))
+    .toEqual(["scheduled", "dialing", "dialing", "unknown", "busy"]);
+  expect((await verifyAuditLog(db)).ok).toBe(true);
+});

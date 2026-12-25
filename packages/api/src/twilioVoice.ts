@@ -19,6 +19,10 @@ type Dial = (input: {
   statusCallback: string; statusCallbackMethod: "POST"; record: false;
 }) => Promise<{ sid: string }>;
 
+type Found = { sid: string; status: string; dateCreated: Date };
+/** Read-only questions to Twilio about calls already placed. */
+interface Lookup { get(sid: string): Promise<Found>; list(to: string, from: string, after: Date): Promise<Found[]> }
+
 function instructions(language?: Language, action?: string) {
   const response = new twilio.twiml.VoiceResponse();
   if (language && action) {
@@ -29,7 +33,7 @@ function instructions(language?: Language, action?: string) {
   return response.toString();
 }
 
-export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.ProcessEnv, mockDial?: Dial) {
+export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.ProcessEnv, mockDial?: Dial, mockLookup?: Lookup) {
   if (config.voice !== "twilio" || !config.paid) return undefined;
   const account = env.TWILIO_ACCOUNT_SID!;
   const token = env.TWILIO_AUTH_TOKEN!;
@@ -41,6 +45,10 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
   const maximum = Math.ceil(config.maxCallSeconds / 60) * config.voiceMinuteMicros;
   const client = mockDial ? null : twilio(account, token, { autoRetry: false, timeout: 8000 });
   const send: Dial = mockDial ?? (input => client!.calls.create(input));
+  const lookup: Lookup | undefined = mockLookup ?? (client ? {
+    get: (sid) => client.calls(sid).fetch(),
+    list: (to, from, startTimeAfter) => client.calls.list({ to, from, startTimeAfter, limit: 50 }),
+  } : undefined);
   const base = (id: number) => origin + "/webhooks/twilio/voice/" + id;
 
   async function dial(id: number, phone: string, speech: boolean) {
@@ -67,7 +75,7 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
         if (status && [400, 401, 403, 404, 429].includes(status)) {
           await budget.settle("twilio", key, 0);
           state = "closed";
-          reason = "Twilio rejected this call. Check the account, destination and permissions.";
+          reason = "Twilio · rejected";
         } else {
           reason = "Delivery uncertain. Check Twilio before scheduling another call.";
         }
@@ -82,6 +90,42 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
       if (changed.rows.length) await appendAudit(tx, { actor: "scheduler", action: "voice_dispatch",
         entityType: "voice_call", entityId: id, payload: { state, reason } });
     });
+  }
+
+  /**
+   * Calls whose result never came back: a lost status report, or a timeout while placing the call. Only asks; never dials.
+   * Without a call reference, a call counts as ours only when exactly one unknown call to that number was made at that moment.
+   */
+  async function reconcile(seller: number, now: Date) {
+    if (!lookup) return;
+    const waiting = (await db.query<{ id: number; sid: string | null; phone: string; at: Date }>(
+      `select v.id::int, v.twilio_sid as sid, v.consent_phone as phone, v.attempted_at as at
+         from voice_calls v join invoices i on i.id=v.invoice_id
+        where i.seller_id=$1 and v.state='dialing' and v.delivery='twilio' and v.attempted_at < $2 order by v.id desc limit 10`,
+      [seller, new Date(+now - (config.maxCallSeconds + 120) * 1000)])).rows;
+    for (const w of waiting) {
+      let found: Found | undefined;
+      try {
+        if (w.sid) found = await lookup.get(w.sid);
+        else {
+          const at = +new Date(w.at);
+          const near = (await lookup.list(w.phone, from, new Date(at - 60_000)))
+            .filter(c => Math.abs(+new Date(c.dateCreated) - at) <= 60_000 && sidPattern.test(c.sid));
+          const known = new Set((await db.query<{ sid: string }>("select twilio_sid as sid from voice_calls where twilio_sid = any($1::text[])", [near.map(c => c.sid)])).rows.map(r => r.sid));
+          const ours = near.filter(c => !known.has(c.sid));
+          if (ours.length === 1) found = ours[0];
+        }
+      } catch { continue; } // asked again on the next run
+      if (!found || !finalStatuses.has(found.status)) continue;
+      const { sid, status } = found;
+      await db.transaction(async tx => {
+        const closed = await tx.query(
+          `update voice_calls set state='closed', reason=$2, twilio_sid=$3, speech_intent=null
+            where id=$1 and state='dialing' and (twilio_sid is null or twilio_sid=$3)
+              and not exists (select 1 from voice_calls o where o.twilio_sid=$3 and o.id<>$1) returning id`, [w.id, "Twilio · " + status, sid]);
+        if (closed.rows.length) await appendAudit(tx, { actor: "twilio", action: "voice_status", entityType: "voice_call", entityId: w.id, payload: { status, source: "lookup" }, at: now });
+      });
+    }
   }
 
   function register(app: Hono) {
@@ -103,16 +147,17 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
       const result = await db.transaction(async tx => {
         const row = (await tx.query<{
           speech_step: Step | null; speech_intent: Intent | null;
-          language: Language; buyer: number; outcome: string | null; state: string; eligible: boolean;
-        }>(`select v.speech_step,v.speech_intent,v.language,i.buyer_id::int as buyer,v.outcome,v.state,
+          language: Language; buyer: number; outcome: string | null; state: string; reason: string | null; eligible: boolean;
+        }>(`select v.speech_step,v.speech_intent,v.language,i.buyer_id::int as buyer,v.outcome,v.state,v.reason,
             (${eligibleForVoice} and b.phone=v.consent_phone) as eligible
           from voice_calls v join invoices i on i.id=v.invoice_id
           join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id
           where v.id=$1 and v.delivery='twilio' and v.state in ('dialing','closed')
-            and v.consent_phone=$2 and (v.twilio_sid=$3 or (v.twilio_sid is null and v.state='dialing'))
+            and v.consent_phone=$2 and (v.twilio_sid=$3 or (v.twilio_sid is null and (v.state='dialing' or v.reason='Twilio · unknown')))
           for update of b,i,v`, [id, fields.To, sid])).rows[0];
         if (!row) return null;
-        if (row.state === "dialing") await tx.query("update voice_calls set twilio_sid=$2 where id=$1 and twilio_sid is null", [id, sid]);
+        const lost = row.reason === "Twilio · unknown"; // given up on, but a real result still counts
+        if (row.state === "dialing" || lost) await tx.query("update voice_calls set twilio_sid=$2 where id=$1 and twilio_sid is null", [id, sid]);
         const active = row.state === "dialing" && row.eligible && allows(fields.To!) && !row.outcome;
         const root = base(Number(id));
         if (event === "answer") {
@@ -148,7 +193,7 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
           }
           await tx.query("update voice_calls set outcome=$2 where id=$1", [id, outcome]);
         } else {
-          if (row.state === "closed") return instructions();
+          if (row.state === "closed" && !lost) return instructions();
           await tx.query("update voice_calls set state='closed',reason=$2,speech_intent=null where id=$1", [id, "Twilio · " + status]);
         }
         await appendAudit(tx, { actor: "twilio", action: "voice_" + event, entityType: "voice_call", entityId: id,
@@ -160,6 +205,6 @@ export function createTwilioVoice(db: Db, config: ProviderConfig, env: NodeJS.Pr
       return c.body(result, 200, { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-store" });
     });
   }
-  return { allows, dial, register, speechEnabled: config.speechEnabled };
+  return { allows, dial, reconcile, register, speechEnabled: config.speechEnabled };
 }
 export type TwilioVoice = ReturnType<typeof createTwilioVoice>;

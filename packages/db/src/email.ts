@@ -33,9 +33,17 @@ export interface EmailSender {
   /** Most emails one business may send in a day (India time), so no single account can flood people. */
   dailyLimit: number;
   send(email: OutgoingEmail): Promise<SendOutcome>;
+  /** What the provider now knows about an email it took. Null when it cannot say. */
+  check?(ref: string): Promise<EmailReport | null>;
 }
 
+/** A later stage of an email. note is a short code of ours, never the provider's text. */
+export interface EmailReport { state: "submitted" | "delivered" | "failed" | "bounced" | "complained"; note: string | null }
+
 const MAX_ATTEMPTS = 5;
+/** Reports normally arrive by webhook. When none has, the provider is asked, hourly for this long. */
+const CHECK_DAYS = 3;
+const CHECKS_PER_RUN = 20;
 const RETRY_MINUTES = 10;
 /** The provider remembers a key for 24 hours. After that a retry could be a second email. */
 const KEY_HOURS = 23;
@@ -129,14 +137,12 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
         if (gaveUp) out.failed++;
         return "skip";
       }
-      if (m.attempts > 0) {
-        // A retry hours later must not arrive at night. Limits per day were already counted when it was saved.
-        const timing = evaluateBuyerReminder("EMAIL", now, { optedOut: false, whatsappOptIn: false, hasEmail: true, recentSends: [] }, policy);
-        if (!timing.allowed) {
-          await tx.query("update reminder_messages set next_attempt_at = $2 where id = $1", [m.id, timing.nextAllowedAt ?? new Date(now.getTime() + 3_600_000)]);
-          out.waiting++;
-          return "skip";
-        }
+      // Every try, the first one too: a crash may have left it saved until a run at night. Limits per day were counted when it was saved.
+      const timing = evaluateBuyerReminder("EMAIL", now, { optedOut: false, whatsappOptIn: false, hasEmail: true, recentSends: [] }, policy);
+      if (!timing.allowed) {
+        await tx.query("update reminder_messages set next_attempt_at = $2, delivery_note = 'contact_hours' where id = $1", [m.id, timing.nextAllowedAt ?? new Date(now.getTime() + 3_600_000)]);
+        out.waiting++;
+        return "skip";
       }
       // Claimed: another run leaves it alone until then, even if this process dies now. From here on it may have been
       // sent, until the provider clearly says otherwise.
@@ -144,7 +150,7 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
         [m.id, new Date(now.getTime() + RETRY_MINUTES * 60_000 * (m.attempts + 1))]);
       return m;
     });
-    if (!job) return out;
+    if (!job) break;
     if (job === "skip") continue;
 
     const result = await sender.send({
@@ -165,29 +171,56 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
     } else {
       await db.query("update reminder_messages set delivery_note = $2, maybe_sent = $3 where id = $1 and delivery = 'sending'", [job.id, result.note, job.maybe || result.maybeSent]);
       out.waiting++;
+      if (result.note === "busy") {
+        // The provider asked us to slow down. The rest stay saved for the next run.
+        out.waiting += (await db.query<{ n: number }>(
+          "select count(*)::int as n from reminder_messages where seller_id = $1 and provider = $2 and delivery = 'sending' and next_attempt_at <= $3", [sellerId, sender.name, now])).rows[0]!.n;
+        break;
+      }
     }
+  }
+  await checkSubmitted(db, sellerId, now, sender);
+  return out;
+}
+
+/** Asks about emails the provider took but never reported on, so a lost report does not leave them unconfirmed. */
+async function checkSubmitted(db: Db, sellerId: number, now: Date, sender: EmailSender) {
+  if (!sender.check) return;
+  for (let i = 0; i < CHECKS_PER_RUN; i++) {
+    const m = (await db.query<{ key: string; ref: string }>(
+      `update reminder_messages set check_after = $3::timestamptz + interval '1 hour'
+        where id = (select id from reminder_messages where seller_id = $1 and provider = $2 and delivery = 'submitted' and provider_ref is not null
+                      and check_after <= $3 and sent_at > $3::timestamptz - make_interval(days => $4) order by check_after, id limit 1 for update skip locked)
+        returning delivery_key::text as key, provider_ref as ref`, [sellerId, sender.name, now, CHECK_DAYS])).rows[0];
+    if (!m) return;
+    const found = await sender.check(m.ref).catch(() => null);
+    if (!found) return; // not answering, or this key may only send: do not keep asking in this run
+    await applyEmailReport(db, sender.name, { ...found, key: m.key, ref: m.ref }, now);
   }
 }
 
 async function finish(db: Db, id: number, delivery: string, note: string | null, at: Date) {
-  await db.query("update reminder_messages set delivery = $2, delivery_note = $3, delivery_at = $4, next_attempt_at = null where id = $1 and delivery = 'sending'", [id, delivery, note, at]);
+  await db.query("update reminder_messages set delivery = $2, delivery_note = $3, delivery_at = $4, next_attempt_at = null, check_after = $4::timestamptz + interval '10 minutes' where id = $1 and delivery = 'sending'", [id, delivery, note, at]);
 }
 
 /** What the provider reports later, in any order and possibly more than once. A later stage never goes back to an earlier one. */
 const STAGE = { cancelled: 0, sending: 0, unknown: 0, submitted: 1, delivered: 2, failed: 3, bounced: 3, complained: 4 } as const;
 
 export async function applyEmailReport(
-  db: Db, provider: string, report: { key: string; ref: string; state: "submitted" | "delivered" | "failed" | "bounced" | "complained"; note: string | null }, at: Date,
+  db: Db, provider: string, report: EmailReport & { key: string; ref: string }, at: Date,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.query("select 1 from buyers where id = (select buyer_id from reminder_messages where provider = $1 and delivery_key::text = $2) for update", [provider, report.key]);
-    const m = (await tx.query<{ id: number; buyer: number; seller: number; address: string; delivery: keyof typeof STAGE }>(
-      "select id::int, buyer_id::int as buyer, seller_id::int as seller, recipient as address, delivery from reminder_messages where provider = $1 and delivery_key::text = $2 for update",
+    const m = (await tx.query<{ id: number; buyer: number; seller: number; address: string; delivery: keyof typeof STAGE; note: string | null }>(
+      "select id::int, buyer_id::int as buyer, seller_id::int as seller, recipient as address, delivery, delivery_note as note from reminder_messages where provider = $1 and delivery_key::text = $2 for update",
       [provider, report.key],
     )).rows[0];
-    if (!m || STAGE[report.state] <= STAGE[m.delivery]) return false;
+    if (!m) return false;
+    // A bounce found by asking has no reason. The report that follows may say the address is dead, and must still count.
+    const reason = report.state === "bounced" && m.delivery === "bounced" && m.note === null && report.note !== null;
+    if (STAGE[report.state] <= STAGE[m.delivery] && !reason) return false;
     await tx.query(
-      "update reminder_messages set delivery = $2, delivery_note = $3, delivery_at = $4, provider_ref = coalesce(provider_ref, $5), next_attempt_at = null where id = $1",
+      "update reminder_messages set delivery = $2, delivery_note = $3, delivery_at = $4, provider_ref = coalesce(provider_ref, $5), next_attempt_at = null, check_after = $4::timestamptz + interval '10 minutes' where id = $1",
       [m.id, report.state, report.note, at, report.ref],
     );
     if (report.state === "bounced" && report.note === "permanent") await stopAddress(tx, m.seller, m.address, "bounced", at);

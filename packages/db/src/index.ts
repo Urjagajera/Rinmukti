@@ -10,6 +10,7 @@ export * from "./invoices";
 export * from "./invoiceImport";
 export * from "./reminders";
 export * from "./email";
+export * from "./deliveries";
 export * from "./promises";
 export * from "./invoicePayments";
 export * from "./owner";

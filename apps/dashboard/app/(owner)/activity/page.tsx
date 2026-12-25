@@ -1,4 +1,6 @@
 import { Only } from "@/components/Only";
+import { Delivery } from "@/components/Delivery";
+import type { DeliveryRow } from "../../../../../packages/db/src/deliveries";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,22 +9,7 @@ import { API_URL } from "@/lib/api";
 import { inr, ist } from "@/lib/format";
 import { mayI } from "@/lib/me";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
-import { LANG_LABEL, SOURCE_LABEL, TONE_LABEL, type MessageRow, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
-
-/** What happened to one reminder, and what to do about it. Simulated must never look like sent. */
-function deliveryState(m: MessageRow): { level: string; label: string; next?: string } {
-  switch (m.delivery) {
-    case "simulated": return { level: "off", label: "Simulated, not sent" };
-    case "sending": return { level: "warning", label: "Sending", next: m.nextAttemptAt ? `Not confirmed yet. Next try after ${ist(m.nextAttemptAt)} IST.` : undefined };
-    case "submitted": return { level: "good", label: "Sent", next: "Waiting for the buyer’s mail server to confirm." };
-    case "delivered": return { level: "good", label: "Delivered" };
-    case "bounced": return { level: "critical", label: "Not delivered", next: m.deliveryNote === "temporary" ? "The buyer’s mail server refused it this time." : "This address does not work. Ask the buyer for the right one." };
-    case "complained": return { level: "critical", label: "Marked as spam", next: "All reminders to this buyer have stopped. Call them instead." };
-    case "failed": return { level: "critical", label: "Not sent", next: m.deliveryNote === "sender_not_allowed" ? "The email service refused our sending address. Tell whoever runs the server." : "The email service refused it. Call the buyer, or check their address." };
-    case "cancelled": return { level: "off", label: "Not sent, no longer needed" };
-    default: return { level: "warning", label: "Not sure it was sent", next: "The email service gave no clear answer. Check with the buyer before sending another." };
-  }
-}
+import { SOURCE_LABEL, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
 async function runNow() {
   "use server";
@@ -41,9 +28,9 @@ async function runNow() {
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const [{ payments }, { messages }, rules] = await Promise.all([
+  const [{ payments }, { items }, rules] = await Promise.all([
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
-    ownerGet<{ messages: MessageRow[] }>("/api/owner/messages"),
+    ownerGet<{ items: DeliveryRow[] }>("/api/owner/deliveries"),
     (await mayI("rulesRead")) ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
   ]);
   const receiptBase = (process.env.RINMUKTI_PUBLIC_URL ?? API_URL).replace(/\/$/, "");
@@ -131,30 +118,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <div className="card">
-          <h2>Reminder outbox</h2>
-          {messages.length === 0 && <p className="hint">No reminders recorded yet.</p>}
-          <div style={{ display: "grid", gap: 12 }}>
-            {messages.map((m, k) => (
-              <div key={k} style={{ borderBottom: "1px solid var(--grid)", paddingBottom: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <strong>{m.buyerName}</strong>
-                  <span className="hint">
-                    {ist(m.sentAt)} IST · {m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "EMAIL" ? "Email" : m.channel} · {TONE_LABEL[m.tone] ?? m.tone} ·{" "}
-                    {LANG_LABEL[m.language] ?? m.language} · {m.invoices} {m.invoices === 1 ? "invoice" : "invoices"}
-                    {m.linkOpened ? " · link opened" : ""}
-                  </span>
-                </div>
-                {(() => {
-                  const s = deliveryState(m);
-                  return <div><span className={`status ${s.level}`}><span className="dot" aria-hidden />{s.label}</span>{s.next && <span className="hint"> · {s.next}</span>}</div>;
-                })()}
-                <details>
-                  <summary>Show message</summary>
-                  <p style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "6px 0 0" }}>{m.body}</p>
-                </details>
-              </div>
-            ))}
-          </div>
+          <div className="section-title"><h2>Latest reminders</h2><Link href="/activity/reminders">See all</Link></div>
+          {items.length === 0 ? <p className="hint">No reminders recorded yet.</p>
+            : <ul className="deliveries">{items.slice(0, 8).map((d) => <Delivery key={d.kind + d.id} d={d} />)}</ul>}
         </div>
       </section>
     </>

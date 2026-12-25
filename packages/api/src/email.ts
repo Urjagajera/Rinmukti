@@ -76,6 +76,14 @@ export function createEmailSender(env: Env, request: typeof fetch = fetch): Emai
       if (res.status >= 500 || res.status === 409) return { status: "retry", note: "provider_error", maybeSent: true };
       return { status: "refused", note: res.status === 401 || res.status === 403 ? "sender_not_allowed" : "refused" };
     },
+    async check(ref) {
+      const res = await request(`https://api.resend.com/emails/${encodeURIComponent(ref)}`, {
+        redirect: "error", signal: AbortSignal.timeout(5_000), headers: { authorization: `Bearer ${config.key}` },
+      });
+      const last = res.ok ? ((await res.json()) as { last_event?: unknown }).last_event : null;
+      const state = typeof last === "string" && Object.hasOwn(LAST_EVENT, last) ? LAST_EVENT[last as keyof typeof LAST_EVENT] : null;
+      return state && { state, note: null };
+    },
   };
 }
 
@@ -95,6 +103,12 @@ export function signatureValid(secret: string, headers: { id?: string; timestamp
 const STATES = {
   "email.sent": "submitted", "email.delivered": "delivered", "email.bounced": "bounced",
   "email.complained": "complained", "email.failed": "failed", "email.suppressed": "failed",
+} as const;
+
+/** The latest event when asked. An opened email was delivered. */
+const LAST_EVENT = {
+  queued: "submitted", scheduled: "submitted", sent: "submitted", delivery_delayed: "submitted", delivered: "delivered", opened: "delivered", clicked: "delivered",
+  bounced: "bounced", complained: "complained", failed: "failed", suppressed: "failed", canceled: "failed",
 } as const;
 
 export function registerEmailReports(app: Hono, db: Db, secret: string, now: () => Date) {

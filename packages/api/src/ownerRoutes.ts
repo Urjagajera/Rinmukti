@@ -10,7 +10,7 @@ import type { Context, Hono } from "hono";
 import { decodeJwt, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, can, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, DELIVERY_GROUPS, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -33,7 +33,6 @@ import {
   runRemindersFor,
   getOwner,
   getOwnerBuyers,
-  getOwnerMessages,
   getOwnerOverview,
   getOwnerPayments,
   getOwnerTasks,
@@ -95,6 +94,8 @@ import {
   setBuyerContactPreference,
   EMAIL_ADDRESS,
   getEmailSettings,
+  listDeliveries,
+  retryDelivery,
   setEmailReminders,
   type EmailSender,
   type Db,
@@ -760,7 +761,16 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/payments", async (c) => c.json({ payments: await getOwnerPayments(db, c.get("owner").sellerId) }));
 
-  o.get("/api/owner/messages", async (c) => c.json({ messages: await getOwnerMessages(db, c.get("owner").sellerId) }));
+  /** What happened to each reminder and call (M57). */
+  o.get("/api/owner/deliveries", async (c) => {
+    const { q, group } = z.object({ q: z.string().max(100).optional(), group: z.enum(DELIVERY_GROUPS).optional() }).parse({ q: c.req.query("q"), group: c.req.query("group") || undefined });
+    return c.json(await listDeliveries(db, c.get("owner").sellerId, now(), { q, group }));
+  });
+  o.post("/api/owner/deliveries/:id/retry", async (c) => {
+    const me = c.get("owner");
+    await retryDelivery(db, me.sellerId, idParam.parse(c.req.param("id")), actor(me), now());
+    return c.json({ ok: true });
+  });
 
   /** One bill typed by the owner, and corrections to an unpaid one (M43). */
   o.post("/api/owner/bills", async (c) => {

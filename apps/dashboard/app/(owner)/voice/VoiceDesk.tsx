@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { labels, predict, type Lang, type Outcome } from "@/lib/voice";
 import styles from "./voice.module.css";
+import { callState, describeDelivery } from "../../../../../packages/core/src/delivery";
 
 type Bill = { id: number; bill: string; name: string; due: string; lang: string };
 type Call = {
@@ -19,6 +20,8 @@ type Call = {
   callback: string | null;
 };
 export type Desk = { speechEnabled: boolean; twilio: boolean; bills: Bill[]; history: Call[] };
+/** A live call with a result from Twilio. */
+const ended = (c: Call) => callState(c.state, c.reason) !== c.state;
 const stamp = (value: string) =>
   new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 const languages = (
@@ -440,11 +443,11 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                 {c.name} · {c.bill}
               </strong>
               <div>
-                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && (c.speech ? "Twilio voice · " : "Twilio keypad · ")}{c.state}
+                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && (c.speech ? "Twilio voice · " : "Twilio keypad · ")}{describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).label}
               </div>
               <div className={styles.note}>
-                {c.outcome === "acknowledged" ? "Reminder acknowledged" : c.outcome ? labels[c.outcome] : c.reason}
-                {c.outcome && c.delivery === "twilio" && c.reason && " · " + c.reason}
+                {c.outcome === "acknowledged" ? "Reminder acknowledged" : c.outcome ? labels[c.outcome] : ended(c) ? describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).next : c.reason}
+                {c.outcome && c.delivery === "twilio" && c.reason && !ended(c) && " · " + c.reason}
                 {c.callback && " · " + stamp(c.callback)}
               </div>
             </div>

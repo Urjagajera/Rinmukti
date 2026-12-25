@@ -96,7 +96,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         </table>
       </div>
 
-      <h2 style={{ marginTop: 28 }}>Activity</h2>
+      <div className="section-title" style={{ marginTop: 28 }}><h2>Activity</h2><Link href={`/activity/reminders?q=${encodeURIComponent(b.code)}`}>Did they get my reminders?</Link></div>
       {p.events.length === 0 ? <p className="hint">No activity yet. Bills, payments, reminders and promises will appear here.</p> :
         <ol className="timeline">
           {p.events.map((e, n) => <li key={n}>

@@ -86,7 +86,7 @@ async function firstPayment() {
   await owner("cash/balance", { balance: "10000" });
   expect(await owner("reminders/run", {})).toMatchObject({ messagesSent: 1 });
   expect(await owner("reminders/run", {})).toMatchObject({ messagesSent: 0 });
-  const { messages } = await owner<{ messages: { body: string }[] }>("messages");
+  const { items: messages } = await owner<{ items: { body: string }[] }>("deliveries");
   expect(messages).toHaveLength(1);
   const buyer = messages[0]!.body.match(/\/b\/[A-Za-z0-9_-]+/)![0];
   expect(await (await app.request(buyer)).text()).toContain("RM30");
@@ -180,7 +180,7 @@ it("records the missed milestone even if the briefing runs before the reminder w
     openTasks: 1,
     promises: { broken30Days: 1, amount: 0 },
   });
-  expect(await owner("messages")).toMatchObject({ messages: [{ buyerName: "Lotus Mills" }] });
+  expect(await owner("deliveries")).toMatchObject({ items: [{ buyerName: "Lotus Mills" }] });
   expect(await owner("reminders/run", {})).toMatchObject({ ownerTasks: 0 });
   expect((await overview()).openTasks).toBe(1);
   expect((await briefing()).history).toHaveLength(1);

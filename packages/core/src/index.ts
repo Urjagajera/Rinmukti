@@ -6,6 +6,7 @@ export * from "./settings";
 export * from "./setup";
 export * from "./roles";
 export * from "./device";
+export * from "./delivery";
 export * from "./tableImport";
 export * from "./bankStatement";
 export * from "./cashForecast";
