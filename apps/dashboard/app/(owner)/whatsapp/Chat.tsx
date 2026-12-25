@@ -1,4 +1,5 @@
 "use client";
+import { useLabels } from "@/components/LabelsProvider";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,6 +61,7 @@ export default function Chat({
   send: (body: unknown) => Promise<string>;
   optIn: (code: string) => Promise<string>;
 }) {
+  const { lang, t, say } = useLabels();
   const [busy, start] = useTransition(),
     [error, setError] = useState(""),
     [text, setText] = useState("");
@@ -87,7 +89,7 @@ export default function Chat({
           router.replace("/whatsapp?invoice=" + bill.id, { scroll: false });
         }
       } catch {
-        setError("Could not confirm delivery. Retry the same message or reload.");
+        setError(t("Could not confirm delivery. Retry the same message or reload."));
       }
     });
   }
@@ -101,42 +103,29 @@ export default function Chat({
   return (
     <div className={css.grid}>
       <aside className={`card ${css.stack}`}>
-        <label>
-          Buyer and bill
-          <select disabled={busy} value={bill.id} onChange={(e) => router.push("/whatsapp?invoice=" + e.target.value)}>
-            {data.bills.map((b) => (
-              <option key={b.id} value={b.id}>
+        <label>{t("Buyer and bill")}<select disabled={busy} value={bill.id} onChange={(e) => router.push("/whatsapp?invoice=" + e.target.value)}>
+            {data.bills.map((b) => (<option key={b.id} value={b.id}>
                 {b.waiting ? "• " : ""}
                 {b.name} · {b.bill}
-              </option>
-            ))}
+              </option>))}
           </select>
         </label>
         <div>
           <strong>{bill.name}</strong>
-          <p className="sub">
-            {bill.bill} · Due {bill.due}
-          </p>
+          <p className="sub">{t("{bill} · Due {due}", { bill: bill.bill, due: bill.due })}</p>
           <h2>{(bill.balance / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" })}</h2>
         </div>
-        <label>
-          Agent language
-          <select
+        <label>{t("Agent language")}<select
             disabled={busy}
             value={language}
             onChange={(e) => setLanguage(e.target.value as keyof typeof examples)}
           >
-            <option value="en">English</option>
+            <option value="en">{t("English")}</option>
             <option value="hi">हिन्दी</option>
             <option value="gu">ગુજરાતી</option>
           </select>
         </label>
-        {bill.stopped ? (
-          <p role="status">Reminders stopped for this buyer.</p>
-        ) : !bill.phone ? (
-          <p>Add a phone number in Buyers.</p>
-        ) : !bill.consent ? (
-          <form
+        {bill.stopped ? (<p role="status">{t("Reminders stopped for this buyer.")}</p>) : !bill.phone ? (<p>{t("Add a phone number in Buyers.")}</p>) : !bill.consent ? (<form
             className={css.stack}
             onSubmit={(e) => {
               e.preventDefault();
@@ -144,97 +133,64 @@ export default function Chat({
             }}
           >
             <label>
-              <input type="checkbox" required /> This buyer agreed to WhatsApp reminders.
-            </label>
-            <button disabled={busy}>Record opt-in</button>
-          </form>
-        ) : (
-          <strong>WhatsApp consent recorded</strong>
-        )}
-        <Link href="/buyers">Manage buyer preferences</Link>
+              <input type="checkbox" required />{" "}{t("This buyer agreed to WhatsApp reminders.")}</label>
+            <button disabled={busy}>{t("Record opt-in")}</button>
+          </form>) : (<strong>{t("WhatsApp consent recorded")}</strong>)}
+        <Link href="/buyers">{t("Manage buyer preferences")}</Link>
         <div>
-          <h3>Needs a reply</h3>
-          {data.bills.some((b) => b.waiting) ? (
-            data.bills
+          <h3>{t("Needs a reply")}</h3>
+          {data.bills.some((b) => b.waiting) ? (data.bills
               .filter((b) => b.waiting)
-              .map((b) => (
-                <Link key={b.id} style={{ display: "block" }} href={"/whatsapp?invoice=" + b.id}>
+              .map((b) => (<Link key={b.id} style={{ display: "block" }} href={"/whatsapp?invoice=" + b.id}>
                   {b.name} · {b.bill} ({b.waiting})
-                </Link>
-              ))
-          ) : (
-            <p className="sub">No open handoffs</p>
-          )}
+                </Link>))) : (<p className="sub">{t("No open handoffs")}</p>)}
         </div>
       </aside>
       <section className={`card ${css.stack}`}>
-        <strong>Conversation · {bill.bill}</strong>
-        <div className={css.log} role="log" ref={log} aria-label="Simulated messages">
-          {!last && (
-            <div className={css.empty}>
-              Simulate a buyer asking for a payment link or proposing a date. The agent will reply here.
-            </div>
-          )}
-          {data.thread.map((t) => (
-            <div key={t.id}>
+        <strong>{t("Conversation · {bill}", { bill: bill.bill })}</strong>
+        <div className={css.log} role="log" ref={log} aria-label={t("Simulated messages")}>
+          {!last && (<div className={css.empty}>{t("Simulate a buyer asking for a payment link or proposing a date. The agent will reply here.")}</div>)}
+          {data.thread.map((item) => (<div key={item.id}>
               <div className={css.incoming}>
-                <small>Buyer · {stamp(t.at)} IST</small>
-                {t.inbound}
+                <small>{t("Buyer · {at} IST", { at: stamp(item.at) })}</small>
+                {item.inbound}
               </div>
               <div className={css.outgoing}>
-                <small>Agent · {t.intent.replaceAll("_", " ")}</small>
-                {t.reply}
-                {t.link && (
-                  <a href={t.link} target="_blank" rel="noreferrer">
-                    Open buyer payment page ↗
-                  </a>
-                )}
-                {t.proposed && t.id === last?.id && enabled && (
-                  <button disabled={busy} onClick={() => turn("confirm", undefined, t.id)}>
-                    Confirm {t.proposed} as buyer
-                  </button>
-                )}
+                <small>{t("Agent · {x}", { x: say(item.intent.replaceAll("_", " ")) })}</small>
+                {item.reply}
+                {item.link && (<a href={item.link} target="_blank" rel="noreferrer">{t("Open buyer payment page ↗")}</a>)}
+                {item.proposed && item.id === last?.id && enabled && (<button disabled={busy} onClick={() => turn("confirm", undefined, item.id)}>{t("Confirm {proposed} as buyer", { proposed: item.proposed })}</button>)}
               </div>
-              {t.answer && (
-                <div className={css.outgoing}>
-                  <small>Owner · {stamp(t.answered!)} IST</small>
-                  {t.answer}
-                </div>
-              )}
-              {t.waiting && enabled && (
-                <form
+              {item.answer && (<div className={css.outgoing}>
+                  <small>{t("Owner · {answered} IST", { answered: stamp(item.answered!) })}</small>
+                  {item.answer}
+                </div>)}
+              {item.waiting && enabled && (<form
                   className={css.row}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    turn("answer", String(new FormData(e.currentTarget).get("answer")), t.id);
+                    turn("answer", String(new FormData(e.currentTarget).get("answer")), item.id);
                   }}
                 >
                   <input
                     name="answer"
-                    aria-label="Owner reply"
-                    placeholder="Reply as owner"
+                    aria-label={t("Owner reply")}
+                    placeholder={t("Reply as owner")}
                     maxLength={1000}
                     required
                   />
-                  <button disabled={busy}>Reply</button>
-                </form>
-              )}
-            </div>
-          ))}
+                  <button disabled={busy}>{t("Reply")}</button>
+                </form>)}
+            </div>))}
         </div>
-        {error && (
-          <p role="alert" className="banner critical">
-            {error}
-          </p>
-        )}
-        {enabled && (
-          <>
+        {error && (<p role="alert" className="banner critical">
+            {say(error)}
+          </p>)}
+        {enabled && (<>
             <div className={css.row}>
-              {examples[language].map((s) => (
-                <button type="button" className="ghost" key={s} disabled={busy} onClick={() => setText(s)}>
+              {examples[language].map((s) => (<button type="button" className="ghost" key={s} disabled={busy} onClick={() => setText(s)}>
                   {s}
-                </button>
-              ))}
+                </button>))}
             </div>
             <form
               className={css.row}
@@ -244,18 +200,17 @@ export default function Chat({
               }}
             >
               <input
-                aria-label="Buyer message"
+                aria-label={t("Buyer message")}
                 value={text}
                 maxLength={1000}
                 required
                 disabled={busy}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Type a buyer message"
+                placeholder={t("Type a buyer message")}
               />
-              <button disabled={busy || !text.trim()}>Send as buyer</button>
+              <button disabled={busy || !text.trim()}>{t("Send as buyer")}</button>
             </form>
-            {first <= data.until && !bill.reserved && ["open", "part_paid"].includes(bill.status) && (
-              <form
+            {first <= data.until && !bill.reserved && ["open", "part_paid"].includes(bill.status) && (<form
                 className={css.row}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -265,29 +220,21 @@ export default function Chat({
                 <input
                   name="date"
                   type="date"
-                  aria-label="Proposed payment date"
+                  aria-label={t("Proposed payment date")}
                   min={first}
                   max={data.until}
                   required
                 />
-                <button className="ghost" disabled={busy}>
-                  Propose date
-                </button>
-              </form>
-            )}
-          </>
-        )}
-        {!bill.stopped && (
-          <button
+                <button className="ghost" disabled={busy}>{t("Propose date")}</button>
+              </form>)}
+          </>)}
+        {!bill.stopped && (<button
             className="ghost"
             disabled={busy}
             onClick={() => {
-              if (window.confirm("Save STOP and turn off all reminders for this buyer?")) turn("message", "STOP");
+              if (window.confirm(t("Save STOP and turn off all reminders for this buyer?"))) turn("message", "STOP");
             }}
-          >
-            Simulate STOP
-          </button>
-        )}
+          >{t("Simulate STOP")}</button>)}
       </section>
     </div>
   );

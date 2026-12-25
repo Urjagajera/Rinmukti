@@ -32,7 +32,7 @@ export function CashPanel({ f, href, lang = "en" }: { f: CashForecast; href?: st
   const date = day(c.shortOn, lang);
   const keep = inr(f.keepAtLeast);
   return (
-    <section className="panel" aria-label="Cash warning">
+    <section className="panel" aria-label={t("Cash warning")}>
       <div>
         <h2>{f.keepAtLeast > 0
           ? t(short ? "Cash will fall below {keep} from {date}" : "Cash could fall below {keep} from {date}", { keep, date })
@@ -49,11 +49,13 @@ export function CashPanel({ f, href, lang = "en" }: { f: CashForecast; href?: st
 }
 
 /** Shown when neither case runs short. */
-export function CashOk({ f }: { f: CashForecast }) {
+export function CashOk({ f, lang = "en" }: { f: CashForecast; lang?: Lang }) {
+  const t = translator(lang);
   return (
     <div className="banner good">
-      <Status level="good">Enough cash.</Status> You stay above {inr(f.keepAtLeast)} until {day(f.until)}, even if likely-late buyers
-      do not pay. Lowest: {inr(f.careful.lowest)} on {day(f.careful.lowestOn)}.
+      <Status level="good">{t("Enough cash.")}</Status>{" "}{t("You stay above {keep} until {date}, even if likely-late buyers do not pay. Lowest: {lowest} on {on}.", {
+        keep: inr(f.keepAtLeast), date: day(f.until, lang), lowest: inr(f.careful.lowest), on: day(f.careful.lowestOn, lang),
+      })}
     </div>
   );
 }
@@ -85,9 +87,11 @@ export function AmountBars({
   countLabel,
   format = (n: number) => inr(n, { compact: true }),
   formatExact = (n: number) => inr(n),
-  valueLabel = "Amount",
+  valueLabel,
   showShare = true,
+  lang = "en",
 }: {
+  lang?: Lang;
   label: string;
   rows: Array<{ name: string; amount: number; count?: number }>;
   countLabel?: string;
@@ -96,6 +100,7 @@ export function AmountBars({
   valueLabel?: string;
   showShare?: boolean;
 }) {
+  const t = translator(lang);
   const max = Math.max(1, ...rows.map((r) => r.amount));
   const total = rows.reduce((s, r) => s + r.amount, 0);
   return (
@@ -129,14 +134,14 @@ export function AmountBars({
       </div>
       <div style={{ marginLeft: 130, borderTop: "1px solid var(--axis)", marginTop: 6 }} />
       <details>
-        <summary>Show as table</summary>
+        <summary>{t("Show as table")}</summary>
         <table style={{ marginTop: 8 }}>
           <thead>
             <tr>
               <th />
-              {rows.some((r) => r.count !== undefined) && <th className="num">{countLabel ?? "Count"}</th>}
-              <th className="num">{valueLabel}</th>
-              {showShare && <th className="num">Share</th>}
+              {rows.some((r) => r.count !== undefined) && <th className="num">{countLabel ?? t("Count")}</th>}
+              <th className="num">{valueLabel ?? t("Amount")}</th>
+              {showShare && <th className="num">{t("Share")}</th>}
             </tr>
           </thead>
           <tbody>

@@ -16,6 +16,9 @@
 .form label {
   font-weight: 600;
 }
+.form :global(.hint) {
+  color: var(--text-2);
+}
 .form div {
   display: flex;
   gap: 8px;

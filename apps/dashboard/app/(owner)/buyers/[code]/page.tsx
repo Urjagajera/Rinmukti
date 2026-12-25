@@ -1,3 +1,5 @@
+import { getLabels } from "@/lib/lang";
+import { rich } from "@/lib/rich";
 import { Only } from "@/components/Only";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -45,6 +47,7 @@ async function endAccess(code: string, id: number): Promise<{ error?: string }> 
 }
 
 export default async function BuyerPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ email?: string }> }) {
+  const { lang, t, say } = await getLabels();
   const { email: saved } = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
@@ -55,77 +58,75 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   const disputed = p.bills.filter((i) => i.status === "disputed");
   return (
     <>
-      <p className="crumb"><Link href="/buyers">Buyers</Link> / {b.code}</p>
+      <p className="crumb"><Link href="/buyers">{t("Buyers")}</Link> / {b.code}</p>
       <div className="topbar">
         <div>
           <h1>{b.name}</h1>
           <p className="sub">
-            {[b.city, b.contact, LANG_LABEL[b.language] ?? b.language].filter(Boolean).join(" · ")}
-            {" · "}{b.optedOut ? "Reminders stopped" : b.whatsappOptIn ? "Reminders by WhatsApp" : "Reminders by SMS"}
+            {[b.city, b.contact, say(LANG_LABEL[b.language] ?? b.language)].filter(Boolean).join(" · ")}
+            {" · "}{b.optedOut ? t("Reminders stopped") : b.whatsappOptIn ? t("Reminders by WhatsApp") : t("Reminders by SMS")}
           </p>
         </div>
         <div className="quick">
-          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a>
-            : <Link className="button ghost" href="/buyers">Add phone</Link>}
-          <Link className="button ghost" href={`/statements?buyer=${encodeURIComponent(b.code)}`}><Icon name="file"/>Statement</Link>
-          <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>Add bill</Link></Only>
+          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a> : <Link className="button ghost" href="/buyers">{t("Add phone")}</Link>}
+          <Link className="button ghost" href={`/statements?buyer=${encodeURIComponent(b.code)}`}><Icon name="file"/>{t("Statement")}</Link>
+          <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>{t("Add bill")}</Link></Only>
         </div>
       </div>
 
       <Only may="contacts"><details className="contact" open={saved === "wrong"}>
-        <summary>{b.email ? `Email: ${b.email}` : "No email address. Add one to send reminders by email."}</summary>
+        <summary>{b.email ? t("Email: {email}", { email: b.email }) : t("No email address. Add one to send reminders by email.")}</summary>
         <form action={saveEmail.bind(null, b.code)}>
-          <input type="email" name="email" required maxLength={200} defaultValue={b.email ?? ""} aria-label={`Email address of ${b.name}`} />
-          <button className="ghost" type="submit">Save</button>
+          <input type="email" name="email" required maxLength={200} defaultValue={b.email ?? ""} aria-label={t("Email address of {name}", { name: b.name })} />
+          <button className="ghost" type="submit">{t("Save")}</button>
         </form>
       </details></Only>
       {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
-      {saved === "saved" && <div role="status" className="banner good">Email address saved.</div>}
-      {saved === "wrong" && <div role="alert" className="banner critical">Enter a full email address, such as name@business.in.</div>}
+      {saved === "saved" && <div role="status" className="banner good">{t("Email address saved.")}</div>}
+      {saved === "wrong" && <div role="alert" className="banner critical">{t("Enter a full email address, such as name@business.in.")}</div>}
 
       <dl className="facts">
-        <div><dt>Owed</dt><dd><b>{inr(p.outstanding)}</b><span>{p.bills.length} unpaid {p.bills.length === 1 ? "bill" : "bills"}</span></dd></div>
-        <div><dt>Overdue</dt><dd><b>{inr(p.overdue)}</b><span>Past the due date</span></dd></div>
-        {p.credit && <><div><dt>Credit score</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? "Limited history" : "Out of 100"}</span></dd></div>
-        <div><dt>Credit limit</dt><dd><b>{p.credit.limit === null ? "—" : inr(p.credit.limit)}</b>
-          <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>Review credit</Link></span></dd></div></>}
+        <div><dt>{t("Owed")}</dt><dd><b>{inr(p.outstanding)}</b><span>{t(p.bills.length === 1 ? "{n} unpaid bill" : "{n} unpaid bills", { n: p.bills.length })}</span></dd></div>
+        <div><dt>{t("Overdue")}</dt><dd><b>{inr(p.overdue)}</b><span>{t("Past the due date")}</span></dd></div>
+        {p.credit && <><div><dt>{t("Credit score")}</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? t("Limited history") : t("Out of 100")}</span></dd></div>
+        <div><dt>{t("Credit limit")}</dt><dd><b>{p.credit.limit === null ? "—" : inr(p.credit.limit)}</b>
+          <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>{t("Review credit")}</Link></span></dd></div></>}
       </dl>
 
       {p.credit && p.credit.warnings.length > 0 && <div className="banner warning">
-        <strong>Credit warnings</strong>
-        <ul>{p.credit.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        <strong>{t("Credit warnings")}</strong>
+        <ul>{p.credit.warnings.map((w) => <li key={w}>{say(w)}</li>)}</ul>
       </div>}
-      {disputed.length > 0 && <div className="banner"><Link href="/disputes">{disputed.length} {disputed.length === 1 ? "bill is" : "bills are"} in dispute</Link>. Collection is on hold for {disputed.length === 1 ? "it" : "them"}.</div>}
-      {promised.length > 0 && <div className="banner good">Promised: {promised.map((i) => `${i.invoiceNumber} by ${day(i.promisedOn)}`).join(", ")}.</div>}
+      {disputed.length > 0 && <div className="banner">{rich(t(disputed.length === 1 ? "{link}. Collection is on hold for it." : "{link}. Collection is on hold for them."), { link: <Link href="/disputes">{t(disputed.length === 1 ? "{n} bill is in dispute" : "{n} bills are in dispute", { n: disputed.length })}</Link> })}</div>}
+      {promised.length > 0 && <div className="banner good">{t("Promised: {join}.", { join: promised.map((i) => t("{invoiceNumber} by {promisedOn}", { invoiceNumber: i.invoiceNumber, promisedOn: day(i.promisedOn, lang) })).join(", ") })}</div>}
 
-      <h2>Unpaid bills</h2>
+      <h2>{t("Unpaid bills")}</h2>
       <div className="sheet records">
         <table>
-          <thead><tr><th>Bill</th><th className="num">Owed</th><th>Due</th><th>Risk</th><th>Expected</th></tr></thead>
+          <thead><tr><th>{t("Bill")}</th><th className="num">{t("Owed")}</th><th>{t("Due")}</th><th>{t("Risk")}</th><th>{t("Expected")}</th></tr></thead>
           <tbody>
             {p.bills.map((i) => <tr key={i.invoiceId}>
-              <td data-label="Bill"><Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link><div className="hint">{STATUS_LABEL[i.status] ?? i.status}</div></td>
-              <td data-label="Owed" className="num">{inr(i.outstanding)}</td>
-              <td data-label="Due">{day(i.dueDate)} <DueTag daysToDue={i.daysToDue}/></td>
-              <td data-label="Risk"><BandStatus band={i.band} isNew={i.newBuyer}/></td>
-              <td data-label="Expected">{day(i.expectedPayDate)}</td>
+              <td data-label={t("Bill")}><Link href={`/receivables/${i.invoiceId}`}>{i.invoiceNumber}</Link><div className="hint">{say(STATUS_LABEL[i.status] ?? i.status)}</div></td>
+              <td data-label={t("Owed")} className="num">{inr(i.outstanding)}</td>
+              <td data-label={t("Due")}>{day(i.dueDate, lang)} <DueTag daysToDue={i.daysToDue} lang={lang}/></td>
+              <td data-label={t("Risk")}><BandStatus band={i.band} isNew={i.newBuyer} lang={lang}/></td>
+              <td data-label={t("Expected")}>{day(i.expectedPayDate, lang)}</td>
             </tr>)}
-            {p.bills.length === 0 && <tr><td colSpan={5} className="hint">Nothing owed. {b.paidBills > 0 && `${b.paidBills} ${b.paidBills === 1 ? "bill" : "bills"} paid so far.`}</td></tr>}
+            {p.bills.length === 0 && <tr><td colSpan={5} className="hint">{t("Nothing owed. {far}", { far: (b.paidBills > 0 && t(b.paidBills === 1 ? "{paidBills} bill paid so far." : "{paidBills} bills paid so far.", { paidBills: b.paidBills })) || "" })}</td></tr>}
           </tbody>
         </table>
       </div>
 
-      <div className="section-title" style={{ marginTop: 28 }}><h2>Activity</h2><Link href={`/activity/reminders?q=${encodeURIComponent(b.code)}`}>Did they get my reminders?</Link></div>
-      {p.events.length === 0 ? <p className="hint">No activity yet. Bills, payments, reminders and promises will appear here.</p> :
-        <ol className="timeline">
+      <div className="section-title" style={{ marginTop: 28 }}><h2>{t("Activity")}</h2><Link href={`/activity/reminders?q=${encodeURIComponent(b.code)}`}>{t("Did they get my reminders?")}</Link></div>
+      {p.events.length === 0 ? <p className="hint">{t("No activity yet. Bills, payments, reminders and promises will appear here.")}</p> : <ol className="timeline">
           {p.events.map((e, n) => <li key={n}>
             <Icon name={EVENTS[e.kind][1]} size={16}/>
-            <div><strong>{EVENTS[e.kind][0]}{e.amount !== null && ` · ${inr(e.amount)}`}</strong>
-              <div className="hint">{[e.detail, e.bill].filter(Boolean).join(" · ")}</div></div>
-            <time dateTime={e.at.replace(" ", "T")}>{when(e.at)}</time>
+            <div><strong>{say(EVENTS[e.kind][0])}{e.amount !== null && ` · ${inr(e.amount)}`}</strong>
+              <div className="hint">{[say(e.detail), e.bill].filter(Boolean).join(" · ")}</div></div>
+            <time dateTime={e.at.replace(" ", "T")}>{say(when(e.at))}</time>
           </li>)}
         </ol>}
-      {p.moreEvents && <p className="hint">Showing the latest {p.events.length} entries.</p>}
+      {p.moreEvents && <p className="hint">{t("Showing the latest {n} entries.", { n: p.events.length })}</p>}
     </>
   );
 }

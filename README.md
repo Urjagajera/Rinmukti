@@ -523,7 +523,7 @@ Restart the API to apply the M44 and M46 migrations locally. A hosted database n
 - **Notifications and calendar (M44).** Worked out from live records, so a paid bill leaves by itself. Each bill appears once. Dates are for India. Marking as read sends nothing.
 - **Connections (M45).** **Settings → Connections** shows Simulated, Not verified, Working, Off or Needs attention. Working needs a recorded event from the provider. Keys, phone numbers and addresses are never sent to the dashboard.
 - **Registration and recovery (M46).** **Register a business** creates an empty account with a 6 to 8 digit PIN and a recovery code shown once. The code allows one PIN reset within 15 minutes, which signs out every other device and the whole team ([M49](#m49-members-and-roles)). Existing businesses can make a code under **Settings → Recovery code**. Registration is off on hosted servers unless `ALLOW_REGISTRATION=on`. The Udyam number is not checked against the government register.
-- **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. **Still English:** score reasons and error messages from the API, the buyer, bill, notification and calendar pages, and all other pages. A fluent speaker should review the Hindi and Gujarati before release.
+- **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. The other pages, score reasons and error messages followed in [M67](#m67-languages-and-accessibility). A fluent speaker should review the Hindi and Gujarati before release.
 
 Run `npm test -- search buyersAndBills agenda accounts dashboardLabels` for these modules. See the [release checklist](docs/08-release-checklist.md) for M48.
 
@@ -603,7 +603,7 @@ After registering, the owner answers a short set of questions at **Set up your b
 - **Changing it later.** Everything is under **Settings**, including the credit cut-offs that used to be fixed. The defaults give the same credit results as before. Answering the setup again replaces the reminder schedule when credit days are given.
 - **Language.** New buyers now get English unless the business or the file says otherwise. Before, they got Gujarati. Saved buyers do not change.
 - **Who calls buyers.** When someone in the team does, the Team page suggests inviting them as Collections. Nobody is invited automatically.
-- **Known limit.** The setup page is in English only.
+- **Languages.** The setup page is in English, Hindi and Gujarati ([M67](#m67-languages-and-accessibility)).
 
 Run `npm test -- setup.test.ts`. It sets up a textile maker, a parts trader and a service firm and compares their rules.
 
@@ -776,7 +776,7 @@ The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api
 - **Safe to open.** A name that a spreadsheet would run as a formula is made plain text. Amounts are plain numbers.
 - **Nothing is sent.** Downloading contacts nobody. You choose whether to send the file.
 
-**Known limits.** The page and files are in English only, though names can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns, and no direct link to Tally or other software.
+**Known limits.** The page is in English, Hindi and Gujarati. The PDF and CSV are in English only, though names in them can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns, and no direct link to Tally or other software.
 
 The calculation is `packages/core/src/statement.ts`, the reading `packages/db/src/statements.ts` and the files `packages/api/src/statementFiles.ts`. Run `npm test -- statements`.
 
@@ -807,11 +807,11 @@ The sample is `apps/dashboard/lib/sample.ts`, the text `lib/i18nPublic.ts` and t
 
 **Buyers** see their pages in the language they get reminders in: what they owe, paying, promising a date, installments, reporting a problem, receipts, past bills and stopping reminders. They can change it at the top of the page, and that device remembers it. What they typed stays after a change of language or an error, except the one-time code.
 
-**Owners** can upload a file or a scan, add and correct a bill, record or undo a payment, read why a buyer may pay late, follow reminders and work through calls. Reasons and refusals such as "only ₹2,77,340 left to pay" are translated too. A reminder's text stays in the language the buyer received.
+**Owners** have every screen in the three languages, from setup and settings to cash, credit, disputes, team, Ask Rinmukti and the voice and WhatsApp practice screens. They can upload a file or a scan, add and correct a bill, record or undo a payment, read why a buyer may pay late, follow reminders and work through calls. Reasons and refusals such as "only ₹2,77,340 left to pay" are translated too. A reminder's text stays in the language the buyer received.
 
-**How it works.** The English sentence is the key. `packages/core/src/words.ts` translates what the rules say, `apps/dashboard/lib/i18n.ts` the owner's screens, `packages/api/src/buyerWords.ts` the buyer's pages and `apps/dashboard/lib/i18nPublic.ts` the public ones. A sentence with no translation is shown in English, never hidden. Tests fail when a new refusal in the translated journeys has no Hindi or Gujarati.
+**How it works.** The English sentence is the key. `packages/core/src/words.ts` translates what the rules say, `apps/dashboard/lib/i18n.ts` the owner's screens, `packages/api/src/buyerWords.ts` the buyer's pages and `apps/dashboard/lib/i18nPublic.ts` the public ones. A sentence with no translation is shown in English, never hidden. Tests fail when a new refusal has no Hindi or Gujarati.
 
-**Accessibility.** Errors on these pages are announced to screen readers. The focus ring is thicker and field borders are darker. Overview, upload, bills, payments, reminders, calls, buyers, Help and the buyer pages were checked in Chrome for contrast, labels, headings and sideways scrolling at 1280, 640 (like 200% zoom) and 360 pixels, not every size in every language and theme. The collections and cash balance charts have the same figures as a table. The only motion is a small button effect, off for people who ask for reduced motion.
+**Accessibility.** Errors on these pages are announced to screen readers. The focus ring is thicker and field borders are darker. The owner screens, Help and the buyer pages were checked in Chrome for contrast, labels, headings and sideways scrolling at 1280, 640 (like 200% zoom) and 360 pixels, not every size in every language and theme. The collections and cash balance charts have the same figures as a table. The only motion is a small button effect, off for people who ask for reduced motion.
 
 **Words we use**
 
@@ -827,7 +827,7 @@ The sample is `apps/dashboard/lib/sample.ts`, the text `lib/i18nPublic.ts` and t
 | Receipt | रसीद | રસીદ |
 | Simulated | अभ्यास | અભ્યાસ |
 
-**Still in English for owners:** setup, settings and integrations, team, one buyer's page, notifications, daily briefing, Ask Rinmukti, payment calendar, cash forecast, cash cycle, prediction check, credit, disputes, installments, recovery, bank statement matching, statements with their PDF, voice and WhatsApp. The menu around them is translated.
+**Still in English:** the statement PDF and CSV, the recovery report PDF, and anything people typed, such as names and notes. Messages and calls to a buyer stay in that buyer's language, whichever language the owner reads.
 
 **Known limits.** No native speaker has checked the Hindi and Gujarati, and nobody who uses a screen reader has tried the app. Both are needed before claiming full support.
 

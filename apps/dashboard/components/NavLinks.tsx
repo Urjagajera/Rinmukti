@@ -95,7 +95,7 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
   return <>
     <a className="skip" href="#content">{t("Skip to content")}</a>
     <aside className="desktop-rail">{links}</aside>
-    <dialog className="drawer" aria-label="Navigation" ref={drawer} onClick={e => { if (e.target === e.currentTarget) close(); }}>{links}</dialog>
+    <dialog className="drawer" aria-label={t("Navigation")} ref={drawer} onClick={e => { if (e.target === e.currentTarget) close(); }}>{links}</dialog>
     <header className="workspace-bar">
       <button data-tour="menu" className="icon-btn small-only" aria-label={t("Open navigation")} onClick={() => drawer.current?.showModal()}><Icon name="menu" size={21}/></button>
       <Link className="small-only" href="/"><Logo/></Link>

@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import Credit, { type Portfolio } from "./Credit";
@@ -12,23 +13,18 @@ async function saveLimit(code: string, limitPaise: number | null) {
 }
 
 export default async function CreditPage({ searchParams }: { searchParams: Promise<{ buyer?: string }> }) {
+  const { t } = await getLabels();
   const { buyer } = await searchParams;
   const data = await ownerGet<Portfolio>("/api/owner/credit");
   return (
     <>
       <div className="topbar">
         <div>
-          <h1>Buyer credit</h1>
-          <p className="sub">
-            Based on your own records through {data.asOf}. Only you decide whether to extend credit.
-          </p>
+          <h1>{t("Buyer credit")}</h1>
+          <p className="sub">{t("Based on your own records through {asOf}. Only you decide whether to extend credit.", { asOf: data.asOf })}</p>
         </div>
       </div>
-      {data.buyers.length ? (
-        <Credit data={data} initial={buyer} save={saveLimit} />
-      ) : (
-        <div className="card">Upload invoices to see buyer credit history.</div>
-      )}
+      {data.buyers.length ? (<Credit data={data} initial={buyer} save={saveLimit} />) : (<div className="card">{t("Upload invoices to see buyer credit history.")}</div>)}
     </>
   );
 }

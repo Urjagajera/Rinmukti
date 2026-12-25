@@ -1,4 +1,6 @@
 "use client";
+import { useLabels } from "@/components/LabelsProvider";
+import { rich } from "@/lib/rich";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { orderPreview, parseCreditAmount, type CreditProfile } from "../../../../../packages/core/src/credit";
@@ -11,9 +13,10 @@ const money = (n: number | null) =>
   n === null
     ? "—"
     : (n / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: n % 100 ? 2 : 0 });
-const score = (b: Buyer) => (b.score === null ? "Limited history" : b.score + " / 100");
+const score = (b: Buyer) => (b.score === null ? "Limited history" : `${b.score} / 100`);
 
 export default function Credit({ data, initial, save }: { data: Portfolio; initial?: string; save: Save }) {
+  const { t, say } = useLabels();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [code, setCode] = useState(initial);
@@ -30,42 +33,35 @@ export default function Credit({ data, initial, save }: { data: Portfolio; initi
     <div className={css.grid}>
       <aside className={css.side}>
         <input
-          aria-label="Find buyer"
+          aria-label={t("Find buyer")}
           type="search"
-          placeholder="Search buyer or code"
+          placeholder={t("Search buyer or code")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select aria-label="Filter buyers" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">All buyers ({data.buyers.length})</option>
-          <option value="warning">Early warnings ({data.buyers.filter((b) => b.warnings.length).length})</option>
-          <option value="limit">Over limit</option>
-          <option value="history">Limited history</option>
+        <select aria-label={t("Filter buyers")} value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="all">{t("All buyers ({n})", { n: data.buyers.length })}</option>
+          <option value="warning">{t("Early warnings ({n})", { n: data.buyers.filter((b) => b.warnings.length).length })}</option>
+          <option value="limit">{t("Over limit")}</option>
+          <option value="history">{t("Limited history")}</option>
         </select>
         <div className={css.list}>
-          {visible.map((b) => (
-            <button key={b.code} aria-pressed={buyer?.code === b.code} onClick={() => setCode(b.code)}>
+          {visible.map((b) => (<button key={b.code} aria-pressed={buyer?.code === b.code} onClick={() => setCode(b.code)}>
               <strong>{b.name}</strong>
               <span>
-                {b.code} · {score(b)}
+                {b.code} · {say(score(b))}
               </span>
-              <span>
-                {money(b.overdue)} overdue {b.warnings.length > 0 && <b> · Review</b>}
-              </span>
-            </button>
-          ))}
+              <span>{rich(t("{overdue} overdue {link}"), { overdue: money(b.overdue), link: b.warnings.length > 0 && <b>{" "}{t("· Review")}</b> })}</span>
+            </button>))}
         </div>
       </aside>
-      {buyer ? (
-        <Details key={buyer.code} b={buyer} save={save} />
-      ) : (
-        <p>No matching buyers. Try another name or filter.</p>
-      )}
+      {buyer ? (<Details key={buyer.code} b={buyer} save={save} />) : (<p>{t("No matching buyers. Try another name or filter.")}</p>)}
     </div>
   );
 }
 
 function Details({ b, save }: { b: Buyer; save: Save }) {
+  const { t, say } = useLabels();
   const [order, setOrder] = useState("");
   const [limit, setLimit] = useState(b.ownerLimit === null ? "" : String(b.ownerLimit / 100));
   const [note, setNote] = useState("");
@@ -91,136 +87,86 @@ function Details({ b, save }: { b: Buyer; save: Save }) {
         <div className={css.row}>
           <div>
             <h2>{b.name}</h2>
-            <Link href={`/receivables?buyer=${encodeURIComponent(b.code)}`}>{b.code} · View bills →</Link>
+            <Link href={`/receivables?buyer=${encodeURIComponent(b.code)}`}>{t("{b} · View bills →", { b: b.code })}</Link>
           </div>
           <div>
-            <span className="hint">Credit health</span>
-            <strong className={css.score}>{score(b)}</strong>
+            <span className="hint">{t("Credit health")}</span>
+            <strong className={css.score}>{say(score(b))}</strong>
           </div>
         </div>
         <div className={css.stats}>
-          <div>
-            Outstanding<strong>{money(b.outstanding)}</strong>
+          <div>{t("Outstanding")}<strong>{money(b.outstanding)}</strong>
           </div>
-          <div>
-            Overdue<strong>{money(b.overdue)}</strong>
+          <div>{t("Overdue")}<strong>{money(b.overdue)}</strong>
           </div>
-          <div>
-            Under review<strong>{money(b.disputed)}</strong>
+          <div>{t("Under review")}<strong>{money(b.disputed)}</strong>
           </div>
         </div>
-        <span className="hint">Overdue and disputed amounts can overlap. Both are included in outstanding.</span>
-        {b.warnings.length > 0 && (
-          <div className={css.notice}>
-            <strong>Review before the next order</strong>
-            {b.warnings.map((w) => (
-              <div key={w}>{w}</div>
-            ))}
-          </div>
-        )}
-        {b.score === null ? (
-          <p>
-            Only {b.history.length} qualifying paid bills in 180 days. At least three are needed for a score and
-            suggested limit. {b.brokenDates} missed payment dates in 90 days.{" "}
-            {b.oldestDays > 0 && <>Oldest undisputed balance is {b.oldestDays} days late.</>}
-          </p>
-        ) : (
-          <div>
-            {b.factors.map((f) => (
-              <div className={css.factor} key={f.label}>
-                <span>{f.label}</span>
+        <span className="hint">{t("Overdue and disputed amounts can overlap. Both are included in outstanding.")}</span>
+        {b.warnings.length > 0 && (<div className={css.notice}>
+            <strong>{t("Review before the next order")}</strong>
+            {b.warnings.map((w) => (<div key={w}>{say(w)}</div>))}
+          </div>)}
+        {b.score === null ? (<p>{rich(t("Only {n} qualifying paid bills in 180 days. At least three are needed for a score and suggested limit. {brokenDates} missed payment dates in 90 days. {link}"), { n: b.history.length, brokenDates: b.brokenDates, link: b.oldestDays > 0 && <>{t("Oldest undisputed balance is {oldestDays} days late.", { oldestDays: b.oldestDays })}</> })}</p>) : (<div>
+            {b.factors.map((f) => (<div className={css.factor} key={f.label}>
+                <span>{say(f.label)}</span>
                 <strong>{f.points ? "−" + f.points : "0"}</strong>
-              </div>
-            ))}
-          </div>
-        )}
+              </div>))}
+          </div>)}
         <details>
-          <summary>How is this calculated?</summary>
-          <p>
-            Start at 100. Deduct up to 50 points for the share of late payments, one per day on the oldest undisputed
-            overdue bill (up to 30), and 10 per distinct missed promise date in 90 days (up to 20).
-          </p>
-          <p>
-            The suggested limit is the median bill at 80 or higher, half at 60–79, and zero below 60. A delay of 30 days
-            on an open undisputed bill or two missed dates also sets the suggestion to zero.
-          </p>
-          <p>
-            These prototype rules use your latest six settled bills without disputes in 180 days. They have not been
-            validated against future payments.
-          </p>
+          <summary>{t("How is this calculated?")}</summary>
+          <p>{t("Start at 100. Deduct up to 50 points for the share of late payments, one per day on the oldest undisputed overdue bill (up to 30), and 10 per distinct missed promise date in 90 days (up to 20).")}</p>
+          <p>{t("The suggested limit is the median bill at 80 or higher, half at 60–79, and zero below 60. A delay of 30 days on an open undisputed bill or two missed dates also sets the suggestion to zero.")}</p>
+          <p>{t("These prototype rules use your latest six settled bills without disputes in 180 days. They have not been validated against future payments.")}</p>
         </details>
       </section>
       <section className={"card " + css.stack}>
-        <h2>Check a new order</h2>
+        <h2>{t("Check a new order")}</h2>
         <p>
-          {b.available === null
-            ? "Review terms with the buyer before offering credit."
-            : b.available === 0
-              ? "The working limit leaves no room for additional credit."
-              : "The working limit allows up to " + money(b.available) + " in additional credit."}
+          {b.available === null ? t("Review terms with the buyer before offering credit.") : b.available === 0 ? t("The working limit leaves no room for additional credit.") : t("The working limit allows up to {amount} in additional credit.", { amount: money(b.available) })}
         </p>
         <div className={css.stats}>
-          <div>
-            Suggested limit<strong>{money(b.suggested)}</strong>
+          <div>{t("Suggested limit")}<strong>{money(b.suggested)}</strong>
           </div>
           <div>
-            {b.ownerLimit === null ? "Working limit" : "Your limit"}
+            {b.ownerLimit === null ? t("Working limit") : t("Your limit")}
             <strong>{money(b.limit)}</strong>
           </div>
-          <div>
-            Available credit<strong>{money(b.available)}</strong>
+          <div>{t("Available credit")}<strong>{money(b.available)}</strong>
           </div>
         </div>
-        {b.percent !== null && (
-          <span className="hint">
-            Suggestion uses {b.percent}% of the median paid bill of {money(b.median)}.
-          </span>
-        )}
-        <label>
-          New order value (₹)
-          <input
+        {b.percent !== null && (<span className="hint">{t("Suggestion uses {percent}% of the median paid bill of {median}.", { percent: b.percent, median: money(b.median) })}</span>)}
+        <label>{t("New order value (₹)")}<input
             inputMode="decimal"
             value={order}
-            placeholder="e.g. 5,00,000"
+            placeholder={t("e.g. {x}", { x: "5,00,000" })}
             maxLength={22}
             onChange={(e) => setOrder(e.target.value)}
           />
         </label>
         <div aria-live="polite">
-          {preview ? (
-            <div className={css.result}>
+          {preview ? (<div className={css.result}>
               <div className={css.row}>
-                <span>Exposure without advance</span>
+                <span>{t("Exposure without advance")}</span>
                 <strong>{money(preview.gross)}</strong>
               </div>
-              {preview.advance === null ? (
-                <p>Set a limit below to calculate an advance.</p>
-              ) : (
-                <>
+              {preview.advance === null ? (<p>{t("Set a limit below to calculate an advance.")}</p>) : (<>
                   <div className={css.row}>
-                    <span>Suggested advance</span>
+                    <span>{t("Suggested advance")}</span>
                     <strong>{money(preview.advance)}</strong>
                   </div>
                   <div className={css.row}>
-                    <span>Exposure after advance</span>
+                    <span>{t("Exposure after advance")}</span>
                     <strong>{money(preview.exposure)}</strong>
                   </div>
-                  {preview.advance === parsed && <p>This order would require full advance under the working limit.</p>}
-                  {b.limit !== null && b.outstanding > b.limit && (
-                    <p>Existing exposure remains {money(b.outstanding - b.limit)} over the limit.</p>
-                  )}
-                </>
-              )}
-            </div>
-          ) : order.trim() ? (
-            <span role="alert">Enter a positive amount with up to two decimals.</span>
-          ) : (
-            <span className="hint">Preview only. No order is placed and no message is sent.</span>
-          )}
+                  {preview.advance === parsed && <p>{t("This order would require full advance under the working limit.")}</p>}
+                  {b.limit !== null && b.outstanding > b.limit && (<p>{t("Existing exposure remains {limit} over the limit.", { limit: money(b.outstanding - b.limit) })}</p>)}
+                </>)}
+            </div>) : order.trim() ? (<span role="alert">{t("Enter a positive amount with up to two decimals.")}</span>) : (<span className="hint">{t("Preview only. No order is placed and no message is sent.")}</span>)}
         </div>
         <details>
-          <summary>Set your own credit limit</summary>
-          <p>Overrides the suggestion for {b.name}. Enter 0 for advance only. This does not block orders.</p>
+          <summary>{t("Set your own credit limit")}</summary>
+          <p>{t("Overrides the suggestion for {name}. Enter 0 for advance only. This does not block orders.", { name: b.name })}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -229,9 +175,7 @@ function Details({ b, save }: { b: Buyer; save: Save }) {
               else change(n);
             }}
           >
-            <label>
-              Owner limit (₹)
-              <input
+            <label>{t("Owner limit (₹)")}<input
                 inputMode="decimal"
                 required
                 maxLength={22}
@@ -243,35 +187,25 @@ function Details({ b, save }: { b: Buyer; save: Save }) {
               />
             </label>
             <div className={css.row}>
-              <button disabled={pending}>Save limit</button>
-              {b.ownerLimit !== null && (
-                <button className="ghost" type="button" disabled={pending} onClick={() => change(null)}>
-                  Remove override
-                </button>
-              )}
+              <button disabled={pending}>{t("Save limit")}</button>
+              {b.ownerLimit !== null && (<button className="ghost" type="button" disabled={pending} onClick={() => change(null)}>{t("Remove override")}</button>)}
             </div>
           </form>
         </details>
-        {note && <span role="status">{note}</span>}
+        {note && <span role="status">{say(note)}</span>}
       </section>
       <section className={"card " + css.stack}>
-        <h2>Recent settled bills</h2>
-        {b.history.length === 0 ? (
-          <p>No qualifying payments yet.</p>
-        ) : (
-          b.history.map((h) => (
-            <div className={css.row} key={h.bill}>
+        <h2>{t("Recent settled bills")}</h2>
+        {b.history.length === 0 ? (<p>{t("No qualifying payments yet.")}</p>) : (b.history.map((h) => (<div className={css.row} key={h.bill}>
               <div>
                 <strong>{h.bill}</strong>
-                <div className="hint">Paid {h.paid}</div>
+                <div className="hint">{t("Paid {paid}", { paid: h.paid })}</div>
               </div>
               <div>
                 {money(h.amount)}
-                <div className="hint">{h.lateness ? `${h.lateness} days late` : "On time"}</div>
+                <div className="hint">{h.lateness ? t("{lateness} days late", { lateness: h.lateness }) : t("On time")}</div>
               </div>
-            </div>
-          ))
-        )}
+            </div>)))}
       </section>
     </div>
   );

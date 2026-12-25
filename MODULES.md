@@ -102,7 +102,7 @@ Proposed work after the core plan. Start accessibility and reliability work alon
 | M64 | [Plans, usage and billing controls](docs/11-product-milestones.md#m64) | Later | M49, M53, M57, validated customer demand | Open | Proposed |
 | M65 | [Public introduction, guided demo and help](docs/11-product-milestones.md#m65) | Adoption | M46, M51, M54 and M55 for evidence | feat/m65-introduction | Ready for review. Not yet tried by a first-time user |
 | M66 | [Installable mobile app and notifications](docs/11-product-milestones.md#m66) | Later | M44, M49, M56, M62 | Open | Proposed |
-| M67 | [Complete localization and accessibility](docs/11-product-milestones.md#m67) | Across all work | M47, M39, reviewers for each language | feat/m67-languages-accessibility | Main journeys ready for review. Other owner screens and native-speaker review remain |
+| M67 | [Complete localization and accessibility](docs/11-product-milestones.md#m67) | Across all work | M47, M39, reviewers for each language | feat/m67-languages-accessibility | Buyer pages and all owner screens ready for review. Native-speaker and screen-reader review remain |
 | M68 | [Batch reminder planning and optimize prediction replay](docs/12-performance-plan.md#m68) | Start now | M9, M54 for replay only | Open | Proposed |
 | M69 | [Test 10,000 to 100,000 invoices](docs/12-performance-plan.md#m69) | Start fixtures now | M68 for comparison, M62 for monitoring handoff | Open | Proposed |
 | M70 | [Compare Rust with optimized TypeScript](docs/12-performance-plan.md#m70) | Conditional | M69 identifies a CPU bottleneck | Open | Proposed |

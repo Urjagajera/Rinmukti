@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { describeDelivery, describeEvent, localize, MESSAGES, scoreLatePayment, type Lang } from "../src";
+import { creditProfile, describeDelivery, describeEvent, localize, MESSAGES, scoreLatePayment, type Lang } from "../src";
 
 const LANGUAGES: Lang[] = ["hi", "gu"];
 const SCRIPT = { hi: /[\u0900-\u097F]/, gu: /[\u0A80-\u0AFF]/ } as Record<Lang, RegExp>;
@@ -12,18 +12,34 @@ const translated = (text: string) => { for (const l of LANGUAGES) {
 } };
 
 it("every sentence a rule can refuse with has Hindi and Gujarati text", () => {
-  // The dispute and installment files also have sentences for the owner's own pages, which are still in English (README, M67).
-  const owner = /This dispute is unavailable|Choose a proof type|file is already attached|request is unavailable|Decline and request|payment link not found|nothing to pay|different bills|add up to|same buyer|Choose each bill once|statement/;
+  // Never shown to a person: replies to payment providers and calls to a function that has no screen.
+  const internal = /^(payment link not found|nothing to pay)$/;
   let checked = 0;
-  for (const file of ["db/src/invoicePayments", "db/src/promises", "db/src/installments", "db/src/disputes", "db/src/ownerBills", "db/src/offlinePayments", "db/src/deliveries", "api/src/readTable", "api/src/scan"]) {
+  for (const file of ["db/src/invoicePayments", "db/src/promises", "db/src/installments", "db/src/disputes", "db/src/ownerBills", "db/src/offlinePayments", "db/src/deliveries", "db/src/accounts", "db/src/briefing", "db/src/buyerAccess", "db/src/buyerProfile", "db/src/cash", "db/src/credit", "db/src/email", "db/src/invites", "db/src/members", "db/src/owner", "db/src/paymentLinks", "db/src/recovery", "db/src/setup", "db/src/signIns", "db/src/statements", "db/src/voice", "db/src/whatsapp", "api/src/ownerRoutes", "api/src/readTable", "api/src/scan"]) {
     const source = readFileSync(new URL(`../../${file}.ts`, import.meta.url), "utf8");
-    for (const [, , text] of source.matchAll(/new (?:RuleError|PaymentError)\(\s*(["`])((?:(?!\1).)+)\1/g)) {
-      if (owner.test(text!)) continue;
+    for (const [, , text] of source.matchAll(/new (?:RuleError|PaymentError|NotFoundError)\(\s*(["`])((?:(?!\1).)+)\1/g)) {
+      if (internal.test(text!)) continue;
       translated(text!.replace(/\$\{[^}]*\}/g, "7"));
       checked++;
     }
   }
-  expect(checked).toBeGreaterThan(40);
+  expect(checked).toBeGreaterThan(100);
+});
+
+it("credit warnings, setup rules and connection states have Hindi and Gujarati text", () => {
+  const bill = (lateness: number, amount = 100_00) => ({ bill: "A", amount, paid: "2026-12-01", lateness });
+  for (const history of [[], [9, 9, 9, 0, 0, 0].map((d) => bill(d))]) {
+    const c = creditProfile({ history, oldestDays: history.length * 10, brokenDates: 2, disputed: 100, outstanding: 9_000_000, overdue: 0, ownerLimit: 1 } as unknown as Parameters<typeof creditProfile>[0]);
+    for (const text of [...c.warnings, ...c.factors.map((f) => f.label)]) translated(text);
+  }
+  // Every sentence written out in these files, with a number where the code puts a value.
+  let checked = 0;
+  for (const [file, wanted] of [["api/src/integrations", /row\("\w+", "\w+", (["`])((?:(?!\1).)+)\1/g], ["core/src/setup", /why: (["`])((?:(?!\1).)+)\1/g]] as const)
+    for (const [, , text] of readFileSync(new URL(`../../${file}.ts`, import.meta.url), "utf8").matchAll(wanted)) {
+      const filled = text!.replace("${mode}", "Razorpay live mode.").replace("${who}", "").replace("${what}", "Reminders and daily briefings").replace(/\$\{config[^`]*?\} may/, "Groq may").replace(/\$\{legal.*$/, "").replace(/\$\{[^}]*\}/g, "7");
+      translated(filled); checked++;
+    }
+  expect(checked).toBeGreaterThan(20);
 });
 
 it("every reason an upload can give has Hindi and Gujarati text", () => {
@@ -61,5 +77,14 @@ it("leaves English, unknown text and names alone", () => {
   expect(localize("is empty", "en")).toBe("is empty");
   expect(localize("Something new", "hi")).toBe("Something new");
   expect(localize("Bill INV-7 is already settled.", "hi")).toBe("बिल INV-7 पहले ही चुकता है।");
+  expect(localize("Compared with your ₹0 minimum at the end of each day through 2027-01-23. Only recorded bills and scheduled expenses are included.", "hi")).toBe("2027-01-23 तक हर दिन के अंत में आपके न्यूनतम ₹0 से तुलना। सिर्फ़ दर्ज बिल और तय खर्चे शामिल हैं।");
+  expect(localize("Mehta Pvt. Ltd. has no unpaid bill.", "gu")).toBe("Mehta Pvt. Ltd. નું કોઈ બિલ બાકી નથી.");
   expect(new Set(MESSAGES.map(([en]) => en)).size).toBe(MESSAGES.length);
+});
+
+it("does little work on a crafted address", () => {
+  const bad = ["a. ".repeat(5000), "a. ".repeat(190), "a; ".repeat(190), "Bill ".repeat(119), `${"Bill date: ".repeat(50)}x`, "is on 1 rows ".repeat(45), "Due ".repeat(149), "a · ".repeat(149), "Email, ".repeat(85), "9 bills ".repeat(74), `${"To pay by ".repeat(59)}x`];
+  const start = performance.now();
+  for (const text of bad) for (const l of LANGUAGES) localize(text, l);
+  expect(performance.now() - start).toBeLessThan(500);
 });

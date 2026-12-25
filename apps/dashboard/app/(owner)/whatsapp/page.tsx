@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import { Only } from "@/components/Only";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { revalidatePath } from "next/cache";
@@ -19,6 +20,7 @@ async function optIn(code: string) {
   return "";
 }
 export default async function WhatsAppPage({ searchParams }: { searchParams: Promise<{ invoice?: string }> }) {
+  const { t } = await getLabels();
   const { invoice } = await searchParams;
   const id = Number(invoice);
   const data = await ownerGet<Desk>(
@@ -29,18 +31,12 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
     <>
       <div className="topbar">
         <div>
-          <h1>WhatsApp agent</h1>
-          <p className="sub">Simulation only · No messages leave Rinmukti</p>
+          <h1>{t("WhatsApp agent")}</h1>
+          <p className="sub">{t("Simulation only · No messages leave Rinmukti")}</p>
         </div>
       </div>
-      <p className="banner">
-        Use fictional buyers. Conversations, consent, confirmed dates and STOP requests are saved for this business.
-      </p>
-      {bill ? (
-        <Only may="collect" locked><Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} /></Only>
-      ) : (
-        <div className="card">No open bills or conversations yet.</div>
-      )}
+      <p className="banner">{t("Use fictional buyers. Conversations, consent, confirmed dates and STOP requests are saved for this business.")}</p>
+      {bill ? (<Only may="collect" locked><Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} /></Only>) : (<div className="card">{t("No open bills or conversations yet.")}</div>)}
     </>
   );
 }

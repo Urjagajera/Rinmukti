@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -17,6 +18,7 @@ async function mark(fd: FormData) {
 }
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { lang, t, say } = await getLabels();
   const [n, { error }] = await Promise.all([ownerGet<Notices>("/api/owner/notices"), searchParams]);
   const calls = await mayI("collect");
   const unread = n.items.filter((i) => !i.read);
@@ -25,33 +27,33 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     {items.map((i) => <li key={i.key} className={i.read ? "read" : undefined}>
       <Icon name={AGENDA[i.kind].icon} size={17}/>
       <Link href={AGENDA[i.kind].href(i, calls)}>
-        <strong>{agendaLabel(i, n.today)} · {i.buyerName}</strong>
+        <strong>{say(agendaLabel(i, n.today))} · {i.buyerName}</strong>
         <span className="hint">{i.invoiceNumber} · {inr(i.amount)}</span>
       </Link>
-      <span className={i.date < n.today && i.kind !== "dispute" ? "late-tag" : "come-tag"}>{i.date === n.today ? "Today" : day(i.date)}{i.time && `, ${i.time}`}</span>
+      <span className={i.date < n.today && i.kind !== "dispute" ? "late-tag" : "come-tag"}>{i.date === n.today ? t("Today") : day(i.date, lang)}{i.time && `, ${i.time}`}</span>
       <form action={mark}>
         <input type="hidden" name="key" value={i.key}/><input type="hidden" name="read" value={String(!i.read)}/>
-        <button className="ghost" type="submit" aria-label={`Mark ${i.invoiceNumber} ${agendaLabel(i, n.today).toLowerCase()} as ${i.read ? "unread" : "read"}`}>{i.read ? "Mark unread" : "Mark read"}</button>
+        <button className="ghost" type="submit" aria-label={t(i.read ? "Mark {invoiceNumber} {label} as unread" : "Mark {invoiceNumber} {label} as read", { invoiceNumber: i.invoiceNumber, label: say(agendaLabel(i, n.today)) })}>{i.read ? t("Mark unread") : t("Mark read")}</button>
       </form>
     </li>)}
   </ul>;
   return (
     <>
       <div className="topbar">
-        <div><h1>Notifications</h1>
-          <p className="sub">Overdue, open disputes and the next 7 days. Marking as read sends nothing to buyers.</p></div>
+        <div><h1>{t("Notifications")}</h1>
+          <p className="sub">{t("Overdue, open disputes and the next 7 days. Marking as read sends nothing to buyers.")}</p></div>
         <div className="quick">
-          <Link className="button ghost" href="/calendar"><Icon name="calendar"/>Calendar</Link>
+          <Link className="button ghost" href="/calendar"><Icon name="calendar"/>{t("Calendar")}</Link>
           {unread.length > 0 && <form action={mark}>
             {unread.slice(0, 1000).map((i) => <input key={i.key} type="hidden" name="key" value={i.key}/>)}
             <input type="hidden" name="read" value="true"/>
-            <button type="submit">Mark all as read</button>
+            <button type="submit">{t("Mark all as read")}</button>
           </form>}
         </div>
       </div>
-      {error && <div role="alert" className="banner critical">That was not saved. Try again.</div>}
-      {unread.length ? list(unread) : <p>You are up to date.</p>}
-      {read.length > 0 && <details><summary>Already read ({read.length})</summary>{list(read)}</details>}
+      {error && <div role="alert" className="banner critical">{t("That was not saved. Try again.")}</div>}
+      {unread.length ? list(unread) : <p>{t("You are up to date.")}</p>}
+      {read.length > 0 && <details><summary>{t("Already read ({n})", { n: read.length })}</summary>{list(read)}</details>}
     </>
   );
 }

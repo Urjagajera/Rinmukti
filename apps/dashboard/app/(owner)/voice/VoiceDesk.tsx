@@ -1,4 +1,5 @@
 "use client";
+import { useLabels } from "@/components/LabelsProvider";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { labels, predict, type Lang, type Outcome } from "@/lib/voice";
 import styles from "./voice.module.css";
@@ -77,13 +78,14 @@ type SpeechWindow = Window & {
 };
 
 export default function VoiceDesk({ data, update }: { data: Desk; update: (body: unknown) => Promise<string> }) {
+  const { lang, t, say } = useLabels();
   const [busy, start] = useTransition();
   const [message, setMessage] = useState("");
   const [speech, setSpeech] = useState(false);
   const [live, setLive] = useState(false);
   const [billId, setBillId] = useState("");
   const [offset, setOffset] = useState("3");
-  const [lang, setLang] = useState<Lang>("en");
+  const [voiceLang, setLang] = useState<Lang>("en");
   const [selected, setSelected] = useState<Call | null>(null);
   const [reply, setReply] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -92,7 +94,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
   const [listening, setListening] = useState(false);
   const mic = useRef<SpeechInput | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const lines = copy[lang];
+  const lines = copy[voiceLang];
   useEffect(
     () => () => {
       mic.current?.abort();
@@ -119,33 +121,33 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
         const error = await update(body);
         setMessage(error || ok);
         if (!error) {
-          reset(null, lang);
+          reset(null, voiceLang);
           setBillId("");
           setLive(false);
           setSpeech(false);
         }
       } catch {
-        setMessage("Could not confirm the change. Refresh before trying again.");
+        setMessage(t("Could not confirm the change. Refresh before trying again."));
       }
     });
   }
-  function say(text: string) {
+  function speak(text: string) {
     const engine = window.speechSynthesis;
     if (!engine) {
-      setAudio("Speech unavailable. Read the prompt below.");
+      setAudio(t("Speech unavailable. Read the prompt below."));
       return;
     }
     engine.cancel();
     const line = new SpeechSynthesisUtterance(text);
-    line.lang = lang + "-IN";
-    const voice = engine.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+    line.lang = voiceLang + "-IN";
+    const voice = engine.getVoices().find((v) => v.lang.toLowerCase().startsWith(voiceLang));
     if (voice) line.voice = voice;
-    else if (lang !== "en") {
-      setAudio("No matching voice installed. Use the written prompt.");
+    else if (voiceLang !== "en") {
+      setAudio(t("No matching voice installed. Use the written prompt."));
       return;
     }
     line.onerror = (e) => {
-      if (!["interrupted", "canceled"].includes(e.error)) setAudio("Playback failed. Use the written prompt.");
+      if (!["interrupted", "canceled"].includes(e.error)) setAudio(t("Playback failed. Use the written prompt."));
     };
     setAudio("");
     engine.speak(line);
@@ -154,13 +156,13 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
     const w = window as SpeechWindow;
     const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Recognition) {
-      setAudio("Speech recognition unavailable. Type a reply instead.");
+      setAudio(t("Speech recognition unavailable. Type a reply instead."));
       return;
     }
     window.speechSynthesis?.cancel();
     const input = new Recognition();
     mic.current = input;
-    input.lang = lang + "-IN";
+    input.lang = voiceLang + "-IN";
     input.onresult = (e) => {
       if (mic.current === input) {
         setReply(e.results[0]?.[0]?.transcript ?? "");
@@ -168,7 +170,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
       }
     };
     input.onerror = () => {
-      if (mic.current === input) setAudio("Couldn’t hear a reply. Try typing instead.");
+      if (mic.current === input) setAudio(t("Couldn’t hear a reply. Try typing instead."));
     };
     input.onend = () => {
       if (mic.current === input) setListening(false);
@@ -179,7 +181,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
       input.start();
     } catch {
       setListening(false);
-      setAudio("Could not start microphone. Type instead.");
+      setAudio(t("Could not start microphone. Type instead."));
     }
   }
   const sample = {
@@ -187,33 +189,29 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
     hi: "आपका दो हज़ार रुपये का नमूना बिल तीन दिन में देय है। ",
     gu: "તમારા બે હજાર રૂપિયાના નમૂના બિલની ચુકવણી ત્રણ દિવસમાં કરવાની છે. ",
   };
-  const question = (selected ? "" : sample[lang]) + lines.question;
+  const question = (selected ? "" : sample[voiceLang]) + lines.question;
   const prompt = confirmed ? question : lines.intro;
   const suggest = (value: Outcome) => {
     setOutcome(value);
-    if (value !== "no_answer" && value !== "cancel") say(lines[value]);
+    if (value !== "no_answer" && value !== "cancel") speak(lines[value]);
   };
   return (
     <>
       <div className="topbar">
         <div>
-          <h1>Voice agent</h1>
-          <p className="sub">{data.twilio ? "Twilio enabled" : "Browser simulation"} · All times IST</p>
+          <h1>{t("Voice agent")}</h1>
+          <p className="sub">{t(data.twilio ? "Twilio enabled · All times IST" : "Browser simulation · All times IST")}</p>
         </div>
         <button disabled={busy} onClick={() => submit({ action: "run" }, "Checked due voice reminders.")}>
-          {data.twilio ? "Run due calls, including live" : "Check due calls"}
+          {data.twilio ? t("Run due calls, including live") : t("Check due calls")}
         </button>
       </div>
       <p className={styles.note}>
-        {data.twilio
-          ? "Live reminders call approved numbers and use Twilio credit. Practice calls and simulations stay local."
-          : "No phone numbers are dialled. The scheduler records simulated attempts. Review a reply to log its outcome."}
+        {data.twilio ? t("Live reminders call approved numbers and use Twilio credit. Practice calls and simulations stay local.") : t("No phone numbers are dialled. The scheduler records simulated attempts. Review a reply to log its outcome.")}
       </p>
-      {message && (
-        <div className="banner" role="status">
-          {message}
-        </div>
-      )}
+      {message && (<div className="banner" role="status">
+          {say(message)}
+        </div>)}
       <div className={styles.grid}>
         <form
           className={"card " + styles.stack}
@@ -236,162 +234,96 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
             );
           }}
         >
-          <h2>Schedule a reminder</h2>
-          {data.bills.length ? (
-            <>
-              <label>
-                Open bill
-                <select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); setSpeech(false); }}>
-                  <option value="" disabled>
-                    Choose a buyer and bill
-                  </option>
-                  {data.bills.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} · {b.bill} · due {b.due}
-                    </option>
-                  ))}
+          <h2>{t("Schedule a reminder")}</h2>
+          {data.bills.length ? (<>
+              <label>{t("Open bill")}<select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); setSpeech(false); }}>
+                  <option value="" disabled>{t("Choose a buyer and bill")}</option>
+                  {data.bills.map((b) => (<option key={b.id} value={b.id}>{t("{name} · {bill} · due {due}", { name: b.name, bill: b.bill, due: b.due })}</option>))}
                 </select>
               </label>
-              <label>
-                When
-                <select value={offset} onChange={(e) => setOffset(e.target.value)}>
-                  <option value="3">3 days before due date</option>
-                  <option value="2">2 days before due date</option>
-                  <option value="">Custom date</option>
+              <label>{t("When")}<select value={offset} onChange={(e) => setOffset(e.target.value)}>
+                  <option value="3">{t("3 days before due date")}</option>
+                  <option value="2">{t("2 days before due date")}</option>
+                  <option value="">{t("Custom date")}</option>
                 </select>
               </label>
-              {!offset && (
-                <label>
-                  Call date
-                  <input name="date" type="date" required />
-                </label>
-              )}
+              {!offset && (<label>{t("Call date")}<input name="date" type="date" required />
+                </label>)}
               <div className={styles.row}>
-                <label>
-                  Time
-                  <input type="time" name="time" defaultValue="11:00" required />
+                <label>{t("Time")}<input type="time" name="time" defaultValue="11:00" required />
                 </label>
-                <label>
-                  Language<select name="lang">{languages}</select>
+                <label>{t("Language")}<select name="lang">{languages}</select>
                 </label>
               </div>
-              {data.twilio && (
-                <label style={{ display: "block" }}>
-                  <input type="checkbox" checked={live} onChange={e => { setLive(e.target.checked); setSpeech(false); }} /> Place a real call with Twilio
-                </label>
-              )}
-              {live && data.speechEnabled && (
-                <label style={{ display: "block" }}>
-                  <input type="checkbox" checked={speech} onChange={e => setSpeech(e.target.checked)} /> Offer spoken replies
-                </label>
-              )}
-              {live && speech && <p className={styles.note}>The buyer can press 3 to allow Twilio transcription. Two speech turns cost extra. Confirmed replies go to Calls for review.</p>}
-              {live && <p className={styles.note}>The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.</p>}
+              {data.twilio && (<label style={{ display: "block" }}>
+                  <input type="checkbox" checked={live} onChange={e => { setLive(e.target.checked); setSpeech(false); }} />{" "}{t("Place a real call with Twilio")}</label>)}
+              {live && data.speechEnabled && (<label style={{ display: "block" }}>
+                  <input type="checkbox" checked={speech} onChange={e => setSpeech(e.target.checked)} />{" "}{t("Offer spoken replies")}</label>)}
+              {live && speech && <p className={styles.note}>{t("The buyer can press 3 to allow Twilio transcription. Two speech turns cost extra. Confirmed replies go to Calls for review.")}</p>}
+              {live && <p className={styles.note}>{t("The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.")}</p>}
               <label style={{ display: "block" }}>
-                <input type="checkbox" key={billId + live + speech} name="consent" required /> This buyer agreed to voice reminders.
-              </label>
-              <button disabled={busy}>{live ? "Schedule live Twilio call" : "Schedule simulated call"}</button>
-            </>
-          ) : (
-            <p>No eligible bills. Check buyer contact details and existing reminders.</p>
-          )}
-          <p className={styles.note}>
-            The next scheduler run checks working hours, contact limits and payment status. Ineligible calls are skipped
-            or deferred.
-          </p>
+                <input type="checkbox" key={billId + live + speech} name="consent" required />{" "}{t("This buyer agreed to voice reminders.")}</label>
+              <button disabled={busy}>{live ? t("Schedule live Twilio call") : t("Schedule simulated call")}</button>
+            </>) : (<p>{t("No eligible bills. Check buyer contact details and existing reminders.")}</p>)}
+          <p className={styles.note}>{t("The next scheduler run checks working hours, contact limits and payment status. Ineligible calls are skipped or deferred.")}</p>
         </form>
         <div ref={panel} className={"card " + styles.stack}>
           <div className={styles.row}>
-            <h2>{selected ? "Review reply" : "Practice call"}</h2>
-            {selected && (
-              <button className="ghost" onClick={() => reset(null, lang)}>
-                Exit review
-              </button>
-            )}
+            <h2>{selected ? t("Review reply") : t("Practice call")}</h2>
+            {selected && (<button className="ghost" onClick={() => reset(null, voiceLang)}>{t("Exit review")}</button>)}
           </div>
-          {selected ? (
-            <strong>
+          {selected ? (<strong>
               {selected.name} · {selected.bill}
-            </strong>
-          ) : (
-            <label>
-              Practice language
-              <select value={lang} onChange={(e) => reset(null, e.target.value as Lang)}>
+            </strong>) : (<label>{t("Practice language")}<select value={voiceLang} onChange={(e) => reset(null, e.target.value as Lang)}>
                 {languages}
               </select>
-            </label>
-          )}
-          <p className={styles.bubble} lang={lang}>
+            </label>)}
+          <p className={styles.bubble} lang={voiceLang}>
             {prompt}
           </p>
           <div className={styles.row}>
-            <button disabled={listening} onClick={() => say(prompt)}>
-              Play prompt
-            </button>
-            {!confirmed && (
-              <button
+            <button disabled={listening} onClick={() => speak(prompt)}>{t("Play prompt")}</button>
+            {!confirmed && (<button
                 className="ghost"
                 onClick={() => {
                   setConfirmed(true);
-                  say(question);
+                  speak(question);
                 }}
-              >
-                Simulate verified buyer
-              </button>
-            )}
+              >{t("Simulate verified buyer")}</button>)}
           </div>
-          {confirmed && (
-            <>
-              <label>
-                Buyer reply
-                <input
+          {confirmed && (<>
+              <label>{t("Buyer reply")}<input
                   value={reply}
                   maxLength={300}
                   onChange={(e) => {
                     setReply(e.target.value);
                     setOutcome(null);
                   }}
-                  placeholder="Try “Call me tomorrow”"
+                  placeholder={t("Try “Call me tomorrow”")}
                 />
               </label>
               <div className={styles.row}>
                 <button className="ghost" onClick={() => (listening ? mic.current?.abort() : listen())}>
-                  {listening ? "Stop listening" : "Use microphone"}
+                  {listening ? t("Stop listening") : t("Use microphone")}
                 </button>
-                <button disabled={!reply.trim() || listening} onClick={() => suggest(predict(reply))}>
-                  Hear response
-                </button>
+                <button disabled={!reply.trim() || listening} onClick={() => suggest(predict(reply))}>{t("Hear response")}</button>
               </div>
-              <p className={styles.note}>
-                Use fictional replies. Your browser may process speech online. Rinmukti saves no audio or transcript.
-              </p>
-            </>
-          )}
+              <p className={styles.note}>{t("Use fictional replies. Your browser may process speech online. Rinmukti saves no audio or transcript.")}</p>
+            </>)}
           {audio && <p role="status">{audio}</p>}
-          {(confirmed || selected) && (
-            <label>
-              Review outcome
-              <select value={outcome ?? ""} onChange={(e) => suggest(e.target.value as Outcome)}>
-                <option disabled value="">
-                  Select an outcome
-                </option>
+          {(confirmed || selected) && (<label>{t("Review outcome")}<select value={outcome ?? ""} onChange={(e) => suggest(e.target.value as Outcome)}>
+                <option disabled value="">{t("Select an outcome")}</option>
                 {Object.entries(labels)
                   .filter(([k]) => k !== "cancel" && (confirmed || ["stop", "no_answer", "human"].includes(k)))
-                  .map(([k, v]) => (
-                    <option value={k} key={k}>
-                      {v}
-                    </option>
-                  ))}
+                  .map(([k, v]) => (<option value={k} key={k}>
+                      {say(v)}
+                    </option>))}
               </select>
-            </label>
-          )}
-          {outcome && outcome !== "no_answer" && outcome !== "cancel" && (
-            <p className={styles.bubble} aria-live="polite" lang={lang}>
+            </label>)}
+          {outcome && outcome !== "no_answer" && outcome !== "cancel" && (<p className={styles.bubble} aria-live="polite" lang={voiceLang}>
               {lines[outcome]}
-            </p>
-          )}
-          {selected && outcome ? (
-            <form
+            </p>)}
+          {selected && outcome ? (<form
               className={styles.stack}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -406,72 +338,47 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                 );
               }}
             >
-              {outcome === "callback" && (
-                <label>
-                  Confirm callback time (IST)
-                  <input type="datetime-local" name="callback" required />
-                </label>
-              )}
+              {outcome === "callback" && (<label>{t("Confirm callback time (IST)")}<input type="datetime-local" name="callback" required />
+                </label>)}
               <p className={styles.note}>
-                {outcome === "stop"
-                  ? "Saving blocks future voice calls for this buyer."
-                  : "Only callbacks are rescheduled. Review payments, promises and disputes separately."}
+                {outcome === "stop" ? t("Saving blocks future voice calls for this buyer.") : t("Only callbacks are rescheduled. Review payments, promises and disputes separately.")}
               </p>
-              <button disabled={busy}>Save outcome</button>
-            </form>
-          ) : (
-            !selected && (
-              <div className={styles.row}>
-                <button className="ghost" onClick={() => reset(null, lang)}>
-                  Reset practice
-                </button>
-                <span className={styles.note}>Practice is never saved.</span>
-              </div>
-            )
-          )}
+              <button disabled={busy}>{t("Save outcome")}</button>
+            </form>) : (!selected && (<div className={styles.row}>
+                <button className="ghost" onClick={() => reset(null, voiceLang)}>{t("Reset practice")}</button>
+                <span className={styles.note}>{t("Practice is never saved.")}</span>
+              </div>))}
         </div>
       </div>
       <section className="card">
-        <h2>Queue and call history</h2>
-        {!data.history.length && (
-          <p className={styles.note}>Scheduled reminders and callback requests will appear here.</p>
-        )}
-        {data.history.map((c) => (
-          <div key={c.id} className={styles.entry}>
+        <h2>{t("Queue and call history")}</h2>
+        {!data.history.length && (<p className={styles.note}>{t("Scheduled reminders and callback requests will appear here.")}</p>)}
+        {data.history.map((c) => (<div key={c.id} className={styles.entry}>
             <div>
               <strong>
                 {c.name} · {c.bill}
               </strong>
               <div>
-                {stamp(c.attempted ?? c.scheduled)} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && (c.speech ? "Twilio voice · " : "Twilio keypad · ")}{describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).label}
+                {say(stamp(c.attempted ?? c.scheduled))} · {c.lang.toUpperCase()} · {c.delivery === "twilio" && `${c.speech ? t("Twilio voice") : t("Twilio keypad")} · `}{say(describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).label)}
               </div>
               <div className={styles.note}>
-                {c.outcome === "acknowledged" ? "Reminder acknowledged" : c.outcome ? labels[c.outcome] : ended(c) ? describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).next : c.reason}
-                {c.outcome && c.delivery === "twilio" && c.reason && !ended(c) && " · " + c.reason}
-                {c.callback && " · " + stamp(c.callback)}
+                {c.outcome === "acknowledged" ? t("Reminder acknowledged") : c.outcome ? say(labels[c.outcome]) : ended(c) ? say(describeDelivery({ kind: "call", state: callState(c.state, c.reason) }).next ?? "") : c.reason && say(c.reason)}
+                {c.outcome && c.delivery === "twilio" && c.reason && !ended(c) && " · " + say(c.reason)}
+                {c.callback && " · " + say(stamp(c.callback))}
               </div>
             </div>
-            {c.state === "scheduled" && (
-              <button
+            {c.state === "scheduled" && (<button
                 disabled={busy}
                 className="ghost"
                 onClick={() => submit({ action: "finish", outcome: "cancel", id: c.id }, "Schedule cancelled.")}
-              >
-                Cancel
-              </button>
-            )}
-            {c.state === "simulated" && (
-              <button
+              >{t("Cancel")}</button>)}
+            {c.state === "simulated" && (<button
                 onClick={() => {
                   reset(c, c.lang);
                   panel.current?.scrollIntoView({ block: "center" });
                 }}
-              >
-                Review reply
-              </button>
-            )}
-          </div>
-        ))}
+              >{t("Review reply")}</button>)}
+          </div>))}
       </section>
     </>
   );

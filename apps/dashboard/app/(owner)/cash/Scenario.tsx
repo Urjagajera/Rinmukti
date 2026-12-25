@@ -1,4 +1,5 @@
 "use client";
+import { useLabels } from "@/components/LabelsProvider";
 import { useState } from "react";
 import Link from "next/link";
 import { BalanceChart } from "@/components/BalanceChart";
@@ -15,6 +16,7 @@ const date = (s: string) =>
   new Date(s + "T00:00:00Z").toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
 
 export default function Scenario({ data }: { data: CashWindow & { received30: number } }) {
+  const { t, say } = useLabels();
   const [delay, setDelay] = useState(7);
   const [target, setTarget] = useState("all");
   const buyers = [...new Map(data.receipts.map((r) => [r.code, r.buyer]))].sort((a, b) => a[1].localeCompare(b[1]));
@@ -25,7 +27,7 @@ export default function Scenario({ data }: { data: CashWindow & { received30: nu
   const chart = expected.days.map((d, i) => ({ date: d.date, expected: d.balance, careful: delayed.days[i]!.balance }));
   const shifted = ledger.filter((r) => r.date !== r.delayedOn);
   const first = (s: typeof expected) =>
-    s.first ? `${date(s.first.date)} · ${money(s.first.gap)} short` : "No shortfall";
+    s.first ? t("{date} · {gap} short", { date: date(s.first.date), gap: money(s.first.gap) }) : t("No shortfall");
   const rows = [
     ["First shortfall", first(expected), first(delayed)],
     ["Largest shortfall", money(expected.worst.gap), money(delayed.worst.gap)],
@@ -33,41 +35,30 @@ export default function Scenario({ data }: { data: CashWindow & { received30: nu
     ["Closing balance", money(expected.end), money(delayed.end)],
   ];
   return (
-    <section className={"card " + css.box} aria-label="30-day payment delay scenario">
+    <section className={"card " + css.box} aria-label={t("30-day payment delay scenario")}>
       <div>
-        <h2>What if buyers pay late?</h2>
-        <p className="sub">
-          30 days · {date(data.today)} – {date(data.until)} · End-of-day balances
-        </p>
+        <h2>{t("What if buyers pay late?")}</h2>
+        <p className="sub">{t("30 days · {today} – {until} · End-of-day balances", { today: date(data.today), until: date(data.until) })}</p>
       </div>
       <div className={css.numbers}>
-        <div>
-          Received in past 30 days<strong>{money(data.received30)}</strong>
+        <div>{t("Received in past 30 days")}<strong>{money(data.received30)}</strong>
         </div>
-        <div>
-          Opening balance<strong>{money(data.startBalance)}</strong>
+        <div>{t("Opening balance")}<strong>{money(data.startBalance)}</strong>
         </div>
-        <div>
-          Payments going out<strong>{money(outgoing)}</strong>
+        <div>{t("Payments going out")}<strong>{money(outgoing)}</strong>
         </div>
       </div>
       <div className={css.controls}>
-        <label>
-          Delay payments from
-          <select value={current} onChange={(e) => setTarget(e.target.value)}>
-            <option value="all">All buyers</option>
-            <option value="high">High-risk bills only</option>
-            {buyers.map(([code, name]) => (
-              <option key={code} value={"buyer:" + code}>
+        <label>{t("Delay payments from")}<select value={current} onChange={(e) => setTarget(e.target.value)}>
+            <option value="all">{t("All buyers")}</option>
+            <option value="high">{t("High-risk bills only")}</option>
+            {buyers.map(([code, name]) => (<option key={code} value={"buyer:" + code}>
                 {name} · {code}
-              </option>
-            ))}
+              </option>))}
           </select>
         </label>
-        <label>
-          Delay by {delay} {delay === 1 ? "day" : "days"}
-          <input
-            aria-label="Delay in days"
+        <label>{t(delay === 1 ? "Delay by {delay} day" : "Delay by {delay} days", { delay })}<input
+            aria-label={t("Delay in days")}
             type="range"
             min="0"
             max="30"
@@ -81,102 +72,83 @@ export default function Scenario({ data }: { data: CashWindow & { received30: nu
             setDelay(7);
             setTarget("all");
           }}
-        >
-          Reset
-        </button>
+        >{t("Reset")}</button>
       </div>
       <div className={css.callout} role="status">
         <strong>
-          {delayed.first
-            ? `On ${date(delayed.first.date)}, cash falls ${money(delayed.first.gap)} below your ${money(data.keepAtLeast)} minimum.`
-            : `Cash stays at or above ${money(data.keepAtLeast)} for all 30 days.`}
+          {delayed.first ? t("On {date}, cash falls {gap} below your {keepAtLeast} minimum.", { date: date(delayed.first.date), gap: money(delayed.first.gap), keepAtLeast: money(data.keepAtLeast) }) : t("Cash stays at or above {keepAtLeast} for all 30 days.", { keepAtLeast: money(data.keepAtLeast) })}
         </strong>
         <div>
-          {!ledger.length
-            ? "No dated receipts in this period."
-            : !shifted.length
-              ? "No receipts shifted."
-              : pushedOut > 0
-                ? `${money(pushedOut)} moves beyond ${date(data.until)}.`
-                : "All delayed receipts still arrive within 30 days."}
+          {!ledger.length ? t("No dated receipts in this period.") : !shifted.length ? t("No receipts shifted.") : pushedOut > 0 ? t("{pushedOut} moves beyond {until}.", { pushedOut: money(pushedOut), until: date(data.until) }) : t("All delayed receipts still arrive within 30 days.")}
         </div>
       </div>
       <div className={css.summary}>
         <span />
-        <strong>Expected</strong>
-        <strong>With delay</strong>
+        <strong>{t("Expected")}</strong>
+        <strong>{t("With delay")}</strong>
         {rows.flatMap(([label, a, b]) => [
-          <span key={label}>{label}</span>,
+          <span key={label}>{say(label as string)}</span>,
           <span key={label + "a"}>{a}</span>,
           <span key={label + "b"}>{b}</span>,
         ])}
       </div>
-      <BalanceChart days={chart} keepAtLeast={data.keepAtLeast} comparisonLabel={`Delayed by ${delay} days`} />
-      <p className="hint">
-        Only expected receipts move. Past receipts are shown for reference and are not added again. The preview changes
-        no bills or commitments.
-      </p>
+      <BalanceChart days={chart} keepAtLeast={data.keepAtLeast} comparisonLabel={t("Delayed by {n} days", { n: delay })} />
+      <p className="hint">{t("Only expected receipts move. Past receipts are shown for reference and are not added again. The preview changes no bills or commitments.")}</p>
       <details>
-        <summary>Expected receipts ({ledger.length})</summary>
+        <summary>{t("Expected receipts ({n})", { n: ledger.length })}</summary>
         <div className="scroll-x">
           <table>
             <thead>
               <tr>
-                <th>Buyer and bill</th>
-                <th>Source</th>
-                <th>Expected</th>
-                <th>With delay</th>
-                <th className="num">Amount</th>
+                <th>{t("Buyer and bill")}</th>
+                <th>{t("Source")}</th>
+                <th>{t("Expected")}</th>
+                <th>{t("With delay")}</th>
+                <th className="num">{t("Amount")}</th>
               </tr>
             </thead>
             <tbody>
-              {ledger.map((r) => (
-                <tr key={r.invoice + r.date}>
+              {ledger.map((r) => (<tr key={r.invoice + r.date}>
                   <td>
                     <Link href={"/receivables?buyer=" + encodeURIComponent(r.code)}>{r.buyer}</Link>
                     <div className="hint">{r.invoice}</div>
                   </td>
                   <td>
-                    {r.source}
-                    {r.high && <div className="hint">High risk</div>}
+                    {say(r.source)}
+                    {r.high && <div className="hint">{t("High risk")}</div>}
                   </td>
-                  <td>{date(r.date)}</td>
+                  <td>{say(date(r.date))}</td>
                   <td>
-                    {date(r.delayedOn)}
-                    {r.delayedOn > data.until && <div className="hint">Outside window</div>}
+                    {say(date(r.delayedOn))}
+                    {r.delayedOn > data.until && <div className="hint">{t("Outside window")}</div>}
                   </td>
                   <td className="num">{money(r.amount)}</td>
-                </tr>
-              ))}
+                </tr>))}
             </tbody>
           </table>
         </div>
       </details>
       <details>
-        <summary>Daily cash movements</summary>
+        <summary>{t("Daily cash movements")}</summary>
         <div className="scroll-x">
           <table>
             <thead>
               <tr>
-                <th>Date</th>
-                {["Expected in", "Delayed in", "Out", "Expected balance", "Delayed balance"].map((h) => (
-                  <th key={h} className="num">
-                    {h}
-                  </th>
-                ))}
+                <th>{t("Date")}</th>
+                {["Expected in", "Delayed in", "Out", "Expected balance", "Delayed balance"].map((h) => (<th key={h} className="num">
+                    {say(h)}
+                  </th>))}
               </tr>
             </thead>
             <tbody>
-              {expected.days.map((d, i) => (
-                <tr key={d.date}>
-                  <td>{date(d.date)}</td>
+              {expected.days.map((d, i) => (<tr key={d.date}>
+                  <td>{say(date(d.date))}</td>
                   <td className="num">{money(d.incoming)}</td>
                   <td className="num">{money(delayed.days[i]!.incoming)}</td>
                   <td className="num">{money(data.out[i]!)}</td>
                   <td className="num">{money(d.balance)}</td>
                   <td className="num">{money(delayed.days[i]!.balance)}</td>
-                </tr>
-              ))}
+                </tr>))}
             </tbody>
           </table>
         </div>

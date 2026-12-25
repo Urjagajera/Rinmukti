@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLabels } from "@/components/LabelsProvider";
 import { inr } from "@/lib/format";
 
 const W = 720;
@@ -28,6 +29,7 @@ function ticks(lo: number, hi: number): number[] {
 
 /** Bank balance at the end of each day, two cases. The weekly table on the page has the same numbers. */
 export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { comparisonLabel?: string; days: Array<{ date: string; expected: number; careful: number }>; keepAtLeast: number }) {
+  const { t, say } = useLabels();
   const [at, setAt] = useState<number | null>(null);
   const values = days.flatMap((d) => [d.expected, d.careful]);
   const ys = ticks(Math.min(0, keepAtLeast, ...values), Math.max(0, keepAtLeast, ...values));
@@ -37,7 +39,7 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
   const y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
   const path = (key: "expected" | "careful") => days.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join("");
   const same = days.every((d) => d.expected === d.careful);
-  const series = SERIES.map(s => s.key === "careful" && comparisonLabel ? { ...s, name: comparisonLabel } : s);
+  const series = SERIES.map(s => s.key === "careful" && comparisonLabel ? { ...s, name: comparisonLabel } : { ...s, name: say(s.name) });
   const shown = same ? series.slice(0, 1) : series;
   const every = Math.max(7, Math.ceil(days.length / 6 / 7) * 7);
   const move = (px: number, width: number) => {
@@ -60,7 +62,7 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
       )}
       <svg
         viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0} style={{ width: "100%", display: "block", touchAction: "pan-y" }}
-        aria-label="Bank balance at the end of each day. Use the arrow keys to read a day."
+        aria-label={t("Bank balance at the end of each day. Use the arrow keys to read a day.")}
         onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); move(e.clientX - b.left, b.width); }}
         onPointerLeave={() => setAt(null)}
         onBlur={() => setAt(null)}
@@ -78,12 +80,12 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
           </g>
         ))}
         {days.map((q, i) => i % every === 0 && (
-          <text key={q.date} x={x(i)} y={H - 8} fontSize={11} fill="var(--text-2)" textAnchor={i === 0 ? "start" : "middle"}>{i === 0 ? "Today" : dayMonth(q.date)}</text>
+          <text key={q.date} x={x(i)} y={H - 8} fontSize={11} fill="var(--text-2)" textAnchor={i === 0 ? "start" : "middle"}>{i === 0 ? t("Today") : say(dayMonth(q.date))}</text>
         ))}
         {keepAtLeast > 0 && (
           <g>
             <line x1={L} x2={W - R} y1={y(keepAtLeast)} y2={y(keepAtLeast)} stroke="var(--text-2)" strokeWidth={1.5} strokeDasharray="6 4" />
-            <text x={W - R} y={y(keepAtLeast) - 5} textAnchor="end" fontSize={11} fill="var(--text-2)">Keep at least {inr(keepAtLeast, { compact: true })}</text>
+            <text x={W - R} y={y(keepAtLeast) - 5} textAnchor="end" fontSize={11} fill="var(--text-2)">{t("Keep at least {amount}", { amount: inr(keepAtLeast, { compact: true }) })}</text>
           </g>
         )}
         {[...shown].reverse().map((s) => (
@@ -104,7 +106,7 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
             padding: "6px 10px", fontSize: 13, ...(at! > days.length / 2 ? { left: `${(L / W) * 100 + 1}%` } : { right: 8 }),
           }}
         >
-          <div style={{ color: "var(--text-2)" }}>{at === 0 ? "Today" : dayMonth(d.date)}, end of day</div>
+          <div style={{ color: "var(--text-2)" }}>{t("{day}, end of day", { day: at === 0 ? t("Today") : dayMonth(d.date) })}</div>
           {shown.map((s) => (
             <div key={s.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span aria-hidden style={{ width: 12, height: 2, background: s.color }} />

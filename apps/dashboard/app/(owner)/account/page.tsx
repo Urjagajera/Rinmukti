@@ -34,11 +34,11 @@ async function changePin(fd: FormData) {
 }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
-  const [a, me, { t }, sp] = await Promise.all([ownerGet<Devices>("/api/owner/me/devices"), getMe(), getLabels(), searchParams]);
+  const [a, me, { t, say }, sp] = await Promise.all([ownerGet<Devices>("/api/owner/me/devices"), getMe(), getLabels(), searchParams]);
   const now = Date.now();
   const ago = (iso: string) => {
     const min = Math.floor((now - Date.parse(iso)) / 60_000);
-    return min < 6 ? t("just now") : min < 60 ? t("{n} minutes ago", { n: min }) : `${ist(iso)} IST`;
+    return min < 6 ? t("just now") : min < 60 ? t("{n} minutes ago", { n: min }) : say(`${ist(iso)} IST`);
   };
   const name = (device: string) => (device === "Unknown device" ? t("Unknown device") : device);
   const devices = [...a.devices].sort((x, y) => Number(y.here) - Number(x.here));

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { LabelsProvider } from "@/components/LabelsProvider";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { Navigation } from "@/components/NavLinks";
 import { getLabels } from "@/lib/lang";
@@ -24,7 +25,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   const [me, notices, o] = await Promise.all([getMe(), ownerGet<{ unread: number }>("/api/owner/notices"), ownerGet<OwnerOverview>("/api/owner/overview")]);
   const { lang, t } = await getLabels();
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
-  return <div className="workspace">
+  return <LabelsProvider lang={lang}><div className="workspace">
     <Navigation company={me.legalName} owner={me.memberName || me.code} code={`${me.code} · ${ROLES[me.role].label}`}
       theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}
       hidden={Object.keys(NEEDS).filter((href) => !me.may.includes(NEEDS[href]!))}>
@@ -34,5 +35,5 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       <form action={signOut}><button className="ghost" type="submit">{t("Sign out")}</button></form>
     </Navigation>
     <main className="main" id="content">{children}</main>
-  </div>;
+  </div></LabelsProvider>;
 }

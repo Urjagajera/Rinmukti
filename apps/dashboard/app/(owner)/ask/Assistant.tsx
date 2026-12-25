@@ -1,10 +1,12 @@
 "use client";
+import { useLabels } from "@/components/LabelsProvider";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { questions, type Answer } from "../../../../../packages/core/src/ask";
 import styles from "./ask.module.css";
 
 export default function Assistant({ ask }: { ask: (question: string, suggestId?: string) => Promise<Answer | null> }) {
+  const { t, say } = useLabels();
   const [value, setValue] = useState("");
   const [result, setResult] = useState<{ question: string; answer: Answer | null } | null>(null);
   const [pending, start] = useTransition();
@@ -27,10 +29,8 @@ export default function Assistant({ ask }: { ask: (question: string, suggestId?:
   return (
     <div className={styles.wrap}>
       <header>
-        <h1>Ask Rinmukti</h1>
-        <p className="sub">
-          Check your business records. Asking a question never contacts a buyer or changes your books.
-        </p>
+        <h1>{t("Ask Rinmukti")}</h1>
+        <p className="sub">{t("Check your business records. Asking a question never contacts a buyer or changes your books.")}</p>
       </header>
       <form
         className={styles.form}
@@ -39,7 +39,7 @@ export default function Assistant({ ask }: { ask: (question: string, suggestId?:
           submit(value);
         }}
       >
-        <label htmlFor="question">Your question</label>
+        <label htmlFor="question">{t("Your question")}</label>
         <div>
           <input
             id="question"
@@ -47,73 +47,49 @@ export default function Assistant({ ask }: { ask: (question: string, suggestId?:
             onChange={(e) => setValue(e.target.value)}
             maxLength={240}
             required
-            placeholder="How much is overdue?"
+            placeholder={t("How much is overdue?")}
             autoComplete="off"
             disabled={pending}
           />
-          <button disabled={pending || !value.trim()}>Ask</button>
+          <button disabled={pending || !value.trim()}>{t("Ask")}</button>
         </div>
-        <span className="hint">For one buyer, type “Buyer” followed by their code, for example “Buyer B001”.</span>
+        <span className="hint">{t("For one buyer, type “Buyer” followed by their code, for example “Buyer B001”.")}</span>
       </form>
       <div ref={output} aria-live="polite" aria-busy={pending}>
-        {pending ? (
-          <p>Checking your records…</p>
-        ) : (
-          result &&
-          (!data ? (
-            <p role="alert" className="banner critical">I couldn’t load your records. Please try again.</p>
-          ) : (
-            <section className={`card ${styles.answer}`}>
+        {pending ? (<p>{t("Checking your records…")}</p>) : (result && (!data ? (<p role="alert" className="banner critical">{t("I couldn’t load your records. Please try again.")}</p>) : (<section className={`card ${styles.answer}`}>
               <div className={styles.meta}>
-                <strong>{result.question}</strong>
-                <span>As of {data.asOf} IST</span>
+                <strong>{say(result.question)}</strong>
+                <span>{t("As of {asOf} IST", { asOf: data.asOf })}</span>
               </div>
-              <h2>{data.headline}</h2>
-              <p className="sub">{data.detail}</p>
-              {data.aiOptions && (
-                <div>
-                  <p className="hint">
-                    AI matching shares the question above with {data.aiOptions.join(", then ")} if needed.
-                    Leave out names and private details. Your business records stay here.
-                  </p>
-                  <button className="ghost" onClick={() => submit(result.question, crypto.randomUUID())}>
-                    Suggest a question with AI
-                  </button>
-                </div>
-              )}
-              {data.suggestion && (
-                <div>
-                  <p className="hint">Suggested by {data.suggestion.provider}</p>
+              <h2>{say(data.headline)}</h2>
+              <p className="sub">{say(data.detail)}</p>
+              {data.aiOptions && (<div>
+                  <p className="hint">{t("AI matching shares the question above with {then} if needed. Leave out names and private details. Your business records stay here.", { then: data.aiOptions.join(" → ") })}</p>
+                  <button className="ghost" onClick={() => submit(result.question, crypto.randomUUID())}>{t("Suggest a question with AI")}</button>
+                </div>)}
+              {data.suggestion && (<div>
+                  <p className="hint">{t("Suggested by {provider}", { provider: data.suggestion.provider })}</p>
                   <button onClick={() => submit(questions[data.suggestion!.topic])}>
-                    {questions[data.suggestion.topic]}
+                    {say(questions[data.suggestion.topic])}
                   </button>
-                </div>
-              )}
-              {data.records.length > 0 && (
-                <ul>
-                  {data.records.map((row, i) => (
-                    <li key={i}>
+                </div>)}
+              {data.records.length > 0 && (<ul>
+                  {data.records.map((row, i) => (<li key={i}>
                       <Link href={row.href}>
-                        <strong>{row.label}</strong>
-                        <span>{row.detail}</span>
+                        <strong>{say(row.label)}</strong>
+                        <span>{say(row.detail)}</span>
                       </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {data.source && <Link href={data.source.href}>{data.source.label} →</Link>}
-            </section>
-          ))
-        )}
+                    </li>))}
+                </ul>)}
+              {data.source && <Link href={data.source.href}>{say(data.source.label)} →</Link>}
+            </section>)))}
       </div>
       <section>
-        <h2>Suggested questions</h2>
+        <h2>{t("Suggested questions")}</h2>
         <div className={styles.prompts}>
-          {Object.values(questions).map((q) => (
-            <button className="ghost" key={q} disabled={pending} onClick={() => submit(q)}>
-              {q}
-            </button>
-          ))}
+          {Object.values(questions).map((q) => (<button className="ghost" key={q} disabled={pending} onClick={() => submit(q)}>
+              {say(q)}
+            </button>))}
         </div>
       </section>
     </div>

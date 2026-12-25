@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -33,6 +34,7 @@ export default async function Installments({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
+  const { lang, t, say } = await getLabels();
   const plans = await ownerGet<Plan[]>("/api/owner/installments");
   const { saved, error } = await searchParams;
   const pending = plans.filter((p) => p.status === "pending").length;
@@ -40,28 +42,18 @@ export default async function Installments({
     <>
       <div className="topbar">
         <div>
-          <h1>Installments</h1>
-          <p className="sub">
-            {pending} awaiting review · {plans.filter((p) => p.status === "active").length} active
-          </p>
+          <h1>{t("Installments")}</h1>
+          <p className="sub">{t("{pending} awaiting review · {n} active", { pending, n: plans.filter((p) => p.status === "active").length })}</p>
         </div>
       </div>
-      {saved && (
-        <div role="status" className="banner good">
-          Decision saved for request #{saved}. The buyer can see it on their payment page.
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="banner critical">
-          {error}
-        </div>
-      )}
-      {!plans.length && (
-        <section className="card">
-          <h2>No requests yet</h2>
-          <p>Buyers can request a payment plan from the invoice link in their reminder.</p>
-        </section>
-      )}
+      {saved && (<div role="status" className="banner good">{t("Decision saved for request #{saved}. The buyer can see it on their payment page.", { saved })}</div>)}
+      {error && (<div role="alert" className="banner critical">
+          {say(error)}
+        </div>)}
+      {!plans.length && (<section className="card">
+          <h2>{t("No requests yet")}</h2>
+          <p>{t("Buyers can request a payment plan from the invoice link in their reminder.")}</p>
+        </section>)}
       <div
         style={{
           display: "grid",
@@ -70,17 +62,13 @@ export default async function Installments({
           alignItems: "start",
         }}
       >
-        {plans.map((p) => (
-          <section key={p.id} className="card">
+        {plans.map((p) => (<section key={p.id} className="card">
             <div className="sub">
-              #{p.id} · {p.bill} · <strong>{p.status}</strong>
+              #{p.id} · {p.bill} · <strong>{say(p.status)}</strong>
             </div>
             <h2>{p.name}</h2>
-            <p>
-              {money(p.total)} in {p.schedule.length} payments
-            </p>
-            {p.schedule.map((s) => (
-              <div
+            <p>{t("{total} in {n} payments", { total: money(p.total), n: p.schedule.length })}</p>
+            {p.schedule.map((s) => (<div
                 key={s.date}
                 style={{
                   display: "flex",
@@ -91,40 +79,28 @@ export default async function Installments({
                   padding: "10px 0",
                 }}
               >
-                <span>{day(s.date)}</span>
+                <span>{day(s.date, lang)}</span>
                 <strong>{money(s.paise)}</strong>
-                {p.status === "active" && <span>{s.remaining ? money(s.remaining) + " left" : "Paid"}</span>}
-              </div>
-            ))}
-            {p.missed && <p>Missed on {day(p.missed)}. Check Calls for unpaid balances.</p>}
-            {p.note && <p style={{ overflowWrap: "anywhere" }}>Your reply · {p.note}</p>}
-            {p.status === "pending" && (
-              <Only may="approve"><form action={review}>
+                {p.status === "active" && <span>{s.remaining ? t("{remaining} left", { remaining: money(s.remaining) }) : t("Paid")}</span>}
+              </div>))}
+            {p.missed && <p>{t("Missed on {missed}. Check Calls for unpaid balances.", { missed: day(p.missed, lang) })}</p>}
+            {p.note && <p style={{ overflowWrap: "anywhere" }}>{t("Your reply · {note}", { note: p.note })}</p>}
+            {p.status === "pending" && (<Only may="approve"><form action={review}>
                 <input type="hidden" name="id" value={p.id} />
-                <p className="sub">
-                  Approval pauses reminders until a payment is missed. The invoice due date stays the same.
-                </p>
-                <label>
-                  Reply to buyer (optional)
-                  <input
+                <p className="sub">{t("Approval pauses reminders until a payment is missed. The invoice due date stays the same.")}</p>
+                <label>{t("Reply to buyer (optional)")}<input
                     name="note"
                     maxLength={300}
                     style={{ width: "100%", margin: "6px 0 12px" }}
-                    placeholder="Suggest revised dates if declining"
+                    placeholder={t("Suggest revised dates if declining")}
                   />
                 </label>
                 <div style={{ display: "flex", gap: 10 }}>
-                  <button name="decision" value="approve">
-                    Approve plan
-                  </button>
-                  <button className="ghost" name="decision" value="decline">
-                    Decline
-                  </button>
+                  <button name="decision" value="approve">{t("Approve plan")}</button>
+                  <button className="ghost" name="decision" value="decline">{t("Decline")}</button>
                 </div>
-              </form></Only>
-            )}
-          </section>
-        ))}
+              </form></Only>)}
+          </section>))}
       </div>
     </>
   );

@@ -385,6 +385,9 @@ a.icon-btn.bell:hover { background:var(--hover) }
   .grid.tiles { grid-template-columns:minmax(0,1fr) }
   .main :is(input,select,textarea) { min-width:0 }
   .main .card { overflow-wrap:anywhere }
+  /* A table that scrolls keeps its words whole. */
+  .main .card .scroll-x :is(th,td) { overflow-wrap:break-word }
+  .scroll-x.wrap .num { white-space:normal }
 }
 
 /* M58: recorded payments and bank statement matching */

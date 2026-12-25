@@ -1,3 +1,5 @@
+import { getLabels } from "@/lib/lang";
+import { rich } from "@/lib/rich";
 import Link from "next/link";
 import { inrExact, istToday } from "@/lib/format";
 import { mayI } from "@/lib/me";
@@ -31,6 +33,7 @@ function periods(today: string) {
 }
 
 export default async function StatementsPage({ searchParams }: { searchParams: Promise<{ buyer?: string; from?: string; to?: string }> }) {
+  const { t, say } = await getLabels();
   const sp = await searchParams;
   const today = istToday();
   const presets = periods(today);
@@ -44,128 +47,128 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
   const period = `from=${from}&to=${to}`;
 
   return <>
-    <div className="topbar"><div><h1>Statements</h1>
-      <p className="sub">What each buyer was billed, what they paid, and what is left. Downloading sends nothing to anyone.</p></div></div>
+    <div className="topbar"><div><h1>{t("Statements")}</h1>
+      <p className="sub">{t("What each buyer was billed, what they paid, and what is left. Downloading sends nothing to anyone.")}</p></div></div>
 
-    <form className="filters" action="/statements" aria-label="Choose a statement">
-      <label className="wide">Buyer
-        <select name="buyer" key={buyer} defaultValue={buyer}>
-          <option value="">{accounts ? "All buyers" : "Choose a buyer"}</option>
+    <form className="filters" action="/statements" aria-label={t("Choose a statement")}>
+      <label className="wide">{t("Buyer")}<select name="buyer" key={buyer} defaultValue={buyer}>
+          <option value="">{accounts ? t("All buyers") : t("Choose a buyer")}</option>
           {[...buyers].sort((a, b) => a.name.localeCompare(b.name)).map((b) => <option key={b.buyerCode} value={b.buyerCode}>{b.name} ({b.buyerCode})</option>)}
         </select>
       </label>
-      <label>From<input type="date" name="from" key={from} defaultValue={from} max={today} required /></label>
-      <label>To<input type="date" name="to" key={to} defaultValue={to} max={today} required /></label>
-      <button type="submit">Show</button>
+      <label>{t("From")}<input type="date" name="from" key={from} defaultValue={from} max={today} required /></label>
+      <label>{t("To")}<input type="date" name="to" key={to} defaultValue={to} max={today} required /></label>
+      <button type="submit">{t("Show")}</button>
     </form>
-    <nav className="delivery-filters" aria-label="Period">
-      {presets.map((p) => <Link key={p.label} href={link(p)} aria-current={p.from === from && p.to === to ? "page" : undefined}>{p.label}</Link>)}
+    <nav className="delivery-filters" aria-label={t("Period")}>
+      {presets.map((p) => <Link key={p.label} href={link(p)} aria-current={p.from === from && p.to === to ? "page" : undefined}>{say(p.label)}</Link>)}
     </nav>
 
-    {wrong ? <div role="alert" className="banner critical">{wrong}</div>
-      : buyer ? <One data={await ownerGet<Shared & { statement: BuyerStatement }>(`/api/owner/buyers/${buyer}/statement?${period}`)} pdf={file("pdf")} csv={accounts ? file("csv") : null} />
-        : accounts ? <All data={await ownerGet<Shared & { buyers: Summary[] }>(`/api/owner/statements?${period}`)} csv={file("csv")} open={(code) => link({ buyer: code })} />
-          : <p>Choose a buyer to see their statement.</p>}
+    {wrong ? <div role="alert" className="banner critical">{say(wrong)}</div> : buyer ? <One data={await ownerGet<Shared & { statement: BuyerStatement }>(`/api/owner/buyers/${buyer}/statement?${period}`)} pdf={file("pdf")} csv={accounts ? file("csv") : null} /> : accounts ? <All data={await ownerGet<Shared & { buyers: Summary[] }>(`/api/owner/statements?${period}`)} csv={file("csv")} open={(code) => link({ buyer: code })} /> : <p>{t("Choose a buyer to see their statement.")}</p>}
   </>;
 }
 
-function Demo({ on }: { on: boolean }) {
-  return on && <div className="banner warning"><strong>Demo data.</strong> These bills and payments are made up. Every download says so.</div>;
+async function Demo({ on }: { on: boolean }) {
+  const { t } = await getLabels();
+  return on && <div className="banner warning">{rich(t("{link} These bills and payments are made up. Every download says so."), { link: <strong>{t("Demo data.")}</strong> })}</div>;
 }
 
-function Balance({ s }: { s: { openingPaise: number; billedPaise: number; receivedPaise: number; closingPaise: number; from: string; to: string } }) {
+async function Balance({ s }: { s: { openingPaise: number; billedPaise: number; receivedPaise: number; closingPaise: number; from: string; to: string } }) {
+  const { t } = await getLabels();
   return <dl className="facts">
-    <div><dt>Opening balance</dt><dd><b>{rupees(s.openingPaise)}</b><span>Before {date(s.from)}</span></dd></div>
-    <div><dt>+ Billed</dt><dd><b>{rupees(s.billedPaise)}</b><span>In this period</span></dd></div>
-    <div><dt>− Received</dt><dd><b>{rupees(s.receivedPaise)}</b><span>In this period</span></dd></div>
-    <div><dt>= Closing balance</dt><dd><b>{rupees(s.closingPaise)}</b><span>{s.closingPaise < 0 ? "They have paid ahead" : `On ${date(s.to)}`}</span></dd></div>
+    <div><dt>{t("Opening balance")}</dt><dd><b>{rupees(s.openingPaise)}</b><span>{t("Before {from}", { from: date(s.from) })}</span></dd></div>
+    <div><dt>{t("+ Billed")}</dt><dd><b>{rupees(s.billedPaise)}</b><span>{t("In this period")}</span></dd></div>
+    <div><dt>{t("− Received")}</dt><dd><b>{rupees(s.receivedPaise)}</b><span>{t("In this period")}</span></dd></div>
+    <div><dt>{t("= Closing balance")}</dt><dd><b>{rupees(s.closingPaise)}</b><span>{s.closingPaise < 0 ? t("They have paid ahead") : t("On {to}", { to: date(s.to) })}</span></dd></div>
   </dl>;
 }
 
 /** What the owner should know before trusting or sending the figures. None of it is on the buyer's copy. */
-function Notes({ undatedPaise, notes, to }: { undatedPaise: number; notes: BuyerStatement["notes"]; to: string }) {
+async function Notes({ undatedPaise, notes, to }: { undatedPaise: number; notes: BuyerStatement["notes"]; to: string }) {
+  const { t, say } = await getLabels();
   return <>
-    {undatedPaise > 0 && <div className="banner warning">{rupees(undatedPaise)} was marked as received in your books without a date. It is counted on the date of its bill, so older balances may differ from yours.</div>}
-    {notes.laterBills > 0 && <div className="banner">{count(notes.laterBills, "bill")} for {rupees(notes.laterPaise)} dated after {date(to)} {notes.laterBills === 1 ? "is" : "are"} not included.</div>}
-    {notes.writtenOffBills > 0 && <div className="banner">{count(notes.writtenOffBills, "written-off bill")} for {rupees(notes.writtenOffPaise)} {notes.writtenOffBills === 1 ? "is" : "are"} left out, with any money paid on {notes.writtenOffBills === 1 ? "it" : "them"}.</div>}
+    {undatedPaise > 0 && <div className="banner warning">{t("{undatedPaise} was marked as received in your books without a date. It is counted on the date of its bill, so older balances may differ from yours.", { undatedPaise: rupees(undatedPaise) })}</div>}
+    {notes.laterBills > 0 && <div className="banner">{t(notes.laterBills === 1 ? "{bill} for {laterPaise} dated after {to} is not included." : "{bill} for {laterPaise} dated after {to} are not included.", { bill: say(count(notes.laterBills, "bill")), laterPaise: rupees(notes.laterPaise), to: date(to) })}</div>}
+    {notes.writtenOffBills > 0 && <div className="banner">{t(notes.writtenOffBills === 1 ? "{bill} for {x} is left out, with any money paid on it." : "{bill} for {x} are left out, with any money paid on them.", { bill: say(count(notes.writtenOffBills, "written-off bill")), x: rupees(notes.writtenOffPaise) })}</div>}
   </>;
 }
 
-function One({ data, pdf, csv }: { data: Shared & { statement: BuyerStatement }; pdf: string; csv: string | null }) {
+async function One({ data, pdf, csv }: { data: Shared & { statement: BuyerStatement }; pdf: string; csv: string | null }) {
+  const { t, say } = await getLabels();
   const s = data.statement;
   const live = s.to === data.today;
   const soon = s.unpaid.filter((b) => b.expectedOn && b.expectedOn >= data.today && b.expectedOn <= plusDays(data.today, 30)).reduce((n, b) => n + b.owedPaise, 0);
   return <>
     <div className="topbar" style={{ margin: "24px 0 12px" }}>
       <h2><Link href={`/buyers/${encodeURIComponent(s.buyer.code)}`}>{s.buyer.name}</Link></h2>
-      <div className="quick"><a className="button" href={pdf} download>PDF for the buyer</a>{csv && <a className="button ghost" href={csv} download>CSV for the accountant</a>}</div>
+      <div className="quick"><a className="button" href={pdf} download>{t("PDF for the buyer")}</a>{csv && <a className="button ghost" href={csv} download>{t("CSV for the accountant")}</a>}</div>
     </div>
     <Demo on={data.demo} />
     <Balance s={s} />
     <Notes undatedPaise={s.undatedPaise} notes={s.notes} to={s.to} />
     <div className="sheet records"><table>
-      <thead><tr><th>Date</th><th>Details</th><th className="num">Billed</th><th className="num">Received</th><th className="num">Balance</th></tr></thead>
+      <thead><tr><th>{t("Date")}</th><th>{t("Details")}</th><th className="num">{t("Billed")}</th><th className="num">{t("Received")}</th><th className="num">{t("Balance")}</th></tr></thead>
       <tbody>
         {s.entries.map((e, n) => <tr key={n}>
-          <td data-label="Date">{date(e.on)}</td>
-          <td data-label="Details">{e.kind === "bill" ? "Bill " : `${HOW[e.how!]}${e.bills.length ? " for " : ""}`}
+          <td data-label={t("Date")}>{say(date(e.on))}</td>
+          <td data-label={t("Details")}>{e.kind === "bill" ? t("Bill") : (e.bills.length ? t("{how} for", { how: say(HOW[e.how!]) }) : say(HOW[e.how!]))}{" "}
             {e.bills.map((b, i) => <span key={b.id}>{i > 0 && ", "}<Link href={`/receivables/${b.id}`}>{b.number}</Link></span>)}
-            <div className="hint">{[e.dueOn && `Due ${date(e.dueOn)}`, e.reference && `Ref. ${e.reference}`, e.unusedPaise > 0 && `${rupees(e.unusedPaise)} not used on a bill`].filter(Boolean).join(" · ")}</div></td>
-          <td data-label="Billed" className="num">{e.billedPaise ? rupees(e.billedPaise) : "—"}</td>
-          <td data-label="Received" className="num">{e.receivedPaise ? rupees(e.receivedPaise) : "—"}</td>
-          <td data-label="Balance" className="num">{rupees(e.balancePaise)}</td>
+            <div className="hint">{[e.dueOn && t("Due {dueOn}", { dueOn: date(e.dueOn) }), e.reference && t("Ref. {reference}", { reference: e.reference }), e.unusedPaise > 0 && t("{unusedPaise} not used on a bill", { unusedPaise: rupees(e.unusedPaise) })].filter(Boolean).join(" · ")}</div></td>
+          <td data-label={t("Billed")} className="num">{e.billedPaise ? rupees(e.billedPaise) : "—"}</td>
+          <td data-label={t("Received")} className="num">{e.receivedPaise ? rupees(e.receivedPaise) : "—"}</td>
+          <td data-label={t("Balance")} className="num">{rupees(e.balancePaise)}</td>
         </tr>)}
-        {s.entries.length === 0 && <tr><td colSpan={5} className="hint">No bills or payments in this period.</td></tr>}
+        {s.entries.length === 0 && <tr><td colSpan={5} className="hint">{t("No bills or payments in this period.")}</td></tr>}
       </tbody>
     </table></div>
-    {s.notes.undone.map((u, n) => <p key={n} className="hint">Not counted: {rupees(u.paise)} recorded for {date(u.on)}, undone on {date(u.undoneOn)}. Reason: {u.reason}</p>)}
+    {s.notes.undone.map((u, n) => <p key={n} className="hint">{t("Not counted: {paise} recorded for {on}, undone on {undoneOn}. Reason: {reason}", { paise: rupees(u.paise), on: date(u.on), undoneOn: date(u.undoneOn), reason: u.reason })}</p>)}
 
-    <h2 style={{ marginTop: 28 }}>Still owed on {date(s.to)}</h2>
+    <h2 style={{ marginTop: 28 }}>{t("Still owed on {to}", { to: date(s.to) })}</h2>
     <dl className="facts">
-      <div><dt>On bills</dt><dd><b>{rupees(s.owedPaise)}</b><span>{s.advancePaise > 0 ? `${rupees(s.advancePaise)} received is not used on these bills` : count(s.unpaid.length, "unpaid bill")}</span></dd></div>
-      <div><dt>Overdue</dt><dd><b>{rupees(s.overduePaise)}</b><span>Past the due date</span></dd></div>
-      <div><dt>Promised</dt><dd><b>{rupees(s.promisedPaise)}</b><span>The buyer gave a date. Not received</span></dd></div>
-      {live && <div><dt>Estimated in 30 days</dt><dd><b>{rupees(soon)}</b><span>Our guess. Not received, and not on the buyer’s copy</span></dd></div>}
+      <div><dt>{t("On bills")}</dt><dd><b>{rupees(s.owedPaise)}</b><span>{s.advancePaise > 0 ? t("{advancePaise} received is not used on these bills", { advancePaise: rupees(s.advancePaise) }) : t(s.unpaid.length === 1 ? "{n} unpaid bill" : "{n} unpaid bills", { n: s.unpaid.length })}</span></dd></div>
+      <div><dt>{t("Overdue")}</dt><dd><b>{rupees(s.overduePaise)}</b><span>{t("Past the due date")}</span></dd></div>
+      <div><dt>{t("Promised")}</dt><dd><b>{rupees(s.promisedPaise)}</b><span>{t("The buyer gave a date. Not received")}</span></dd></div>
+      {live && <div><dt>{t("Estimated in 30 days")}</dt><dd><b>{rupees(soon)}</b><span>{t("Our guess. Not received, and not on the buyer’s copy")}</span></dd></div>}
     </dl>
     {s.unpaid.length > 0 && <div className="sheet records"><table>
-      <thead><tr><th>Bill</th><th>Due</th><th className="num">Owed</th><th>State</th>{live && <th>Expected</th>}</tr></thead>
+      <thead><tr><th>{t("Bill")}</th><th>{t("Due")}</th><th className="num">{t("Owed")}</th><th>{t("Status")}</th>{live && <th>{t("Expected")}</th>}</tr></thead>
       <tbody>{s.unpaid.map((b) => <tr key={b.id}>
-        <td data-label="Bill"><Link href={`/receivables/${b.id}`}>{b.number}</Link></td>
-        <td data-label="Due">{date(b.dueOn)}</td>
-        <td data-label="Owed" className="num">{rupees(b.owedPaise)}</td>
-        <td data-label="State">{[b.overdue ? "Overdue" : "Not overdue", b.disputed && "In dispute", b.promisedOn && `Promised by ${date(b.promisedOn)}`].filter(Boolean).join(" · ")}</td>
-        {live && <td data-label="Expected">{b.expectedOn ? date(b.expectedOn) : "—"}</td>}
+        <td data-label={t("Bill")}><Link href={`/receivables/${b.id}`}>{b.number}</Link></td>
+        <td data-label={t("Due")}>{say(date(b.dueOn))}</td>
+        <td data-label={t("Owed")} className="num">{rupees(b.owedPaise)}</td>
+        <td data-label={t("Status")}>{[b.overdue ? t("Overdue") : t("Not overdue"), b.disputed && t("In dispute"), b.promisedOn && t("Promised by {promisedOn}", { promisedOn: date(b.promisedOn) })].filter(Boolean).join(" · ")}</td>
+        {live && <td data-label={t("Expected")}>{b.expectedOn ? say(date(b.expectedOn)) : "—"}</td>}
       </tr>)}</tbody>
     </table></div>}
   </>;
 }
 
-function All({ data, csv, open }: { data: Shared & { buyers: Summary[] }; csv: string; open: (code: string) => string }) {
+async function All({ data, csv, open }: { data: Shared & { buyers: Summary[] }; csv: string; open: (code: string) => string }) {
+  const { t } = await getLabels();
   const sum = (f: (b: Summary) => number) => data.buyers.reduce((n, b) => n + f(b), 0);
   const total = { from: data.from, to: data.to, openingPaise: sum((b) => b.openingPaise), billedPaise: sum((b) => b.billedPaise), receivedPaise: sum((b) => b.receivedPaise), closingPaise: sum((b) => b.closingPaise) };
   const [owed, advance] = [sum((b) => b.owedPaise), sum((b) => b.advancePaise)];
   return <>
-    <div className="topbar" style={{ margin: "24px 0 12px" }}><h2>All buyers</h2>
-      <a className="button" href={csv} download>CSV for the accountant</a></div>
+    <div className="topbar" style={{ margin: "24px 0 12px" }}><h2>{t("All buyers")}</h2>
+      <a className="button" href={csv} download>{t("CSV for the accountant")}</a></div>
     <Demo on={data.demo} />
     <Balance s={total} />
-    <p>{rupees(owed)} is still owed on bills, {rupees(sum((b) => b.overduePaise))} of it overdue.{advance > 0 && ` ${rupees(advance)} was received but is not used on these bills, so the closing balance is lower.`}
-      {data.to === data.today && <> <Link href="/">Overview</Link> shows the same amount owed, plus any bills dated after today.</>}</p>
+    <p>{rich(t("{owed} is still owed on bills, {overduePaise} of it overdue.{lower}{link}"), { owed: rupees(owed), overduePaise: rupees(sum((b) => b.overduePaise)), lower: (advance > 0 && ` ${t("{advance} was received but is not used on these bills, so the closing balance is lower.", { advance: rupees(advance) })}`) || "", link: data.to === data.today && <>{" "}{rich(t("{link} shows the same amount owed, plus any bills dated after today."), { link: <Link href="/">{t("Overview")}</Link> })}</> })}</p>
     <Notes undatedPaise={sum((b) => b.undatedPaise)} to={data.to} notes={{
       laterBills: sum((b) => b.notes.laterBills), laterPaise: sum((b) => b.notes.laterPaise), writtenOffBills: sum((b) => b.notes.writtenOffBills), writtenOffPaise: sum((b) => b.notes.writtenOffPaise), undone: [],
     }} />
     <div className="sheet records"><table>
-      <thead><tr><th>Buyer</th><th className="num">Opening</th><th className="num">Billed</th><th className="num">Received</th><th className="num">Closing</th><th className="num">Overdue</th></tr></thead>
+      <thead><tr><th>{t("Buyer")}</th><th className="num">{t("Opening")}</th><th className="num">{t("Billed")}</th><th className="num">{t("Received")}</th><th className="num">{t("Closing")}</th><th className="num">{t("Overdue")}</th></tr></thead>
       <tbody>
         {data.buyers.map((b) => <tr key={b.buyer.code}>
-          <td data-label="Buyer"><Link href={open(b.buyer.code)}>{b.buyer.name}</Link><div className="hint">{b.buyer.code} · {b.entries === 1 ? "1 entry" : `${b.entries} entries`}</div></td>
-          <td data-label="Opening" className="num">{rupees(b.openingPaise)}</td>
-          <td data-label="Billed" className="num">{rupees(b.billedPaise)}</td>
-          <td data-label="Received" className="num">{rupees(b.receivedPaise)}</td>
-          <td data-label="Closing" className="num"><b>{rupees(b.closingPaise)}</b></td>
-          <td data-label="Overdue" className="num">{rupees(b.overduePaise)}</td>
+          <td data-label={t("Buyer")}><Link href={open(b.buyer.code)}>{b.buyer.name}</Link><div className="hint">{b.buyer.code} · {b.entries === 1 ? t("1 entry") : t("{entries} entries", { entries: b.entries })}</div></td>
+          <td data-label={t("Opening")} className="num">{rupees(b.openingPaise)}</td>
+          <td data-label={t("Billed")} className="num">{rupees(b.billedPaise)}</td>
+          <td data-label={t("Received")} className="num">{rupees(b.receivedPaise)}</td>
+          <td data-label={t("Closing")} className="num"><b>{rupees(b.closingPaise)}</b></td>
+          <td data-label={t("Overdue")} className="num">{rupees(b.overduePaise)}</td>
         </tr>)}
-        {data.buyers.length === 0 && <tr><td colSpan={6} className="hint">No bills or payments yet. <Link href="/upload">Upload your bills</Link> first.</td></tr>}
+        {data.buyers.length === 0 && <tr><td colSpan={6} className="hint">{rich(t("No bills or payments yet. {link} first."), { link: <Link href="/upload">{t("Upload your bills")}</Link> })}</td></tr>}
       </tbody>
     </table></div>
   </>;

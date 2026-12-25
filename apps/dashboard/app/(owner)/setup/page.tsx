@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
@@ -20,11 +21,12 @@ async function approve(answers: SetupAnswers) {
 }
 
 export default async function SetupPage() {
+  const { t } = await getLabels();
   const s = await ownerGet<{ approved: boolean; answers: SetupAnswers; business: { udyam: boolean; size: string; isTrader: boolean } }>("/api/owner/setup");
   return <>
     <div className="topbar"><div>
-      <h1>{s.approved ? "Your business setup" : "Set up your business"}</h1>
-      <p className="sub">Your answers become your rules. Skip anything you are not sure about. You see every rule before it is used.</p>
+      <h1>{s.approved ? t("Your business setup") : t("Set up your business")}</h1>
+      <p className="sub">{t("Your answers become your rules. Skip anything you are not sure about. You see every rule before it is used.")}</p>
     </div></div>
     <Only may="rulesWrite" locked><SetupForm start={s.answers} business={s.business} approved={s.approved} preview={preview} approve={approve} /></Only>
   </>;
