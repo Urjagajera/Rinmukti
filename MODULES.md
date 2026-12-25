@@ -82,3 +82,24 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 | 6 | M50 | [Invites and team page](docs/09-business-platform-plan.md#m50) | M49 | Open | Proposed |
 | 7 | M52 | [Role dashboards and tour](docs/09-business-platform-plan.md#m52) | M49, M51 | Open | Proposed |
 | 8 | M53 step 2 | [WhatsApp and per-business payments](docs/09-business-platform-plan.md#m53) | Business verification | Open | Proposed |
+
+## Product roadmap
+
+[Why this matters and how to test it](docs/10-product-direction.md) · [Implementation briefs and team handoffs](docs/11-product-milestones.md)
+
+Proposed work after the core plan. Start accessibility and reliability work alongside the features they support. Claim one row by replacing Open with your handle and branch or PR. The phase describes priority, not a delivery date.
+
+| Module | Scope | Phase | Dependencies | Owner / PR | Status |
+|---|---|---|---|---|---|
+| M56 | [Identity and session controls](docs/11-product-milestones.md#m56) | Pilot | M46, M49 for members | Open | Proposed |
+| M57 | [Delivery history, failures and retries](docs/11-product-milestones.md#m57) | Pilot | M36, M45, M53 step 1 for live tests | Open | Proposed |
+| M58 | [Bank reconciliation and offline payments](docs/11-product-milestones.md#m58) | Pilot | M10, M43, M49 for permissions | Open | Proposed |
+| M59 | [Buyer self-service and payment history](docs/11-product-milestones.md#m59) | Adoption | M10, M21, M23, M56 for history access | Open | Proposed |
+| M60 | [Statements, reports and accounting exports](docs/11-product-milestones.md#m60) | Adoption | M12, M42, M55, M58 for offline entries | Open | Proposed |
+| M61 | [Tally and Zoho synchronization](docs/11-product-milestones.md#m61) | Adoption | M28, M43, M58, provider access | Open | Proposed |
+| M62 | [Monitoring, alerts and incident response](docs/11-product-milestones.md#m62) | Pilot | M36, M38, M45, M57 for delivery events | Open | Proposed |
+| M63 | [Backup, restore and data controls](docs/11-product-milestones.md#m63) | Pilot | M32, M46, M49 for member access | Open | Proposed |
+| M64 | [Plans, usage and billing controls](docs/11-product-milestones.md#m64) | Later | M49, M53, M57, validated customer demand | Open | Proposed |
+| M65 | [Public introduction, guided demo and help](docs/11-product-milestones.md#m65) | Adoption | M46, M51, M54 and M55 for evidence | Open | Proposed |
+| M66 | [Installable mobile app and notifications](docs/11-product-milestones.md#m66) | Later | M44, M49, M56, M62 | Open | Proposed |
+| M67 | [Complete localization and accessibility](docs/11-product-milestones.md#m67) | Across all work | M47, M39, reviewers for each language | Open | Proposed |

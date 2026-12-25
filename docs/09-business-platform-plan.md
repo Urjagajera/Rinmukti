@@ -1,5 +1,7 @@
 # Rinmukti plan for M49–M55
 
+**Current roadmap** · [Business outcomes and owner tasks](10-product-direction.md) · [M49–M55 priorities](09-business-platform-plan.md#order) · [Claim M56–M67](../MODULES.md#product-roadmap) · [Implementation briefs](11-product-milestones.md)
+
 Written 24 December 2026. **Status: proposed. No code has been written for these modules.**
 
 ## The problem we are solving
@@ -140,6 +142,7 @@ A short setup after registration. Every answer changes something, or we do not a
 
 **Acceptance checks**
 
+- From a new, empty account the owner can add a first buyer while entering a single bill, or use an import. M43 currently assumes the buyer already exists. Check for existing buyer matches and protect against double submission.
 - The owner sees the proposed rules and approves them before any reminder can go out.
 - Presets are labelled as starting points. We do not claim they come from industry data.
 - Skipping a question keeps today's default. Answers can be changed later in Settings.

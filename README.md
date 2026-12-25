@@ -2,10 +2,9 @@
 
 Smart collections for small businesses — Team Naan Stop.
 
-MSMEs lose working capital to invoices their customers pay late. Rinmukti predicts which buyers will pay late
-**before** the due date, sends reminders with a UPI link on a schedule that fits each buyer's risk, marks an
-invoice paid only when the payment gateway confirms it, and uses the MSMED Act (45-day limit, interest at 3x the
-bank rate) and Income Tax s.43B(h) as polite leverage. The owner sees their cash cycle (DSO) shrink.
+Rinmukti helps small businesses see which invoices might be paid late, decide who needs a reminder, offer a payment link and track how long collection takes. Owners can see why a bill is flagged and separate expected cash from payments received.
+
+**Current scope** · The local demo uses simulated messages and practice checkout by default. Prediction accuracy, live delivery and a reduction in collection time still need evidence. [Read the product direction and owner test](docs/10-product-direction.md).
 
 Rinmukti started as a loan-recovery platform for banks and NBFCs (modules M1-M7). That version is kept at git tag
 `lender-version`; this branch is MSME-only. What carried over: no-duplicate intake, explainable scoring, contact
@@ -16,7 +15,7 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 
 **December sprint** · Read the [team handoff](docs/06-team-plan.md) and [claim a module](MODULES.md#december-sprint) for the 30 December 2026 demo.
 
-**Next work** · [Claim M40–M48](MODULES.md#next-milestones) · [Scope, dependencies and acceptance checks](docs/07-next-milestones.md)
+**Team roadmap** · [M40–M48 release checklist](docs/08-release-checklist.md) · [M49–M55 core priorities](docs/09-business-platform-plan.md) · [Claim M56–M67](MODULES.md#product-roadmap) · [Implementation briefs](docs/11-product-milestones.md)
 
 ## Status
 | Part | State |
@@ -30,6 +29,8 @@ Submission checklist: [docs/05-build-to-lead-checklist.md](docs/05-build-to-lead
 | M12 cash cycle (DSO by month, before vs since reminders), reminders on schedule and on demand, late invoices never "On track" | done, tested |
 | M14 settings: every business rule editable per business on the Settings page; server values from environment variables | done, tested |
 | M39 | Owner dashboard redesign implemented locally |
+| M40–M48 | Owner workspace and local release rehearsal complete. Hosted checks pending |
+| M49–M67 | Proposed work. See the tracker for dependencies and ownership |
 | Deployment | Local hosting checks passed. Hosted deployment and verification pending |
 
 ## Requirements
