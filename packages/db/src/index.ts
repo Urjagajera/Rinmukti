@@ -19,6 +19,7 @@ export * from "./offlinePayments";
 export * from "./agenda";
 export * from "./accounts";
 export * from "./members";
+export * from "./signIns";
 export * from "./invites";
 export * from "./predictionCheck";
 export * from "./cashStory";

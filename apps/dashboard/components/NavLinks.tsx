@@ -28,7 +28,8 @@ const groups: [Key, [string, Key, SymbolName][]][] = [
 ];
 const settings: [string,Key,SymbolName] = ["/settings", "Settings", "settings"];
 const team: [string,Key,SymbolName] = ["/team", "Team", "people"];
-const pages = [...groups.flatMap(([, entries]) => entries), team, settings];
+const account: [string,Key,SymbolName] = ["/account", "Account and devices", "phone"];
+const pages = [...groups.flatMap(([, entries]) => entries), team, settings, account];
 
 export function Navigation({ company, owner, code, theme, calls, disputes, unread, lang, hidden, children }: {
   company: string; owner: string; code: string; theme: "light" | "dark";

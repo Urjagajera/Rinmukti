@@ -42,7 +42,7 @@ afterAll(() => db.close());
 
 // Written from the plan, not from the code: o owner, a accountant, c collections, v viewer.
 const PLAN: Record<string, string> = {
-  "GET /me": "oacv", "POST /me/pin": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
+  "GET /me": "oacv", "POST /me/pin": "oacv", "GET /me/devices": "oacv", "POST /me/devices/:id/end": "oacv", "POST /me/devices/end-others": "oacv", "POST /me/signout": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
   "GET /overview": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
   "GET /tasks": "oacv", "GET /payments": "oacv", "GET /messages": "oacv", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
@@ -71,6 +71,8 @@ it("refuses each role everything the plan does not give it, on every route", asy
     const real = path.replace(":code", "B1").replace(":id", "999999");
     for (const [letter, who] of [["o", "OWNER"], ["a", "ACCOUNTANT"], ["c", "COLLECTIONS"], ["v", "VIEWER"]] as const) {
       const r = await call(who, method, real);
+      // This one really signs them out, so they come back for the next route.
+      if (path === "/me/signout") tokens[who] = (who === "OWNER" ? await login("TAPI", "2468") : await login("TAPI", "739104", PHONE[who])).body.token;
       const refused = r.status === 403 && r.body.error === "role";
       if (refused === roles.includes(letter) || r.status === 401 || r.status >= 500) wrong.push(`${who} ${route} -> ${r.status}`);
     }

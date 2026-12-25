@@ -521,7 +521,7 @@ Restart the API to apply the M44 and M46 migrations locally. A hosted database n
 - **Add or correct a bill (M43).** **Bills → Add bill** works for buyers you already have. Sending the form twice saves one bill. Open a bill to correct its dates or total with a reason, which is audited. Money received cannot be edited. Settled, disputed, promised and planned bills are locked. Changing a total first cancels any payment link the buyer has open. If the gateway does not confirm, nothing changes.
 - **Notifications and calendar (M44).** Worked out from live records, so a paid bill leaves by itself. Each bill appears once. Dates are for India. Marking as read sends nothing.
 - **Connections (M45).** **Settings → Connections** shows Simulated, Not verified, Working, Off or Needs attention. Working needs a recorded event from the provider. Keys, phone numbers and addresses are never sent to the dashboard.
-- **Registration and recovery (M46).** **Register a business** creates an empty account with a 6 to 8 digit PIN and a recovery code shown once. The code allows one PIN reset within 15 minutes, which signs out other devices. Existing businesses can make a code under **Settings → Recovery code**. Registration is off on hosted servers unless `ALLOW_REGISTRATION=on`. The Udyam number is not checked against the government register.
+- **Registration and recovery (M46).** **Register a business** creates an empty account with a 6 to 8 digit PIN and a recovery code shown once. The code allows one PIN reset within 15 minutes, which signs out every other device and the whole team ([M49](#m49-members-and-roles)). Existing businesses can make a code under **Settings → Recovery code**. Registration is off on hosted servers unless `ALLOW_REGISTRATION=on`. The Udyam number is not checked against the government register.
 - **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. **Still English:** score reasons and error messages from the API, the buyer, bill, notification and calendar pages, and all other pages. A fluent speaker should review the Hindi and Gujarati before release.
 
 Run `npm test -- search buyersAndBills agenda accounts dashboardLabels` for these modules. See the [release checklist](docs/08-release-checklist.md) for M48.
@@ -663,6 +663,27 @@ Run `npm test -- invites.test.ts`.
 - **Empty business.** The owner's tour starts at the three setup steps instead of the figures.
 
 The steps are in `apps/dashboard/lib/tour.ts`.
+
+## M56 Account and devices
+
+"I lost my phone. Can I sign it out without locking my accountant out?" Yes: open the account menu, then **Account and devices**. Restart the API for the M56 migration. A hosted database needs `npm run db:migrate`. **Everyone signs in once more after this update.**
+
+- **Your devices.** Each sign-in shows its browser and type of device, when it was last used and when it signed in. The one you are using is marked. Each person sees only their own.
+- **Sign out one device, or all others.** It loses access on its next request. Your other devices and the team stay signed in. Signing out from the menu now ends the sign-in on the server too.
+- **Change your PIN.** This signs out your other devices and nobody else's. The owner who registered can now do this without the recovery code.
+- **If you cannot sign in.** The page says whether the owner has a recovery code. Members are told to ask an owner for a starter PIN, and are never shown anything about the owner's code.
+- **Mobile numbers** are labelled Not verified. They are a sign-in name only and cannot reset a PIN.
+- Every sign-out from this page and every PIN change is in the audit log.
+
+| | Your other devices | The rest of the team |
+|---|---|---|
+| Sign out one device | Stay signed in | Stay signed in |
+| Change your own PIN | Signed out | Stay signed in |
+| Use the recovery code | Signed out | Signed out, and need a new starter PIN |
+
+**Known limits.** Two phones of the same kind have the same name, so compare the times. Last use can be up to five minutes old. Location is not recorded. Someone who knows the PIN can sign in again, so change it too. Recovery uses the paper code only, because no phone number or email is verified yet.
+
+Run `npm test -- devices.test.ts`.
 
 ## M58 Cash, bank transfers and bank statements
 

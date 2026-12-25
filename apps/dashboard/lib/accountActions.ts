@@ -2,7 +2,7 @@
 import { API_URL } from "./api";
 import { getLabels } from "./lang";
 import { redirect } from "next/navigation";
-import { startSession } from "./session";
+import { browser, startSession } from "./session";
 
 export interface AccountState { error?: string; values?: Record<string, string>; recoveryCode?: string; reset?: string; reviewTeam?: boolean }
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
@@ -11,7 +11,7 @@ async function send<T>(path: string, body: unknown): Promise<{ data?: T; error?:
   const { t } = await getLabels();
   try {
     const res = await fetch(`${API_URL}${path}`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store",
+      method: "POST", headers: { ...(await browser()), "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store",
     });
     const data = (await res.json()) as T & { message?: string };
     return res.ok ? { data } : { error: data.message ?? t("Rinmukti is not reachable right now. Try again in a minute.") };

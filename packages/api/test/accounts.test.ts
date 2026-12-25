@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { decodeJwt } from "jose";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { addMember, createInvite, resetMemberPin, fromPglite, migrate, mockGateway, setOwnerPin, upsertSeller, verifyAuditLog, type Db } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
@@ -140,7 +141,7 @@ it("shuts out whoever used the old PIN when the owner recovers", async () => {
   expect((await call("/api/owner/join", { body: { code: "TAKEN", invite, name: "Some One", phone: "9876500013", pin: "739104" } })).body.error).toBe("invite");
   // A request that was let in before the recovery and runs after it
   const { id } = (await db.query<{ id: number }>("select id::int from sellers where code = 'TAKEN'")).rows[0]!;
-  const stale = [{ actor: "owner:TAKEN", memberId: 0, version: 0 }, { actor: "member", memberId: team[0].id, version: 0 }];
+  const stale = [{ actor: "owner:TAKEN", memberId: 0, version: 0, signIn: decodeJwt(made.token).jti! }, { actor: "member", memberId: team[0].id, version: 0, signIn: decodeJwt(intruder).jti! }];
   for (const by of stale) {
     await expect(createInvite(db, id, "OWNER", "digest", by, clock)).rejects.toThrow("signed out");
     await expect(addMember(db, id, { name: "Late", phone: "+919876500014", role: "OWNER", pin: "482913" }, by, clock)).rejects.toThrow("signed out");

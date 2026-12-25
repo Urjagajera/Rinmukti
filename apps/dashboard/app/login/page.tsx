@@ -3,7 +3,7 @@ import { SignInShell } from "@/components/SignInShell";
 import { redirect } from "next/navigation";
 import { API_URL } from "@/lib/api";
 import { getLabels } from "@/lib/lang";
-import { startSession } from "@/lib/session";
+import { browser, startSession } from "@/lib/session";
 
 async function signIn(formData: FormData) {
   "use server";
@@ -14,7 +14,7 @@ async function signIn(formData: FormData) {
   try {
     res = await fetch(`${API_URL}/api/owner/login`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...(await browser()), "content-type": "application/json" },
       body: JSON.stringify({ code, pin, ...(phone ? { phone } : {}) }),
       cache: "no-store",
     });

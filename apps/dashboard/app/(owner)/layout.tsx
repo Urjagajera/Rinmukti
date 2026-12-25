@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { Navigation } from "@/components/NavLinks";
 import { getLabels } from "@/lib/lang";
-import { OWNER_COOKIE, ownerGet } from "@/lib/ownerApi";
+import { ownerGet } from "@/lib/ownerApi";
+import { endSession } from "@/lib/session";
 import { getMe } from "@/lib/me";
 import type { OwnerOverview } from "@/lib/ownerTypes";
 import { ROLES, type Permission } from "../../../../packages/core/src/roles";
@@ -15,7 +16,7 @@ const NEEDS: Record<string, Permission> = {
 
 async function signOut() {
   "use server";
-  (await cookies()).delete(OWNER_COOKIE);
+  await endSession();
   redirect("/login");
 }
 
@@ -28,6 +29,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}
       hidden={Object.keys(NEEDS).filter((href) => !me.may.includes(NEEDS[href]!))}>
       <LanguagePicker/>
+      <Link className="button ghost" href="/account">{t("Account and devices")}</Link>
       <Link className="button ghost" href="/?tour=1">{t("Show the tour")}</Link>
       <form action={signOut}><button className="ghost" type="submit">{t("Sign out")}</button></form>
     </Navigation>

@@ -5,6 +5,7 @@ export * from "./invoiceReminders";
 export * from "./settings";
 export * from "./setup";
 export * from "./roles";
+export * from "./device";
 export * from "./tableImport";
 export * from "./bankStatement";
 export * from "./cashForecast";

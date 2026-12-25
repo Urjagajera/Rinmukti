@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { API_URL } from "./api";
 
@@ -28,7 +28,8 @@ export async function ownerPost<T = unknown>(path: string, body: unknown): Promi
   if (!token) redirect("/login");
   const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    // The browser is passed on because a new PIN starts a new sign-in, which is listed by device.
+    headers: { "user-agent": (await headers()).get("user-agent") ?? "", authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
   });

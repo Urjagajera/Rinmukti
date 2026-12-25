@@ -91,7 +91,7 @@ Proposed work after the core plan. Start accessibility and reliability work alon
 
 | Module | Scope | Phase | Dependencies | Owner / PR | Status |
 |---|---|---|---|---|---|
-| M56 | [Identity and session controls](docs/11-product-milestones.md#m56) | Pilot | M46, M49 for members | Open | Proposed |
+| M56 | [Identity and session controls](docs/11-product-milestones.md#m56) | Pilot | M46, M49 for members | feat/m56-sessions | Ready for review |
 | M57 | [Delivery history, failures and retries](docs/11-product-milestones.md#m57) | Pilot | M36, M45, M53 step 1 for live tests | Open | Proposed |
 | M58 | [Bank reconciliation and offline payments](docs/11-product-milestones.md#m58) | Pilot | M10, M43, M49 for permissions | feat/m58-offline-payments | Ready for review |
 | M59 | [Buyer self-service and payment history](docs/11-product-milestones.md#m59) | Adoption | M10, M21, M23, M56 for history access | Open | Proposed |

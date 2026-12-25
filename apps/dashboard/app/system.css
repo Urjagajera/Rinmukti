@@ -415,3 +415,10 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .confirm-bar { position:sticky; bottom:0; padding:12px 0; background:var(--page); border-top:1px solid var(--grid) }
 .confirm-bar p { margin:0 0 8px }
 @media (max-width:480px) { .part { grid-template-columns:minmax(0,1fr) auto } .part > label:first-child { grid-column:1/-1 } .confirm-bar button { width:100% } }
+
+/* M56: account and devices */
+.account-head { margin-top:32px }
+.devices { list-style:none; margin:12px 0; padding:0; max-width:760px }
+.devices li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 16px; padding:14px 0; border-top:1px solid var(--grid) }
+.devices .hint { margin:4px 0 0 }
+.devices .here { margin-left:8px; padding:2px 8px; border-radius:99px; background:var(--soft); color:var(--brand); font-size:13px; font-weight:600 }

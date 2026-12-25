@@ -91,6 +91,10 @@ export async function resetPin(db: Db, sellerId: number, version: number, pin: s
   });
 }
 
+export async function hasRecoveryCode(db: Db, sellerId: number): Promise<boolean> {
+  return (await db.query("select 1 from sellers where id = $1 and recovery_hash is not null", [sellerId])).rows.length > 0;
+}
+
 /** A new recovery code for a signed-in owner who confirms the PIN. Null when the PIN is wrong. */
 export async function replaceRecoveryCode(db: Db, sellerId: number, pin: string, at: Date): Promise<{ recoveryCode: string } | null> {
   return db.transaction(async (tx) => {

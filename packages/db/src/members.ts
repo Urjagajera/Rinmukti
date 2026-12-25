@@ -19,7 +19,7 @@ export interface Member {
 const FIELDS = `id::int, name, phone, role, must_change_pin as "mustChangePin", session_version as "sessionVersion", last_sign_in_at as "lastSignInAt", tour_role as "tourRole"`;
 
 /** Who asked for a team change, with the session they asked from. memberId 0 is the owner who registered. */
-export interface By { actor: string; memberId: number; version: number }
+export interface By { actor: string; memberId: number; version: number; signIn: string }
 
 /**
  * Team changes of one business run one at a time, and only while the person asking is still signed in. Without this, a
@@ -28,7 +28,8 @@ export interface By { actor: string; memberId: number; version: number }
 export async function lockTeam(tx: Db, sellerId: number, by: By) {
   const seller = (await tx.query<{ v: number }>("select session_version as v from sellers where id = $1 for update", [sellerId])).rows[0];
   const version = by.memberId ? (await getMember(tx, sellerId, by.memberId))?.sessionVersion : seller?.v;
-  if (version !== by.version) throw new RuleError("You have been signed out. Sign in again.");
+  const here = await tx.query("select 1 from sign_ins where id = $1 and seller_id = $2 and member_id = $3 and ended_at is null for update", [by.signIn, sellerId, by.memberId]);
+  if (version !== by.version || !here.rows.length) throw new RuleError("You have been signed out. Sign in again.");
 }
 
 export async function getMember(db: Db, sellerId: number, id: number): Promise<Member | null> {
@@ -100,12 +101,26 @@ export async function resetMemberPin(db: Db, sellerId: number, id: number, pin: 
   await change(db, sellerId, id, "pin_hash = $2, must_change_pin = true", [hashPin(pin)], { by, action: "team.pin_reset", payload: (m) => ({ name: m.name }), at });
 }
 
+/** The owner who registered changes the business PIN. Their other devices are signed out; the team is not touched. */
+export async function changeOwnerPin(db: Db, sellerId: number, current: string, next: string, by: By, at: Date): Promise<boolean> {
+  checkNewPin(next);
+  const hash = (await db.query<{ hash: string | null }>("select owner_pin_hash as hash from sellers where id = $1", [sellerId])).rows[0]?.hash ?? null;
+  if (!verifyPin(current, hash)) return false;
+  if (current === next) throw new RuleError("Choose a PIN different from the current one.");
+  await db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
+    await tx.query("update sellers set owner_pin_hash = $2, session_version = session_version + 1 where id = $1", [sellerId, hashPin(next)]);
+    await appendAudit(tx, { actor: by.actor, action: "owner.own_pin", entityType: "seller", entityId: sellerId, payload: {}, at });
+  });
+  return true;
+}
+
 /** A person changes their own PIN. False when the current one is wrong. Their other sign-ins end. */
 export async function changeOwnPin(db: Db, sellerId: number, id: number, current: string, next: string, by: By, at: Date): Promise<boolean> {
   checkNewPin(next);
   const hash = (await db.query<{ hash: string }>("select pin_hash as hash from members where seller_id = $1 and id = $2 and removed_at is null", [sellerId, id])).rows[0]?.hash;
   if (!hash || !verifyPin(current, hash)) return false;
-  if (current === next) throw new RuleError("Choose a different PIN from the one you were given.");
+  if (current === next) throw new RuleError("Choose a PIN different from the current one.");
   await change(db, sellerId, id, "pin_hash = $2, must_change_pin = false", [hashPin(next)], { by, action: "team.own_pin", payload: () => ({}), at });
   return true;
 }
