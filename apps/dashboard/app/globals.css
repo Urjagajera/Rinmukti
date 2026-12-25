@@ -4,7 +4,8 @@ body { font-size: 14px; line-height: 1.5; }
 a { color: inherit; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:focus-visible { outline: 2px solid var(--come); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.panel :focus-visible { outline-color: #fff; }
 
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 3px; }
 .key.late { background: var(--late); }
@@ -72,7 +73,7 @@ tr:last-child td { border-bottom: 0; }
 button, .button { font: inherit; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink); cursor: pointer; font-weight: 600; }
 a.button { display: inline-block; text-decoration: none; }
 button.ghost, .button.ghost { background: transparent; color: var(--brand); }
-input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--muted); border-radius: 8px; padding: 8px 10px; }
 label { font-size: 13px; color: var(--text-2); }
 
 .banner { border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }

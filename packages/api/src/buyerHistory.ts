@@ -8,7 +8,7 @@ import {
   canEmailCode, closeBuyerHistory, emailBuyerCode, getBuyerHistory, getBuyerPage, historyBuyer, HISTORY_HOURS, openBuyerHistory, plain,
   type AccessDigest, type Db, type EmailSender,
 } from "@rinmukti/db";
-import { historyPage, historyGatePage, notFoundPage, offlineReceiptPage } from "./pages";
+import { historyPage, historyGatePage, notFoundPage, offlineReceiptPage, readerOf } from "./pages";
 
 const COOKIE = "rmk_history";
 
@@ -27,14 +27,16 @@ export function registerBuyerHistory(app: Hono, opts: { db: Db; authSecret: Uint
   const gate = async (c: Context, say: { error?: string; note?: string } = {}, status: 200 | 400 = 200) => {
     const token = c.req.param("token")!;
     const v = await getBuyerPage(db, token, now());
-    if (!v) return c.html(notFoundPage("Payment page"), 404);
-    return c.html(historyGatePage(token, v.sellerName, await canEmailCode(db, token, opts.email), say), status);
+    if (!v) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
+    return c.html(historyGatePage(readerOf(c, v.language, home(c)), token, v.sellerName, await canEmailCode(db, token, opts.email), say), status);
   };
 
   app.use(`${root}/*`, bodyLimit({ maxSize: 4096 }));
   app.get(root, async (c) => {
     const buyer = await allowed(c);
-    return buyer ? c.html(historyPage(c.req.param("token"), await getBuyerHistory(db, buyer), istDate(now()))) : gate(c);
+    if (!buyer) return gate(c);
+    const h = await getBuyerHistory(db, buyer);
+    return c.html(historyPage(readerOf(c, h.language), c.req.param("token"), h, istDate(now())));
   });
   app.post(`${root}/open`, async (c) => {
     const { code } = await c.req.parseBody();
@@ -60,6 +62,6 @@ export function registerBuyerHistory(app: Hono, opts: { db: Db; authSecret: Uint
     if (!buyer) return gate(c);
     const h = await getBuyerHistory(db, buyer);
     const p = h.payments.find((x) => x.offlineId !== null && String(x.offlineId) === c.req.param("id"));
-    return p ? c.html(offlineReceiptPage(c.req.param("token"), h, p)) : c.html(notFoundPage("Payment"), 404);
+    return p ? c.html(offlineReceiptPage(readerOf(c, h.language), c.req.param("token"), h, p)) : c.html(notFoundPage(readerOf(c, h.language), "Payment not found"), 404);
   });
 }

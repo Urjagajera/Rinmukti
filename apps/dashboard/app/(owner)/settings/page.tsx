@@ -201,7 +201,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {SECTION_NAME[sp.saved] ?? "Settings"} saved. {sp.rescored} open invoices scored again with the new rules.
         </div>
       )}
-      {sp.error && <div className="banner critical">Not saved. {readableError(sp.error)}</div>}
+      {sp.error && <div role="alert" className="banner critical">Not saved. {readableError(sp.error)}</div>}
 
       <div className="grid" style={{ gap: 16 }}>
         <form id="contact" action={saveContact} className="card">

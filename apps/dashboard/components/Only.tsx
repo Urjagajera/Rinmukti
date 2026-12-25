@@ -1,3 +1,4 @@
+import { getLabels } from "@/lib/lang";
 import { mayI } from "@/lib/me";
 import type { Permission } from "../../../packages/core/src/roles";
 
@@ -5,5 +6,6 @@ import type { Permission } from "../../../packages/core/src/roles";
 export async function Only({ may, locked, children }: { may: Permission; locked?: boolean; children: React.ReactNode }) {
   if (await mayI(may)) return children;
   if (!locked) return null;
-  return <fieldset disabled className="locked"><p className="banner">You can look at this page. Your role does not allow changes.</p>{children}</fieldset>;
+  const { t } = await getLabels();
+  return <fieldset disabled className="locked"><p className="banner">{t("You can look at this page. Your role does not allow changes.")}</p>{children}</fieldset>;
 }

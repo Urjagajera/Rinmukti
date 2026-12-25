@@ -28,6 +28,7 @@ beforeEach(async () => {
   await migrate(db);
   sellerId = await upsertSeller(db, DEMO_SELLER);
   await ingestInvoiceCsv(db, sellerId, "a.csv", invoicesToCsv(data.rows), ASOF);
+  await db.query("update buyers set preferred_language = 'en'"); // the page follows the buyer; buyerLanguages.test.ts has the others
   gateway = mockGateway({ publicBaseUrl: "http://test" });
   app = createApp({ db, authSecret: new TextEncoder().encode("x".repeat(32)), gateway, now: () => NOW });
 });

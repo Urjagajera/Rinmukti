@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { IMPORT_HELP } from "../../../apps/dashboard/lib/help";
+import { localize } from "../src";
 import { publicTranslator } from "../../../apps/dashboard/lib/i18nPublic";
 import { SAMPLE_START, sampleBills, samplePaid, sampleStep, type SampleAction } from "../../../apps/dashboard/lib/sample";
 
@@ -34,7 +35,12 @@ it("a sample payment counts only once confirmed, never exceeds the bill, and Sta
 
 it("Help quotes import messages that the import really gives", () => {
   const source = readFileSync(new URL("../src/tableImport.ts", import.meta.url), "utf8");
-  for (const { says } of IMPORT_HELP) expect([says, source.includes(says.replace(/^Due date: /, ""))]).toEqual([says, true]);
+  for (const { says } of IMPORT_HELP) {
+    // Without the column name and the example values.
+    const fixed = says.replace(/^[^:]+: /, "").replace(/^"[^"]*" |^\S+ is on \d+ /, "").replace(/\d+$/, "");
+    expect([says, source.includes(fixed)]).toEqual([says, true]);
+    for (const l of ["hi", "gu"] as const) expect([says, /\b(is|row|date|not)\b/i.test(localize(says, l))]).toEqual([says, false]);
+  }
 });
 
 it("the public pages read no business and publish no demo sign-in; the sample makes no request", () => {

@@ -161,6 +161,7 @@ export interface BuyerPaymentView {
   bills: Array<{ number: string; paise: number }>;
 }
 export interface BuyerHistory {
+  language: string;
   sellerName: string;
   buyerName: string;
   bills: Array<{ number: string; invoiceDate: string; dueDate: string; paise: number; paidPaise: number; status: string; paidOn: string | null }>;
@@ -169,8 +170,8 @@ export interface BuyerHistory {
 }
 
 export async function getBuyerHistory(db: Db, buyerId: number): Promise<BuyerHistory> {
-  const who = (await db.query<{ sellerName: string; buyerName: string }>(
-    `select s.legal_name as "sellerName", b.name as "buyerName" from buyers b join sellers s on s.id = b.seller_id where b.id = $1`, [buyerId])).rows[0]!;
+  const who = (await db.query<{ sellerName: string; buyerName: string; language: string }>(
+    `select s.legal_name as "sellerName", b.name as "buyerName", b.preferred_language as language from buyers b join sellers s on s.id = b.seller_id where b.id = $1`, [buyerId])).rows[0]!;
   // A written-off bill is the business's own decision, so it is left out.
   const bills = (await db.query<{ number: string; invoiceDate: string; dueDate: string; paise: string; paid: string; status: string; paidOn: string | null }>(
     `select invoice_number as number, invoice_date::text as "invoiceDate", due_date::text as "dueDate", (amount * 100)::bigint::text as paise,

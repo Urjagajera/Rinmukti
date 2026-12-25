@@ -241,9 +241,9 @@ async function stopBuyer(tx: Db, buyerId: number, actor: string, reason: string,
 }
 
 /** Who a stop link is from, or null for an unknown link. Changes nothing. */
-export async function readStopLink(db: Db, token: string): Promise<string | null> {
-  return (await db.query<{ seller: string }>(
-    "select s.legal_name as seller from reminder_messages m join sellers s on s.id = m.seller_id where m.stop_token = $1", [token])).rows[0]?.seller ?? null;
+export async function readStopLink(db: Db, token: string): Promise<{ seller: string; language: string } | null> {
+  return (await db.query<{ seller: string; language: string }>(
+    "select s.legal_name as seller, m.language from reminder_messages m join sellers s on s.id = m.seller_id where m.stop_token = $1", [token])).rows[0] ?? null;
 }
 
 /**

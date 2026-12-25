@@ -40,6 +40,8 @@ export interface BuyerInvoiceView {
 }
 
 export interface BuyerPageView {
+  /** The language this buyer gets reminders in. */
+  language: string;
   disputes: Awaited<ReturnType<typeof buyerDisputes>>;
   plans: Awaited<ReturnType<typeof listPlans>>;
   sellerName: string;
@@ -57,8 +59,8 @@ export interface BuyerPageView {
 
 async function buyerByToken(db: Db, token: string) {
   if (!TOKEN_RE.test(token)) return null;
-  const r = await db.query<{ id: number; seller_id: number; name: string; contact_name: string | null; phone: string | null; email: string | null; legal_name: string }>(
-    `select b.id, b.seller_id, b.name, b.contact_name, b.phone, b.email, s.legal_name
+  const r = await db.query<{ id: number; seller_id: number; name: string; contact_name: string | null; phone: string | null; email: string | null; legal_name: string; language: string }>(
+    `select b.id, b.seller_id, b.name, b.contact_name, b.phone, b.email, s.legal_name, b.preferred_language as language
        from buyers b join sellers s on s.id = b.seller_id where b.pay_token = $1`,
     [token],
   );
@@ -116,6 +118,7 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
     started: started ? { url: started.url, amountPaise: Number(started.amount), at: new Date(started.at).toISOString() } : null,
     disputes: await buyerDisputes(db, Number(b.id)),
     plans,
+    language: b.language,
     sellerName: b.legal_name,
     buyerName: b.name,
     contactName: b.contact_name,
@@ -359,6 +362,7 @@ export async function postInvoiceGatewayPayment(
 }
 
 export interface InvoiceReceiptView {
+  language: string;
   receiptNo: string;
   sellerName: string;
   buyerName: string;
@@ -372,9 +376,9 @@ export interface InvoiceReceiptView {
 
 export async function getInvoiceReceipt(db: Db, token: string): Promise<InvoiceReceiptView | null> {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
-  const r = (await db.query<{ id: number; receipt_no: string; legal_name: string; name: string; amount: string; unallocated: string; method: string | null; provider_payment_id: string; paid_at: Date | string }>(
+  const r = (await db.query<{ id: number; receipt_no: string; legal_name: string; name: string; language: string; amount: string; unallocated: string; method: string | null; provider_payment_id: string; paid_at: Date | string }>(
     `select g.id, g.receipt_no, s.legal_name, b.name, g.amount_paise::text as amount, g.unallocated_paise::text as unallocated,
-            g.method, g.provider_payment_id, g.paid_at
+            g.method, g.provider_payment_id, g.paid_at, b.preferred_language as language
        from invoice_gateway_payments g join buyers b on b.id = g.buyer_id join sellers s on s.id = b.seller_id
       where g.receipt_token = $1`,
     [token],
@@ -386,6 +390,7 @@ export async function getInvoiceReceipt(db: Db, token: string): Promise<InvoiceR
     [r.id],
   );
   return {
+    language: r.language,
     receiptNo: r.receipt_no,
     sellerName: r.legal_name,
     buyerName: r.name,

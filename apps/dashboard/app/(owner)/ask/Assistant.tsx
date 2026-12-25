@@ -61,7 +61,7 @@ export default function Assistant({ ask }: { ask: (question: string, suggestId?:
         ) : (
           result &&
           (!data ? (
-            <p className="banner critical">I couldn’t load your records. Please try again.</p>
+            <p role="alert" className="banner critical">I couldn’t load your records. Please try again.</p>
           ) : (
             <section className={`card ${styles.answer}`}>
               <div className={styles.meta}>

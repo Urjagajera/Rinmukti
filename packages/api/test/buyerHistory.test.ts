@@ -104,7 +104,7 @@ it("refuses a code for another buyer or business, an expired one, and guessing",
 
 it("ends when the business, the buyer or a changed contact ends it", async () => {
   const enter = async () => (await open(TOKEN.B1, (await api("/buyers/B1/access", {})).body.code)).cookie.split(";")[0]!;
-  const seen = async (cookie: string) => (await history(TOKEN.B1, cookie)).html.includes(SHOWN);
+  const seen = async (cookie: string) => (await history(TOKEN.B1, `${cookie}; rmk_buyer_lang=en`)).html.includes(SHOWN);
   const [a, b, c] = [await enter(), await enter(), await enter()];
   const list = (await api("/buyers/B1/access")).body.access;
   expect(list).toHaveLength(3);

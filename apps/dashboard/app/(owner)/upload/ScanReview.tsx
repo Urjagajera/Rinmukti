@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { scanLabels, type ScanDraft, type ScanFields, type CheckedScan } from "../../../../../packages/core/src/scan";
+import { localize, translator, type Lang } from "@/lib/i18n";
 import { reviewFile } from "./actions";
 const money = (n: number) => n.toLocaleString("en-IN", { style: "currency", currency: "INR" });
-export function ScanReview({ draft }: { draft: ScanDraft }) {
+export function ScanReview({ draft, lang }: { draft: ScanDraft; lang: Lang }) {
+  const t = translator(lang);
   const [values, setValues] = useState(draft.fields);
   const [review, setReview] = useState<{ check: CheckedScan; approval: string } | null>(null);
   const [saved, setSaved] = useState<CheckedScan | null>(null);
@@ -20,7 +22,7 @@ export function ScanReview({ draft }: { draft: ScanDraft }) {
         fd.set("confirm", String(!!review));
         const response = await reviewFile(fd);
         if (!response.data) {
-          setError(response.error ?? "Check the invoice again.");
+          setError(response.error ?? localize("Check the invoice again.", lang));
           setReview(null);
           return;
         }
@@ -28,15 +30,15 @@ export function ScanReview({ draft }: { draft: ScanDraft }) {
         else setReview(response.data);
       } catch {
         setReview(null);
-        setError("Connection interrupted. Check Bills before trying again.");
+        setError(localize("Connection interrupted. Check Bills before trying again.", lang));
       }
     });
   }
   if (saved)
     return (
       <div role="status" className="banner good">
-        Saved {saved.number} for {saved.buyer} · {money(saved.pending)} outstanding.{" "}
-        <Link href="/receivables">See your bills</Link>
+        {t("Saved {bill} for {buyer} · {amount} outstanding.", { bill: saved.number, buyer: saved.buyer, amount: money(saved.pending) })}{" "}
+        <Link href="/receivables">{t("See your bills")}</Link>
       </div>
     );
   const check = review?.check;
@@ -49,13 +51,12 @@ export function ScanReview({ draft }: { draft: ScanDraft }) {
         if (!busy) submit();
       }}
     >
-      <h2>Review the scan</h2>
+      <h2>{t("Review the scan")}</h2>
       <p className="sub">
-        Compare every field with the original. Fill in missing values. If nothing has been paid, enter the full total as
-        still owed.
+        {t("Compare every field with the original. Fill in missing values. If nothing has been paid, enter the full total as still owed.")}
       </p>
       <details>
-        <summary>Text read from the document</summary>
+        <summary>{t("Text read from the document")}</summary>
         <pre style={{ whiteSpace: "pre-wrap", maxHeight: 230, overflow: "auto" }}>{draft.text}</pre>
       </details>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,250px),1fr))", gap: 14 }}>
@@ -63,7 +64,7 @@ export function ScanReview({ draft }: { draft: ScanDraft }) {
           const amount = key.startsWith("amount");
           return (
             <label key={key} style={{ minWidth: 0 }}>
-              {scanLabels[key]}
+              {localize(scanLabels[key], lang)}
               <input
                 type={amount ? "number" : key.endsWith("date") ? "date" : "text"}
                 min={amount ? "0.01" : undefined}
@@ -95,16 +96,16 @@ export function ScanReview({ draft }: { draft: ScanDraft }) {
             {check.number} · {check.buyer}
           </strong>
           <div>
-            Issued {check.issued} · Due {check.due}
+            {t("Issued {date} · Due {due}", { date: check.issued, due: check.due })}
           </div>
           <div>
-            Total {money(check.total)} · Still owed {money(check.pending)}
+            {t("Total {total} · Still owed {owed}", { total: money(check.total), owed: money(check.pending) })}
           </div>
-          <div>Saving adds this bill to your books and updates reminder plans.</div>
+          <div>{t("Saving adds this bill to your books and updates reminder plans.")}</div>
         </div>
       )}
       <button style={{ justifySelf: "start" }} type="submit" disabled={busy}>
-        {busy ? "Working…" : check ? "Save reviewed bill" : "Check invoice"}
+        {busy ? t("Working…") : check ? t("Save reviewed bill") : t("Check invoice")}
       </button>
     </form>
   );

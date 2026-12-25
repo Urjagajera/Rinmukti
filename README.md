@@ -753,7 +753,7 @@ Rules are in `packages/core/src/bankStatement.ts`, and recording and undo in `pa
 
 Codes are stored only as hashes made with `AUTH_SECRET`, so changing that secret ends all open access.
 
-**Known limits.** The seller must check who they give the code to. Buyer pages are in English only. Email codes are tested with a fake mail provider, not yet with a real one.
+**Known limits.** The seller must check who they give the code to. Email codes are tested with a fake mail provider, not yet with a real one.
 
 The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api/src/buyerHistory.ts`. Run `npm test -- buyerHistory invoicePayApi`.
 
@@ -797,6 +797,38 @@ The calculation is `packages/core/src/statement.ts`, the reading `packages/db/sr
 - **Addresses.** `/` opens the introduction only for a visitor who is not signed in. `/login`, all other owner pages and the buyer links work as before.
 - **English, Hindi and Gujarati** on all three pages.
 
-**Known limits.** A first-time user has not tried these pages yet. A native speaker has not checked the Hindi and Gujarati. Messages inside the owner's screens that Help quotes, such as "is not a date", are in English.
+**Known limits.** A first-time user has not tried these pages yet. A native speaker has not checked the Hindi and Gujarati.
 
 The sample is `apps/dashboard/lib/sample.ts`, the text `lib/i18nPublic.ts` and the pages `app/(public)/`. Run `npm test -- publicPages dashboardLabels`.
+
+## M67 Languages and accessibility
+
+"Can I use Rinmukti in my language, with larger text or without a mouse?" English, Hindi and Gujarati. No migration.
+
+**Buyers** see their pages in the language they get reminders in: what they owe, paying, promising a date, installments, reporting a problem, receipts, past bills and stopping reminders. They can change it at the top of the page, and that device remembers it. What they typed stays after a change of language or an error, except the one-time code.
+
+**Owners** can upload a file or a scan, add and correct a bill, record or undo a payment, read why a buyer may pay late, follow reminders and work through calls. Reasons and refusals such as "only ₹2,77,340 left to pay" are translated too. A reminder's text stays in the language the buyer received.
+
+**How it works.** The English sentence is the key. `packages/core/src/words.ts` translates what the rules say, `apps/dashboard/lib/i18n.ts` the owner's screens, `packages/api/src/buyerWords.ts` the buyer's pages and `apps/dashboard/lib/i18nPublic.ts` the public ones. A sentence with no translation is shown in English, never hidden. Tests fail when a new refusal in the translated journeys has no Hindi or Gujarati.
+
+**Accessibility.** Errors on these pages are announced to screen readers. The focus ring is thicker and field borders are darker. Overview, upload, bills, payments, reminders, calls, buyers, Help and the buyer pages were checked in Chrome for contrast, labels, headings and sideways scrolling at 1280, 640 (like 200% zoom) and 360 pixels, not every size in every language and theme. The collections and cash balance charts have the same figures as a table. The only motion is a small button effect, off for people who ask for reduced motion.
+
+**Words we use**
+
+| English | Hindi | Gujarati |
+| --- | --- | --- |
+| Bill | बिल | બિલ |
+| Buyer | खरीदार | ખરીદદાર |
+| Due date | देय तिथि | ચુકવણી તારીખ |
+| Still owed | अभी बकाया | હજી બાકી |
+| Payment | भुगतान | ચુકવણી |
+| Reminder | रिमाइंडर | રિમાઇન્ડર |
+| Installment | किस्त | હપ્તો |
+| Receipt | रसीद | રસીદ |
+| Simulated | अभ्यास | અભ્યાસ |
+
+**Still in English for owners:** setup, settings and integrations, team, one buyer's page, notifications, daily briefing, Ask Rinmukti, payment calendar, cash forecast, cash cycle, prediction check, credit, disputes, installments, recovery, bank statement matching, statements with their PDF, voice and WhatsApp. The menu around them is translated.
+
+**Known limits.** No native speaker has checked the Hindi and Gujarati, and nobody who uses a screen reader has tried the app. Both are needed before claiming full support.
+
+Run `npm test -- words dashboardLabels publicPages buyerLanguages`.

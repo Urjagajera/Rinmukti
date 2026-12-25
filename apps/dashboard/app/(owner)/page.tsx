@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CashPanel, contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
 import { TodayLine } from "@/components/TodayLine";
 import { inr, pct } from "@/lib/format";
-import { LOCALE, type Translate } from "@/lib/i18n";
+import { LOCALE, localize, type Translate } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { getMe } from "@/lib/me";
 import { ownerGet } from "@/lib/ownerApi";
@@ -133,7 +133,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
                     <div><DueTag daysToDue={i.daysToDue} lang={lang} /></div>
                   </td>
                   <td className="hint" style={{ color: "var(--text-2)" }}>
-                    {(i.reasons.find((x) => x.points > 0) ?? i.reasons[0])?.text ?? "—"}
+                    {localize((i.reasons.find((x) => x.points > 0) ?? i.reasons[0])?.text ?? "—", lang)}
                   </td>
                 </tr>
               ))}

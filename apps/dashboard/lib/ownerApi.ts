@@ -2,6 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { API_URL } from "./api";
+import { asLang, LANG_COOKIE, localize } from "./i18n";
 
 /** The business owner's session. */
 export const OWNER_COOKIE = "rmk_owner";
@@ -35,7 +36,8 @@ export async function ownerPost<T = unknown>(path: string, body: unknown): Promi
   });
   if (res.status === 401) redirect("/login?expired=1");
   const data = (await res.json().catch(() => ({}))) as T & { message?: string };
-  return { ok: res.ok, status: res.status, message: data.message, data };
+  const lang = asLang((await cookies()).get(LANG_COOKIE)?.value);
+  return { ok: res.ok, status: res.status, message: data.message && localize(data.message, lang), data };
 }
 
 /** Passes a file from the owner API to the browser. The API checks the role and the business. */

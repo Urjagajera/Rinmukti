@@ -13,8 +13,8 @@ export const inrWords = (n: number) => inr(n, { compact: true }).replace(/ L$/, 
 
 export const pct = (x: number | null) => (x === null ? "—" : `${(x * 100).toFixed(1)}%`);
 
-export function ist(iso: string, withDate = true) {
-  return new Date(iso).toLocaleString("en-IN", {
+export function ist(iso: string, withDate = true, locale = "en-IN") {
+  return new Date(iso).toLocaleString(locale, {
     timeZone: "Asia/Kolkata",
     ...(withDate ? { day: "2-digit", month: "short" } : {}),
     hour: "2-digit",

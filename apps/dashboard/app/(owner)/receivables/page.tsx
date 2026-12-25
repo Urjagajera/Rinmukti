@@ -2,7 +2,7 @@ import { Only } from "@/components/Only";
 import Link from "next/link";
 import { BandStatus, day, DueTag } from "@/components/owner";
 import { inr } from "@/lib/format";
-import type { Key } from "@/lib/i18n";
+import { localize, type Key } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { ownerGet } from "@/lib/ownerApi";
 import { STATUS_LABEL, type Band, type Receivable, type ReceivablesSummary } from "@/lib/ownerTypes";
@@ -138,7 +138,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 <td data-label={t("Payment risk")}>
                   <BandStatus band={i.band} isNew={i.newBuyer} lang={lang} />
                   <span className="hint"> {t("score {n} / 100", { n: i.score.toFixed(0) })}</span>
-                  <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => r.text).join("; ")}</div>
+                  <div className="hint" style={{ maxWidth: 400 }}>{i.reasons.slice(0, 3).map((r) => localize(r.text, lang)).join("; ")}</div>
                 </td>
                 <td data-label={t("Expected")} style={{ whiteSpace: "nowrap" }}>
                   {day(i.expectedPayDate, lang)}

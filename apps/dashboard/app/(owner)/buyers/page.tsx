@@ -49,7 +49,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
         <Only may="creditRead"><Link className="button" href="/credit">{t("Review buyer credit")}</Link></Only>
       </div>
       {sp.saved && <div className="banner good">{t("{code}: saved. The change is in the audit log.", { code: sp.saved })}</div>}
-      {sp.error && <div className="banner critical">{sp.error}</div>}
+      {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
       <Only may="contacts" locked><div className="sheet records buyers">
         <table>
           <thead>

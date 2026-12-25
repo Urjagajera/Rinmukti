@@ -1,11 +1,13 @@
 "use client";
 import { useActionState, useState } from "react";
+import { translator, type Lang } from "@/lib/i18n";
 import type { BillState } from "./actions";
 
 type Buyer = { code: string; name: string };
 
 /** One form for a new bill (with buyers) and for a correction (with a reason). */
-export function BillForm({ action, initial, buyers, submission, creditDays }: {
+export function BillForm({ action, initial, buyers, submission, creditDays, lang }: {
+  lang: Lang;
   action: (state: BillState, fd: FormData) => Promise<BillState>;
   initial: Record<string, string>;
   buyers?: Buyer[];
@@ -13,6 +15,7 @@ export function BillForm({ action, initial, buyers, submission, creditDays }: {
   /** Usual credit days, when a missing due date can be worked out. */
   creditDays?: number | null;
 }) {
+  const t = translator(lang);
   const [state, submit, busy] = useActionState(action, {});
   const value = (key: string) => state.values?.[key] ?? initial[key] ?? "";
   const [picked, setPicked] = useState(buyers?.length ? initial.buyerCode ?? "" : "+");
@@ -22,26 +25,26 @@ export function BillForm({ action, initial, buyers, submission, creditDays }: {
       {submission && <input type="hidden" name="submission" value={submission} />}
       {state.error && <div role="alert" className="banner critical">{state.error}</div>}
       {buyers && <>
-        {buyers.length > 0 && <label>Buyer
+        {buyers.length > 0 && <label>{t("Buyer")}
           <select name="buyerCode" required value={picked} onChange={(e) => setPicked(e.target.value)}>
-            <option value="">Choose a buyer</option>
-            <option value="+">Someone new</option>
+            <option value="">{t("Choose a buyer")}</option>
+            <option value="+">{t("Someone new")}</option>
             {buyers.map((b) => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
           </select>
         </label>}
         {picked === "+" && <>
-          <label>Buyer’s business name<input name="newName" required minLength={2} maxLength={200} autoComplete="off" defaultValue={value("newName")} /></label>
-          <label>Their phone, optional<input name="newPhone" type="tel" maxLength={20} autoComplete="off" placeholder="10-digit number" defaultValue={value("newPhone")} /></label>
+          <label>{t("Buyer’s business name")}<input name="newName" required minLength={2} maxLength={200} autoComplete="off" defaultValue={value("newName")} /></label>
+          <label>{t("Their phone, optional")}<input name="newPhone" type="tel" maxLength={20} autoComplete="off" placeholder={t("10-digit number")} defaultValue={value("newPhone")} /></label>
         </>}
-        <label>Bill number<input name="number" required maxLength={60} autoComplete="off" defaultValue={value("number")} /></label>
+        <label>{t("Bill number")}<input name="number" required maxLength={60} autoComplete="off" defaultValue={value("number")} /></label>
       </>}
-      <label>Bill date<input type="date" name="invoiceDate" required defaultValue={value("invoiceDate")} /></label>
-      <label>{creditDays != null ? `Due date, or leave empty for ${creditDays} days` : "Due date"}<input type="date" name="dueDate" required={creditDays == null} defaultValue={value("dueDate")} /></label>
-      <label>Bill total (₹)<input name="amount" required inputMode="decimal" maxLength={40} autoComplete="off" placeholder="1,25,000" defaultValue={value("amount")} /></label>
+      <label>{t("Bill date")}<input type="date" name="invoiceDate" required defaultValue={value("invoiceDate")} /></label>
+      <label>{creditDays != null ? t("Due date, or leave empty for {n} days", { n: creditDays }) : t("Due date")}<input type="date" name="dueDate" required={creditDays == null} defaultValue={value("dueDate")} /></label>
+      <label>{t("Bill total (₹)")}<input name="amount" required inputMode="decimal" maxLength={40} autoComplete="off" placeholder="1,25,000" defaultValue={value("amount")} /></label>
       {buyers
-        ? <label>Already received (₹), optional<input name="received" inputMode="decimal" maxLength={40} autoComplete="off" defaultValue={value("received")} /></label>
-        : <label>Why it is changing<input name="reason" required minLength={3} maxLength={300} defaultValue={value("reason")} /></label>}
-      <button type="submit" disabled={busy}>{busy ? "Saving…" : buyers ? "Save bill" : "Save correction"}</button>
+        ? <label>{t("Already received (₹), optional")}<input name="received" inputMode="decimal" maxLength={40} autoComplete="off" defaultValue={value("received")} /></label>
+        : <label>{t("Why it is changing")}<input name="reason" required minLength={3} maxLength={300} defaultValue={value("reason")} /></label>}
+      <button type="submit" disabled={busy}>{busy ? t("Saving…") : buyers ? t("Save bill") : t("Save correction")}</button>
     </form>
   );
 }

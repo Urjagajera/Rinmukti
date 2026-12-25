@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { IMPORT_HELP } from "@/lib/help";
 import type { PublicKey } from "@/lib/i18nPublic";
+import { localize } from "@/lib/i18n";
 import { getPublicLabels } from "@/lib/lang";
 
 export const metadata: Metadata = { title: "Help · Rinmukti" };
@@ -32,7 +33,7 @@ const ARTICLES: Array<{ id: string; title: PublicKey; lead?: PublicKey; steps: P
 ];
 
 export default async function HelpPage() {
-  const { t } = await getPublicLabels();
+  const { lang, t } = await getPublicLabels();
   return <div className="help">
     <div className="help-side">
       <h1>{t("Help")}</h1>
@@ -48,7 +49,7 @@ export default async function HelpPage() {
         <List>{a.steps.map((s) => <li key={s}>{t(s)}</li>)}</List>
         {a.id === "import" && <table>
           <thead><tr><th>{t("The message says")}</th><th>{t("What to do")}</th></tr></thead>
-          <tbody>{IMPORT_HELP.map((h) => <tr key={h.says}><td lang="en">{h.says}</td><td>{t(h.fix)}</td></tr>)}</tbody>
+          <tbody>{IMPORT_HELP.map((h) => <tr key={h.says}><td>{localize(h.says, lang)}</td><td>{t(h.fix)}</td></tr>)}</tbody>
         </table>}
       </article>;
     })}</div>

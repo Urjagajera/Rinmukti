@@ -113,7 +113,7 @@ export interface OwnerTask {
 }
 
 /** Where recorded money came from. */
-export const SOURCE_LABEL = { gateway: "Online", cash: "Cash", bank: "Bank transfer or cheque", books_import: "From your books" } as const;
+export const SOURCE_LABEL = { gateway: "Online", cash: "Cash", bank: "Bank transfer or cheque", books_import: "From your books" } as const satisfies Record<string, Key>;
 
 export interface PaymentRow {
   invoiceId: number;
@@ -175,8 +175,8 @@ export const STATUS_LABEL: Record<string, Key> = {
   paid: "Paid",
   written_off: "Written off",
 };
-export const LANG_LABEL: Record<string, string> = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
-export const TONE_LABEL: Record<string, string> = {
+export const LANG_LABEL: Record<string, Key> = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
+export const TONE_LABEL: Record<string, Key> = {
   FRIENDLY: "Friendly",
   FIRM: "Firm",
   STATUTORY: "MSMED notice",

@@ -3,7 +3,7 @@ import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
 import { registerBuyerHistory } from "./buyerHistory";
 import type { AskAi } from "./askAi";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import { istDate } from "@rinmukti/core";
@@ -30,7 +30,7 @@ import {
   type PaymentGateway,
 } from "@rinmukti/db";
 import { registerOwnerRoutes } from "./ownerRoutes";
-import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, stopPage } from "./pages";
+import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, readerOf, stopPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
@@ -119,23 +119,26 @@ export function createApp(opts: ApiOptions) {
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex");
   });
+  /** The payment page's own address, also when a form on it was refused. */
+  const buyerReader = (c: Context, language: string) => readerOf(c, language, `/b/${encodeURIComponent(c.req.param("token")!)}`);
   app.get("/b/:token", async (c) => {
     const token = c.req.param("token");
     const v = await getBuyerPage(db, token, now());
-    if (!v) return c.html(notFoundPage("Payment page"), 404);
+    if (!v) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
     await recordLinkOpened(db, token, now()); // the buyer responded to the reminder
-    return c.html(buyerPage(token, v, istDate(now())));
+    return c.html(buyerPage(buyerReader(c, v.language), token, v, istDate(now())));
   });
 
   // Opening the page changes nothing, because mail scanners open every link. Only the button stops reminders,
   // or the mail app's own unsubscribe button, which posts to the same address.
   app.get("/stop/:token", async (c) => {
-    const seller = await readStopLink(db, c.req.param("token"));
-    return seller ? c.html(stopPage(c.req.param("token"), seller, false)) : c.html(notFoundPage("Link"), 404);
+    const link = await readStopLink(db, c.req.param("token"));
+    return link ? c.html(stopPage(readerOf(c, link.language), c.req.param("token"), link.seller, false)) : c.html(notFoundPage(readerOf(c), "Link not found"), 404);
   });
   app.post("/stop/:token", async (c) => {
+    const link = await readStopLink(db, c.req.param("token"));
     const seller = await stopRemindersByLink(db, c.req.param("token"), now());
-    return seller ? c.html(stopPage(c.req.param("token"), seller, true)) : c.html(notFoundPage("Link"), 404);
+    return seller ? c.html(stopPage(readerOf(c, link?.language), c.req.param("token"), seller, true)) : c.html(notFoundPage(readerOf(c), "Link not found"), 404);
   });
 
   registerBuyerHistory(app, { db, authSecret, now, email: opts.email, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787" });
@@ -153,9 +156,9 @@ export function createApp(opts: ApiOptions) {
     } catch (e) {
       if (!(e instanceof PaymentError)) throw e;
       const v = await getBuyerPage(db, token, now());
-      if (!v) return c.html(notFoundPage("Payment page"), 404);
+      if (!v) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
       const msg = e.message === "nothing to pay" ? "Choose at least one invoice to pay." : e.message;
-      return c.html(buyerPage(token, v, istDate(now()), msg), 400);
+      return c.html(buyerPage(buyerReader(c, v.language), token, v, istDate(now()), msg), 400);
     }
   });
 
@@ -163,13 +166,13 @@ export function createApp(opts: ApiOptions) {
     const token = c.req.param("token");
     const form = await c.req.parseBody();
     const page = await getBuyerPage(db, token, now());
-    if (!page) return c.html(notFoundPage("Payment page"), 404);
+    if (!page) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
     try {
       await reportDispute(db, token, Number(form.invoice), String(form.reason ?? ""), String(form.details ?? ""), now());
       return c.redirect(`/b/${encodeURIComponent(token)}#disputes`, 303);
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
-      return c.html(buyerPage(token, page, istDate(now()), e.message), 400);
+      return c.html(buyerPage(buyerReader(c, page.language), token, page, istDate(now()), e.message), 400);
     }
   });
 
@@ -177,7 +180,7 @@ export function createApp(opts: ApiOptions) {
     const token = c.req.param("token");
     const form = await c.req.parseBody();
     const page = await getBuyerPage(db, token, now());
-    if (!page) return c.html(notFoundPage("Payment page"), 404);
+    if (!page) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
     const entries = [1, 2, 3, 4].map(k => ({
       date: String(form[`date${k}`] ?? ""), amount: String(form[`amount${k}`] ?? "").trim()
     })).filter(s => s.date || s.amount);
@@ -188,7 +191,7 @@ export function createApp(opts: ApiOptions) {
       return c.redirect(`/b/${encodeURIComponent(token)}`, 303);
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
-      return c.html(buyerPage(token, page, istDate(now()), e.message), 400);
+      return c.html(buyerPage(buyerReader(c, page.language), token, page, istDate(now()), e.message), 400);
     }
   });
 
@@ -198,19 +201,19 @@ export function createApp(opts: ApiOptions) {
     const form = await c.req.parseBody({ all: true });
     const picked = ([] as unknown[]).concat(form.invoice ?? []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
     const v = await getBuyerPage(db, token, now());
-    if (!v) return c.html(notFoundPage("Payment page"), 404);
+    if (!v) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
     try {
       await makePromise(db, token, picked, typeof form.date === "string" ? form.date : "", now());
       return c.redirect(`/b/${encodeURIComponent(token)}`, 303);
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
-      return c.html(buyerPage(token, v, istDate(now()), e.message), 400);
+      return c.html(buyerPage(buyerReader(c, v.language), token, v, istDate(now()), e.message), 400);
     }
   });
 
   app.get("/ir/:token", async (c) => {
     const r = await getInvoiceReceipt(db, c.req.param("token"));
-    return r ? c.html(invoiceReceiptPage(r)) : c.html(notFoundPage("Receipt"), 404);
+    return r ? c.html(invoiceReceiptPage(readerOf(c, r.language), r)) : c.html(notFoundPage(readerOf(c), "Receipt not found"), 404);
   });
 
   // ---------- mock checkout (only when no real gateway is configured) ----------
@@ -221,14 +224,14 @@ export function createApp(opts: ApiOptions) {
     app.get("/pay/mock/:linkId", async (c) => {
       const linkId = c.req.param("linkId");
       const l = await linkState(linkId);
-      if (!l) return c.html(notFoundPage("Payment link"), 404);
-      return c.html(mockCheckoutPage({ linkId, amountPaise: Number(l.amount), status: l.status }));
+      if (!l) return c.html(notFoundPage(readerOf(c), "Payment link not found"), 404);
+      return c.html(mockCheckoutPage(readerOf(c), { linkId, amountPaise: Number(l.amount), status: l.status }));
     });
 
     app.post("/pay/mock/:linkId/pay", async (c) => {
       const linkId = c.req.param("linkId");
       const l = await linkState(linkId);
-      if (!l) return c.html(notFoundPage("Payment link"), 404);
+      if (!l) return c.html(notFoundPage(readerOf(c), "Payment link not found"), 404);
       if (l.status === "paid" || l.status === "cancelled") return c.redirect(`/pay/mock/${linkId}`, 303);
       const sim = await simulateMockPayment(db, opts.gateway, linkId, now());
       lastEvent.set(linkId, { rawBody: sim.rawBody, eventId: sim.headers.eventId });
@@ -239,7 +242,7 @@ export function createApp(opts: ApiOptions) {
       const linkId = c.req.param("linkId");
       const l = await linkState(linkId);
       const last = lastEvent.get(linkId);
-      if (!l || !last) return c.html(notFoundPage("Earlier payment event"), 404);
+      if (!l || !last) return c.html(notFoundPage(readerOf(c), "Earlier payment event not found"), 404);
       const eventId = c.req.query("mode") === "new-event-id" ? `${last.eventId}_redelivered` : last.eventId;
       const r = await handleGatewayWebhook(db, opts.gateway, last.rawBody, {
         signature: signWebhook(last.rawBody, opts.gateway.webhookSecret),
@@ -250,7 +253,7 @@ export function createApp(opts: ApiOptions) {
           where il.provider_link_id = $1`,
         [linkId],
       );
-      return c.html(mockCheckoutPage({
+      return c.html(mockCheckoutPage(readerOf(c, undefined, `/pay/mock/${linkId}`), {
         linkId,
         amountPaise: Number(l.amount),
         status: l.status,

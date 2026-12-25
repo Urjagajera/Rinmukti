@@ -53,7 +53,7 @@ beforeEach(async () => {
   ).rows[0]!;
   invoice = String(row.id);
   await db.query("update invoices set amount=200000,amount_paid=0 where id=$1", [invoice]);
-  await db.query("update buyers set pay_token='m21-test-buyer' where id=$1", [row.buyer_id]);
+  await db.query("update buyers set pay_token='m21-test-buyer',preferred_language='en' where id=$1", [row.buyer_id]);
   app = createApp({
     db,
     authSecret: new TextEncoder().encode("x".repeat(32)),
