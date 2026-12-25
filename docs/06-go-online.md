@@ -36,7 +36,7 @@ build, and all migrations on a fresh PostgreSQL 18. Not yet tried on Supabase, R
 
 Hosted startup verifies migrations. Apply them before deploying. Open `<address>/health`: it should answer `{"ok":true,...}`.
 
-For Razorpay test mode, register `<address>/webhooks/razorpay` as a webhook in the Razorpay test dashboard.
+For Razorpay test mode, register `<address>/webhooks/razorpay` as a webhook in the Razorpay test dashboard, with the same secret and the `payment_link.paid` event. The server also asks Razorpay about open links itself, so a lost webhook does not leave a paid bill unpaid.
 
 ## 3. Demo data (from your computer)
 With `SUPABASE_POOLER_URL` and `PUBLIC_BASE_URL` set in `.env`, choose your own PIN (2468 is public in this repo):

@@ -259,6 +259,7 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["Choose at least one invoice to pay.", "चुकाने के लिए कम से कम एक बिल चुनें।", "ચૂકવવા માટે ઓછામાં ઓછું એક બિલ પસંદ કરો."],
   ["one of these invoices cannot be paid here (already paid, disputed or not yours)", "इनमें से एक बिल यहाँ नहीं चुकाया जा सकता (चुकता है, विवाद में है या आपका नहीं है)", "આમાંથી એક બિલ અહીં ચૂકવી શકાતું નથી (ચૂકવાઈ ગયું છે, વિવાદમાં છે અથવા તમારું નથી)"],
   ["This installment changed. Refresh the payment page.", "यह किस्त बदल गई है। भुगतान पेज फिर से खोलें।", "આ હપ્તો બદલાયો છે. ચુકવણી પેજ ફરી ખોલો."],
+  ["The payment page could not be opened. Nothing was charged. Try again in a few minutes.", "भुगतान पेज नहीं खुल सका। कोई पैसा नहीं कटा। कुछ मिनट बाद फिर कोशिश करें।", "ચુકવણી પેજ ખૂલી શક્યું નહીં. કોઈ પૈસા કપાયા નથી. થોડી મિનિટ પછી ફરી પ્રયાસ કરો."],
   ["The amount changed. Refresh the payment page.", "रकम बदल गई है। भुगतान पेज फिर से खोलें।", "રકમ બદલાઈ છે. ચુકવણી પેજ ફરી ખોલો."],
   ["Choose an invoice and reason, then describe the problem in 3 to 1,000 characters.", "बिल और कारण चुनें, फिर 3 से 1,000 अक्षरों में समस्या बताएँ।", "બિલ અને કારણ પસંદ કરો, પછી 3 થી 1,000 અક્ષરમાં સમસ્યા જણાવો."],
   ["This invoice is unavailable or already under review.", "यह बिल उपलब्ध नहीं है या पहले से जाँच में है।", "આ બિલ ઉપલબ્ધ નથી અથવા પહેલેથી તપાસમાં છે."],

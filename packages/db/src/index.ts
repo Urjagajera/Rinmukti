@@ -13,6 +13,7 @@ export * from "./email";
 export * from "./deliveries";
 export * from "./promises";
 export * from "./invoicePayments";
+export * from "./paymentCheck";
 export * from "./buyerAccess";
 export * from "./owner";
 export * from "./buyerProfile";

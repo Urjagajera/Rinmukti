@@ -111,6 +111,13 @@ export function notFoundPage(w: Reader, what: BuyerKey) {
   return page(w, text, `<div class="card"><h1>${text}</h1></div>`);
 }
 
+/** Back from the payment site, but it has not confirmed the money. Reloading asks it again. */
+export function unconfirmedPage(w: Reader) {
+  const { t } = wordsFor(w);
+  return page(w, t("Payment not confirmed yet"), `<div class="card" role="status"><h1>${t("Payment not confirmed yet")}</h1>
+    <p>${t("If money has left your account, do not pay again. Reload this page in a minute, or open the link in your reminder later.")}</p></div>`);
+}
+
 /** The page behind the link in every reminder: what the buyer owes this seller, and how to pay it. */
 export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: string, error?: string) {
   const { t, say, day, ist } = wordsFor(w);

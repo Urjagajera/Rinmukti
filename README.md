@@ -74,9 +74,15 @@ To use Supabase instead of the local database, set `DATABASE_URL` to the project
 - **Mock gateway (default, free):** checkout page at `/pay/mock/<link>` sends Razorpay-shaped signed events through
   the same code path. Its "Resend the same event" and "Same payment, new event id" buttons show duplicate
   protection live.
-- **Razorpay test mode:** set the three `RAZORPAY_*` values in `.env` (see `.env.example`). Razorpay cannot send
-  webhooks to localhost, so the server needs a public https URL registered as `<URL>/webhooks/razorpay` in the
-  Razorpay test dashboard.
+- **Razorpay test mode:** set the three `RAZORPAY_*` values in `.env` (see `.env.example`). The webhook secret is any
+  long random text you choose. To go back to the mock checkout, clear all three.
+- **Without a webhook:** Razorpay cannot reach localhost, and a webhook can be lost. So the server also asks Razorpay
+  what a link received: when the buyer comes back from paying (`/paid`), when they open their page or start a payment
+  (at most once per 20 seconds for each link), and before each reminder run, so a buyer who has paid is not chased.
+  What it finds is posted by the same code, so a webhook that arrives later adds nothing. The return address must
+  carry Razorpay's signature, and it never marks anything paid by itself.
+- **When hosted:** register `<URL>/webhooks/razorpay` in the Razorpay test dashboard with the same secret and the
+  `payment_link.paid` event. It confirms fastest. The checks above stay as the backup.
 
 ## Audit log
 Every change that matters (intake batches, reminders, contact-rule changes, owner tasks, confirmed payments) is

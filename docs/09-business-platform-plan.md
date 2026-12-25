@@ -212,7 +212,7 @@ One view that answers "is Rinmukti getting me paid sooner?". Days to get paid be
 - [ ] Deploy the current version for the prototype link.
 - [ ] Finish M54, M53 step 1 and M55.
 - [ ] Ask a real business for a past sales register with names removed.
-- [ ] Create Razorpay test keys.
+- [x] Create Razorpay test keys.
 - [ ] Record the demo video on the deployed app, following the four parts of the problem statement in order.
 - [ ] Start the WhatsApp, SMS and Razorpay business verification. Approval times are outside our control, so M53 step 2 will probably land after the deadline.
 - [ ] Have the Hindi and Gujarati checked by fluent readers.

@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Hono } from "hono";
-import { memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db, type EmailSender } from "@rinmukti/db";
+import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
 import type { TwilioVoice } from "./twilioVoice";
 
 type Job = "briefings" | "reminders";
@@ -45,11 +45,12 @@ export async function runJob(db: Db, job: Job, minutes: number, work: Worker): P
   }
 }
 
-export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender) {
+export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender, gateway?: PaymentGateway) {
   const briefings = () => runJob(db, "briefings", 1, async (at, renew) =>
     (await runScheduledBriefings(db, at, renew)).failed);
   const reminderRun = () => runJob(db, "reminders", interval, async (at, renew) => {
     let failures = 0;
+    if (gateway) await checkOpenPayments(db, gateway, renew);
     await runScheduledReminders(db, at, memoryOutbox(), baseUrl, voice, {
       beforeSeller: renew, onFailure: () => { failures++; },
     }, email);

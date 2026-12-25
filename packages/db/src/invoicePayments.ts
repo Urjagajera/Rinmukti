@@ -226,7 +226,8 @@ export async function createInvoicePaymentLink(
     });
   } catch (e) {
     await db.query("update invoice_payment_links set status = 'cancelled', updated_at = now() where id = $1", [linkId]);
-    throw e;
+    console.error(e instanceof Error ? e.message : "The payment link could not be created");
+    throw new PaymentError("The payment page could not be opened. Nothing was charged. Try again in a few minutes.");
   }
 
   await db.transaction(async (tx) => {

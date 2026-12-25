@@ -41,6 +41,7 @@ const ROWS = [
   ["under review, not payable here", "जाँच में है, यहाँ नहीं चुकाया जा सकता", "તપાસમાં છે, અહીં ચૂકવી શકાતું નથી"],
   ["{paid} of {total} already paid", "{total} में से {paid} चुकाए जा चुके", "{total} માંથી {paid} ચૂકવાઈ ગયા"],
   ["you said you will pay by {date}", "आपने {date} तक चुकाने को कहा है", "તમે {date} સુધીમાં ચૂકવવા કહ્યું છે"],
+  ["If money has left your account, do not pay again. Reload this page in a minute, or open the link in your reminder later.", "अगर आपके खाते से पैसे कट गए हैं, तो दोबारा भुगतान न करें। एक मिनट बाद यह पेज फिर से लोड करें, या बाद में रिमाइंडर का लिंक खोलें।", "જો તમારા ખાતામાંથી પૈસા કપાઈ ગયા હોય, તો ફરી ચૂકવશો નહીં. એક મિનિટ પછી આ પેજ ફરી લોડ કરો, અથવા પછી રિમાઇન્ડરની લિંક ખોલો."],
   ["Payment not confirmed yet", "भुगतान की पुष्टि अभी नहीं हुई", "ચુકવણીની પુષ્ટિ હજી થઈ નથી"],
   ["You opened a payment of {amount} on {time}. It does not count as paid until the payment company confirms it. If money has left your account, wait for that before paying again.", "आपने {time} पर {amount} का भुगतान खोला था। भुगतान कंपनी की पुष्टि होने तक यह चुकता नहीं माना जाता। अगर आपके खाते से पैसे कट गए हैं, तो दोबारा चुकाने से पहले पुष्टि का इंतज़ार करें।", "તમે {time} એ {amount} ની ચુકવણી ખોલી હતી. ચુકવણી કંપની પુષ્ટિ કરે ત્યાં સુધી તે ચૂકવાયેલી ગણાતી નથી. જો તમારા ખાતામાંથી પૈસા કપાઈ ગયા હોય, તો ફરી ચૂકવતાં પહેલાં પુષ્ટિની રાહ જુઓ."],
   ["Go back to this payment", "इस भुगतान पर वापस जाएँ", "આ ચુકવણી પર પાછા જાઓ"],

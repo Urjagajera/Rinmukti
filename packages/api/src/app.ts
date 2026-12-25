@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import { istDate } from "@rinmukti/core";
 import {
+  checkBuyerPayments,
   createInvoicePaymentLink,
   ForbiddenError,
   getBuyerPage,
@@ -19,6 +20,7 @@ import {
   mockLinkState,
   NotFoundError,
   PaymentError,
+  receiptAfterReturn,
   recordLinkOpened,
   RuleError,
   signWebhook,
@@ -30,7 +32,7 @@ import {
   type PaymentGateway,
 } from "@rinmukti/db";
 import { registerOwnerRoutes } from "./ownerRoutes";
-import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, readerOf, stopPage } from "./pages";
+import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, readerOf, stopPage, unconfirmedPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
@@ -100,7 +102,7 @@ export function createApp(opts: ApiOptions) {
     }
   });
 
-  // ---------- gateway webhook: the only way a payment gets confirmed ----------
+  // ---------- gateway webhook: how a payment gets confirmed, unless we ask first (paymentCheck.ts) ----------
   app.post("/webhooks/razorpay", async (c) => {
     if (opts.gateway.name !== "razorpay") return c.json({ error: "razorpay is not configured" }, 404);
     const raw = await c.req.text(); // the signature covers the exact raw body
@@ -113,7 +115,7 @@ export function createApp(opts: ApiOptions) {
 
   // ---------- invoice payments: the page behind every reminder link ----------
   // The address is the key to the page, so it is not passed on to a payment site, kept in a shared cache or indexed.
-  for (const path of ["/b/*", "/ir/*"]) app.use(path, async (c, next) => {
+  for (const path of ["/b/*", "/ir/*", "/paid"]) app.use(path, async (c, next) => {
     await next();
     c.header("Referrer-Policy", "no-referrer");
     c.header("Cache-Control", "private, no-store");
@@ -123,6 +125,7 @@ export function createApp(opts: ApiOptions) {
   const buyerReader = (c: Context, language: string) => readerOf(c, language, `/b/${encodeURIComponent(c.req.param("token")!)}`);
   app.get("/b/:token", async (c) => {
     const token = c.req.param("token");
+    await checkBuyerPayments(db, opts.gateway, token);
     const v = await getBuyerPage(db, token, now());
     if (!v) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
     await recordLinkOpened(db, token, now()); // the buyer responded to the reminder
@@ -147,6 +150,7 @@ export function createApp(opts: ApiOptions) {
     const token = c.req.param("token");
     const form = await c.req.parseBody({ all: true });
     const picked = ([] as unknown[]).concat(form.invoice ?? []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+    await checkBuyerPayments(db, opts.gateway, token); // paid already: do not offer to charge again
     try {
       const installment = form.plan === undefined ? undefined : {
         plan: Number(form.plan), step: Number(form.step), remaining: Number(form.remaining)
@@ -209,6 +213,19 @@ export function createApp(opts: ApiOptions) {
       if (!(e instanceof RuleError)) throw e;
       return c.html(buyerPage(buyerReader(c, v.language), token, v, istDate(now()), e.message), 400);
     }
+  });
+
+  // Where the payment site sends the buyer afterwards. The address proves nothing by itself: it must carry the
+  // gateway's signature, and the money is still only recorded from what the gateway answers.
+  app.get("/paid", async (c) => {
+    const q = (name: string) => c.req.query(`razorpay_${name}`) ?? "";
+    const back = {
+      linkId: q("payment_link_id"), referenceId: q("payment_link_reference_id"), status: q("payment_link_status"),
+      paymentId: q("payment_id"), signature: q("signature"),
+    };
+    if (!opts.gateway.returnedFrom?.(back)) return c.html(notFoundPage(readerOf(c), "Payment not found"), 404);
+    const receipt = await receiptAfterReturn(db, opts.gateway, back.linkId, back.paymentId);
+    return receipt ? c.redirect(`/ir/${receipt}`, 303) : c.html(unconfirmedPage(readerOf(c)));
   });
 
   app.get("/ir/:token", async (c) => {

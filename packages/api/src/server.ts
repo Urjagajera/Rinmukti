@@ -36,7 +36,7 @@ const publicBaseUrl = publicUrl || `http://${lanIps[0] ?? "localhost"}:${port}`;
 const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } = process.env;
 const gateway =
   RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET
-    ? razorpayGateway({ keyId: RAZORPAY_KEY_ID, keySecret: RAZORPAY_KEY_SECRET, webhookSecret: RAZORPAY_WEBHOOK_SECRET })
+    ? razorpayGateway({ keyId: RAZORPAY_KEY_ID, keySecret: RAZORPAY_KEY_SECRET, webhookSecret: RAZORPAY_WEBHOOK_SECRET, publicBaseUrl })
     : mockGateway({ publicBaseUrl });
 console.log(
   gateway.name === "razorpay"
@@ -65,7 +65,7 @@ const reminders = process.env.REMINDERS_SCHEDULE !== "off";
 const email = createEmailSender(process.env);
 const emailWebhookSecret = emailConfig(process.env)?.webhookSecret ?? undefined;
 console.log(email ? "Email: Resend, for businesses that turn it on" : "Email: off, reminders are only recorded");
-const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email);
+const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email, gateway);
 const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick, reminders } : undefined;
 const app = createApp({ db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 

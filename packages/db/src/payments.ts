@@ -4,7 +4,8 @@ import { postInvoiceGatewayPayment } from "./invoicePayments";
 
 /**
  * Payments follow one rule: an invoice is never marked paid until the payment gateway confirms.
- * Nothing in the app can mark a payment as made; only a signature-verified gateway event can.
+ * Nothing in the app can mark a payment as made; only a signature-verified gateway event can, or the
+ * gateway's own answer when we ask it about a link (paymentCheck.ts).
  *
  * Razorpay delivers webhooks at least once and possibly out of order, so:
  * - each event id is processed once (gateway_events unique key);
@@ -26,10 +27,17 @@ export interface PaymentGateway {
   createLink(req: CreateLinkRequest): Promise<{ providerLinkId: string; shortUrl: string }>;
   /** After this the link can take no money. Throws when the gateway does not confirm that. */
   cancelLink(providerLinkId: string): Promise<void>;
+  /** The payments the gateway says this link has received. Absent for the mock, which confirms at once. */
+  readPayments?(providerLinkId: string): Promise<GatewayPayment[]>;
+  /** Whether the details in the address the buyer came back to were signed by the gateway. */
+  returnedFrom?(back: { linkId: string; referenceId: string; status: string; paymentId: string; signature: string }): boolean;
 }
 
+export interface GatewayPayment { id: string; amount: number; currency?: string; status: string; method?: string; created_at?: number }
+
 /** Razorpay Payment Links API (test or live, depending on the keys). */
-export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhookSecret: string }): PaymentGateway {
+export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhookSecret: string; publicBaseUrl?: string }): PaymentGateway {
+  const authorization = `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString("base64")}`;
   return {
     name: "razorpay",
     webhookSecret: cfg.webhookSecret,
@@ -38,8 +46,9 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString("base64")}`,
+          authorization,
         },
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           amount: req.amountPaise,
           currency: "INR",
@@ -55,6 +64,8 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
           // We send the link ourselves, under the buyer's contact rules, so Razorpay must not message the buyer.
           notify: { sms: false, email: false },
           reminder_enable: false,
+          // Not the buyer's own page: its address is a key, so it is not given to Razorpay.
+          ...(cfg.publicBaseUrl ? { callback_url: `${cfg.publicBaseUrl.replace(/\/$/, "")}/paid`, callback_method: "get" } : {}),
           notes: req.notes,
         }),
       });
@@ -67,12 +78,27 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
     async cancelLink(id) {
       const res = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(id)}/cancel`, {
         method: "POST",
-        headers: { authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString("base64")}` },
+        headers: { authorization },
         signal: AbortSignal.timeout(8000),
       });
       const body = (await res.json().catch(() => ({}))) as { status?: string };
       if (!res.ok || body.status !== "cancelled") throw new Error(`Razorpay did not cancel the payment link: ${res.status}`);
     },
+    async readPayments(id) {
+      const res = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(id)}`, {
+        headers: { authorization },
+        signal: AbortSignal.timeout(5000),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        id?: string; currency?: string;
+        payments?: Array<{ payment_id: string; amount: number | string; status: string; method?: string; created_at?: number }> | null;
+      };
+      if (!res.ok || body.id !== id) throw new Error(`Razorpay did not return the payment link: ${res.status}`);
+      return (body.payments ?? []).filter((p) => p.status === "captured").map((p) => ({
+        id: p.payment_id, amount: Number(p.amount), currency: body.currency, status: p.status, method: p.method, created_at: p.created_at,
+      }));
+    },
+    returnedFrom: (b) => signatureMatches([b.linkId, b.referenceId, b.status, b.paymentId].join("|"), b.signature, cfg.keySecret),
   };
 }
 
@@ -117,9 +143,11 @@ export interface WebhookResult {
 
 interface RazorpayEvent {
   event?: string;
+  /** Set when we asked the gateway instead of being told. */
+  source?: "asked";
   payload?: {
     payment_link?: { entity?: { id?: string; amount?: number; status?: string } };
-    payment?: { entity?: { id?: string; amount?: number; currency?: string; status?: string; method?: string; created_at?: number } };
+    payment?: { entity?: Partial<GatewayPayment> };
   };
 }
 
@@ -142,8 +170,11 @@ export async function handleGatewayWebhook(
   } catch {
     return { httpStatus: 400, outcome: "rejected", detail: "body is not JSON" };
   }
-  const eventId = headers.eventId || `body:${signWebhook(rawBody, "event-id")}`;
+  return recordGatewayEvent(db, gateway, event, headers.eventId || `body:${signWebhook(rawBody, "event-id")}`, rawBody);
+}
 
+/** Records an event known to come from the gateway, and posts its payment. Never call this with an unverified one. */
+export async function recordGatewayEvent(db: Db, gateway: PaymentGateway, event: RazorpayEvent, eventId: string, rawBody = JSON.stringify(event)): Promise<WebhookResult> {
   return db.transaction(async (tx) => {
     const ev = await tx.query<{ id: number }>(
       `insert into gateway_events (provider, event_id, event_type, signature_valid, outcome, payload)
