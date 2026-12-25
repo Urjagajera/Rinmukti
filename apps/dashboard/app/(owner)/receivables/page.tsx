@@ -159,6 +159,8 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </table>
       </div>
       <p className="hint" style={{ marginTop: 12 }}>
+        {t("Will they pay late?")} <Link href="/prediction">{t("How often is this right?")}</Link>
+        <br />
         {t("Legal limit: the last day to pay under the MSMED Act (up to 45 days). After it the buyer owes interest.")}
         {items.some((i) => i.s43bhApplies) &&
           " " + t("* The buyer cannot claim this bill as a tax deduction until they pay it (s.37(2)(g), earlier 43B(h)).")}

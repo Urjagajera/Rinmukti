@@ -75,6 +75,17 @@ it("combines filters; empty fields mean any; bad values are refused", async () =
     expect((await get("TAPI", `/api/owner/receivables?${bad}`)).status).toBe(400);
 });
 
+it("checks past predictions on this business's own bills only", async () => {
+  const mine = (await get("TAPI", "/api/owner/prediction")).body;
+  // A1 and A3 are overdue and P1 to P4 were paid. A2 is due today and A4 later, so neither has an outcome yet.
+  expect(mine.recent.map((b: any) => b.number).sort()).toEqual(["A1", "A3", "P1", "P2", "P3", "P4"]);
+  expect(mine).toMatchObject({ demo: false, enough: false, minBills: 10, graceDays: 3, summary: { bills: 6, late: 2 } });
+  const theirs = (await get("OTHER", "/api/owner/prediction")).body;
+  expect(theirs.recent.every((b: any) => ["A1", "P9"].includes(b.number))).toBe(true);
+  expect(theirs.summary.bills).toBe(2);
+  expect((await app.request("/api/owner/prediction")).status).toBe(401);
+});
+
 it("finds buyers and bills, paid ones too, only in the signed-in business", async () => {
   const mine = (await get("TAPI", "/api/owner/search?q=MEHTA")).body;
   expect(mine.buyers).toEqual([{ buyerCode: "B1", name: "Mehta Fabrics", city: "Surat", outstanding: 80_000 }]);
