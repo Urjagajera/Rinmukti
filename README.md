@@ -524,3 +524,23 @@ Restart the API to apply the M44 and M46 migrations locally. A hosted database n
 - **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. **Still English:** score reasons and error messages from the API, the buyer, bill, notification and calendar pages, and all other pages. A fluent speaker should review the Hindi and Gujarati before release.
 
 Run `npm test -- search buyersAndBills agenda accounts dashboardLabels` for these modules. See the [release checklist](docs/08-release-checklist.md) for M48.
+
+## M54 Prediction check
+
+Open **Insights → Prediction check**. It scores every past bill again as if it were 7 days before the due date, using only what was known before that day, and compares the result with what happened. The same bills are also judged by a simple guess: this buyer pays as late as last time. No migration is needed.
+
+**What we found.** The first version of the score lost to the simple guess. It warned about 35% of late bills and the guess caught 69%. The points measure how badly a buyer pays, so a buyer who is always ten days late was shown as **On track** beside an expected date ten days late. A bill whose own expected date is past the grace days is now at least **Watch**. The score itself is unchanged. More bills will be on **Watch**, so their reminders follow the Watch schedule.
+
+| 4,660 generated bills, not used to choose the rule | Rinmukti | Same as last time |
+|---|---:|---:|
+| Late bills it warned about | 72% | 68% |
+| Warnings that were wrong | 10% | 9% |
+| Typical error in the payment date | 2 days | 3 days |
+
+**These are generated bills with built-in payment habits.** They show that the method works. They are not evidence of accuracy for a real business, and the lead over the simple guess is small. Bills from buyers with no paid bill yet cannot be predicted: about half of them were late. Do not quote these figures without saying the data is generated.
+
+- A business needs at least 10 bills with a known outcome before any figure is shown. A share needs 10 bills behind it, otherwise only counts appear.
+- Late means past the due date by more than the grace days in Settings, the same rule the score uses. Bills still inside that period are left out.
+- To try real history, upload a sales register with paid dates to a private test business. Remove buyer names, phone numbers and GSTINs first, and keep the file out of Git.
+
+Run `npm test -- predictionCheck search` for the leak checks and a case worked by hand.

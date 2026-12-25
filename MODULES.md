@@ -74,7 +74,7 @@ M1-M7 were built for the lender version. That app is kept at git tag `lender-ver
 
 | Order | Module | Scope | Depends on | Owner / PR | Status |
 |---|---|---|---|---|---|
-| 1 | M54 | [Prove the prediction](docs/09-business-platform-plan.md#m54) | M8 | Open | Proposed |
+| 1 | M54 | [Prove the prediction](docs/09-business-platform-plan.md#m54) | M8 | feat/m54-prediction-check | Ready for review. Real data pending |
 | 2 | M53 step 1 | [Email, one real call, Razorpay test mode](docs/09-business-platform-plan.md#m53) | Deployed API, provider accounts | Open | Proposed |
 | 3 | M55 | [The cash cycle story](docs/09-business-platform-plan.md#m55) | M12 | Open | Proposed |
 | 4 | M51 | [Business onboarding](docs/09-business-platform-plan.md#m51) | M46, M49 for one question | Open | Proposed |

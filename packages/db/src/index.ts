@@ -16,6 +16,7 @@ export * from "./buyerProfile";
 export * from "./ownerBills";
 export * from "./agenda";
 export * from "./accounts";
+export * from "./predictionCheck";
 export * from "./settings";
 export * from "./cash";
 export * from "./voice";

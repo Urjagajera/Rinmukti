@@ -12,7 +12,7 @@
 
 import type { Reason, RiskBand } from "./common";
 
-export const LATE_PAY_RULE_VERSION = "late-pay-v0-sketch";
+export const LATE_PAY_RULE_VERSION = "late-pay-v1";
 
 const DAY = 86_400_000;
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -200,6 +200,22 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
   const score = Math.min(100, round1(reasons.reduce((s, r) => s + r.points, 0)));
   let band: RiskBand = score >= cfg.bands.high ? "HIGH" : score >= cfg.bands.medium ? "MEDIUM" : "LOW";
 
+  // Expected lateness: recency-weighted mean of the last 6 (weights 1..6), never earlier than the due date.
+  let expectedDaysLate: number | null = null;
+  if (late.length > 0) {
+    const last = late.slice(-6);
+    const weights = last.map((_, i) => i + 1);
+    const wSum = weights.reduce((a, b) => a + b, 0);
+    expectedDaysLate = Math.max(0, Math.round(last.reduce((s, d, i) => s + d * weights[i]!, 0) / wSum));
+  }
+
+  // The points measure how badly a buyer pays, so a buyer who is always ten days late scores low. We still expect
+  // that bill late, and a bill expected late is never "On track" (M54: without this, "same as last time" did better).
+  if (band === "LOW" && expectedDaysLate !== null && expectedDaysLate > cfg.graceDays) {
+    band = "MEDIUM";
+    reasons.push({ factor: "expected_late", points: 0, text: `Expected about ${expectedDaysLate} days after the due date, going by recent bills` });
+  }
+
   // A late invoice is late, however good the buyer's record: raise the band, say why, leave the score as is.
   const floor: RiskBand | null =
     overdueDays > cfg.overdueFloor.highAfterDays ? "HIGH" : overdueDays > cfg.overdueFloor.mediumAfterDays ? "MEDIUM" : null;
@@ -213,14 +229,6 @@ export function scoreLatePayment(input: LatePayInput, cfg: LatePayConfig = DEFAU
     });
   }
 
-  // Expected lateness: recency-weighted mean of the last 6 (weights 1..6), never earlier than the due date.
-  let expectedDaysLate: number | null = null;
-  if (late.length > 0) {
-    const last = late.slice(-6);
-    const weights = last.map((_, i) => i + 1);
-    const wSum = weights.reduce((a, b) => a + b, 0);
-    expectedDaysLate = Math.max(0, Math.round(last.reduce((s, d, i) => s + d * weights[i]!, 0) / wSum));
-  }
   // Still unpaid today, so it cannot arrive before today.
   if (expectedDaysLate !== null) expectedDaysLate = Math.max(expectedDaysLate, daysBetween(input.dueDate, input.asOf));
   const expectedPayDate = expectedDaysLate === null ? null : addDays(input.dueDate, expectedDaysLate);

@@ -48,6 +48,7 @@ import {
   ownerLogin,
   searchOwner,
   getBuyerProfile,
+  getPredictionCheck,
   registerBusiness,
   checkRecoveryCode,
   resetPin,
@@ -495,6 +496,9 @@ export function registerOwnerRoutes(
     markOutgoingPaid(db, me.sellerId, idParam.parse(c.req.param("id")), today(), actor(me), now())));
   o.post("/api/owner/cash/outgoings/:id/remove", (c) => cashChange(c, (me) =>
     removeOutgoing(db, me.sellerId, idParam.parse(c.req.param("id")), actor(me), now())));
+
+  /** M54: how often the late-payment score would have been right on this business's past bills. */
+  o.get("/api/owner/prediction", async (c) => c.json(await getPredictionCheck(db, c.get("owner").sellerId, today())));
 
   o.get("/api/owner/cash-cycle", async (c) => c.json(await getCashCycle(db, c.get("owner").sellerId, today())));
 
