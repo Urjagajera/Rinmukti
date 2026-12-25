@@ -1,14 +1,15 @@
 import { expect, it } from "vitest";
 import { translator, TRANSLATIONS } from "../../../apps/dashboard/lib/i18n";
+import { PUBLIC_TRANSLATIONS } from "../../../apps/dashboard/lib/i18nPublic";
 
-it("every dashboard label has Hindi and Gujarati text with the same placeholders", () => {
+it.each([["dashboard", TRANSLATIONS], ["public", PUBLIC_TRANSLATIONS]])("every %s label has Hindi and Gujarati text with the same placeholders", (_, rows) => {
   const slots = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
-  for (const [en, hi, gu] of TRANSLATIONS) {
+  for (const [en, hi, gu] of rows) {
     expect([en, slots(hi)]).toEqual([en, slots(en)]);
     expect([en, slots(gu)]).toEqual([en, slots(en)]);
     expect([en, /[\u0A80-\u0AFF]/.test(hi), /[\u0900-\u0963\u0966-\u097F]/.test(gu)]).toEqual([en, false, false]); // columns not swapped
   }
-  expect(new Set(TRANSLATIONS.map(([en]) => en)).size).toBe(TRANSLATIONS.length);
+  expect(new Set(rows.map(([en]) => en)).size).toBe(rows.length);
 });
 
 it("fills in values, and falls back to English", () => {

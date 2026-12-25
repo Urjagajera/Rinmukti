@@ -57,7 +57,7 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
           <input name="pin" type="password" inputMode="numeric" required autoComplete="current-password" style={{ width: "100%", marginTop: 4 }} />
         </label>
         <button type="submit">{t("Sign in")}</button>
-        <p className="signin-links"><Link href="/recover">{t("Forgot your PIN?")}</Link><Link href="/join">{t("Join with an invite")}</Link>{open && <Link href="/register">{t("Register a business")}</Link>}</p>
+        <p className="signin-links"><Link href="/recover">{t("Forgot your PIN?")}</Link><Link href="/welcome">{t("See how it works")}</Link><Link href="/join">{t("Join with an invite")}</Link>{open && <Link href="/register">{t("Register a business")}</Link>}</p>
       </form>
     </SignInShell>
   );

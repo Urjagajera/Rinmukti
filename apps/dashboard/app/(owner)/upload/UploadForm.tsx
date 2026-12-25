@@ -23,6 +23,7 @@ function Problems({ list }: { list: Array<{ rowNumber: number; reason: string }>
         ))}
       </ul>
       {list.length > 50 && <p className="hint">and {list.length - 50} more</p>}
+      <p style={{ margin: "6px 0 0" }}><a href="/help#import" target="_blank" rel="noreferrer">How to fix these rows (opens a new tab)</a></p>
     </details>
   );
 }
@@ -79,7 +80,7 @@ export function UploadForm() {
   const p = check?.preview;
   return (
     <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0,1fr)" }}>
-      {error && <div className="banner critical" role="alert" style={{ margin: 0 }}>{error}</div>}
+      {error && <div className="banner critical" role="alert" style={{ margin: 0 }}>{error} <a href="/help#import" target="_blank" rel="noreferrer">Help with files (opens a new tab)</a></div>}
       {done && (
         <div className={`banner ${done.rejected.length ? "warning" : "good"}`} role="status" style={{ margin: 0 }}>
           Saved: {bills(done.invoicesCreated)} added, {done.invoicesUpdated} updated, {done.skipped.length} left as they were,{" "}

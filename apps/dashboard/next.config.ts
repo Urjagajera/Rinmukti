@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   env: dashboardOrigins(),
   // The dashboard talks only to the Rinmukti API (one process owns the database).
   poweredByHeader: false,
+  // A visitor who is not signed in meets the introduction. Every other owner page still sends them to /login.
+  redirects: async () => [{ source: "/", missing: [{ type: "cookie", key: "rmk_owner" }], destination: "/welcome", permanent: false }],
   // No floating development badge (keeps screenshots and demos clean).
   devIndicators: false,
   // Invoice uploads go through a server action: allow the configured file size plus form overhead.

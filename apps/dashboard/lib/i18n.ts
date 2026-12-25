@@ -37,6 +37,8 @@ const ROWS = [
   ["Upload bills", "बिल अपलोड करें", "બિલ અપલોડ કરો"],
   ["Settings", "सेटिंग्स", "સેટિંગ્સ"],
   ["Team", "टीम", "ટીમ"],
+  ["Help", "मदद", "મદદ"],
+  ["See how it works", "देखें यह कैसे काम करता है", "જુઓ આ કેવી રીતે કામ કરે છે"],
   ["Main", "मुख्य", "મુખ્ય"],
   ["Skip to content", "सीधे सामग्री पर जाएँ", "સીધા વિગત પર જાઓ"],
   ["Open navigation", "मेनू खोलें", "મેનૂ ખોલો"],
@@ -389,17 +391,20 @@ export type Key = (typeof ROWS)[number][0];
 export type Translate = (key: Key, vars?: Record<string, string | number>) => string;
 
 const COLUMN = { en: 0, hi: 1, gu: 2 } as const;
-const byKey = new Map<string, (typeof ROWS)[number]>(ROWS.map((row) => [row[0], row]));
+type Row = readonly [string, string, string];
 
-export function translator(lang: Lang): Translate {
-  return (key, vars) => {
-    const text: string = byKey.get(key)?.[COLUMN[lang]] ?? key;
+/** Makes a translator from a table of rows. The public pages have their own table (i18nPublic.ts). */
+export function translatorOf<K extends string>(rows: ReadonlyArray<Row>) {
+  const byKey = new Map(rows.map((row) => [row[0], row]));
+  return (lang: Lang) => (key: K, vars?: Record<string, string | number>): string => {
+    const text = byKey.get(key)?.[COLUMN[lang]] ?? key;
     return vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text;
   };
 }
+export const translator: (lang: Lang) => Translate = translatorOf<Key>(ROWS);
 
 /** Indian dates with ordinary digits in every language. */
 export const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN-u-nu-latn", gu: "gu-IN-u-nu-latn" };
 
 /** The rows themselves, for the check that every label has all its translations and placeholders. */
-export const TRANSLATIONS: ReadonlyArray<readonly [string, string, string]> = ROWS;
+export const TRANSLATIONS: ReadonlyArray<Row> = ROWS;

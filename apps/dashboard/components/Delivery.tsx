@@ -18,7 +18,7 @@ export function Delivery({ d, retry }: { d: DeliveryRow; retry?: (fd: FormData) 
     </div>
     <p className="hint">{[CHANNEL[d.channel] ?? d.channel, d.kind === "planned" ? ist(d.at).split(",")[0] : time(d.at), d.tone && (TONE_LABEL[d.tone] ?? d.tone), d.language && (LANG_LABEL[d.language] ?? d.language),
       d.bills.length > 3 ? `${d.bills.length} bills` : d.bills.join(", ")].filter(Boolean).join(" · ")}</p>
-    {s.next && <p className="next"><strong>Next:</strong> {s.next}</p>}
+    {s.next && <p className="next"><strong>Next:</strong> {s.next}{(s.group === "failed" || s.group === "unknown") && <> <Link href="/help#reminder">Help with this</Link></>}</p>}
     {retry && d.canRetry && <form action={retry}><input type="hidden" name="id" value={d.id} /><button className="ghost" type="submit" aria-label={`Plan the reminder to ${d.buyerName} again`}>Plan it again</button></form>}
     {(d.events.length > 0 || d.body) && <details>
       <summary>What happened</summary>

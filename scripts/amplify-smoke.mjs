@@ -50,7 +50,11 @@ try {
         await pause(250);
       }
       if (!ready) throw new Error("Packaged login page failed");
-      console.log("Amplify adapter, public API configuration and login page passed.");
+      const intro = await fetch("http://" + endpoint + "/", { signal: AbortSignal.timeout(8000) });
+      if (!intro.ok || new URL(intro.url).pathname !== "/welcome") throw new Error("A signed-out visitor did not reach the introduction");
+      const signedIn = await fetch("http://" + endpoint + "/", { redirect: "manual", headers: { cookie: "rmk_owner=x" }, signal: AbortSignal.timeout(8000) });
+      if (signedIn.headers.get("location")?.includes("/welcome")) throw new Error("A signed-in owner was sent to the introduction");
+      console.log("Amplify adapter, public API configuration, login page and introduction passed.");
     } finally {
       serverProcess.kill();
       await closed;

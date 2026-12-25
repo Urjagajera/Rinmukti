@@ -209,7 +209,7 @@ Try it: run `npm run invoices:remind -- --now <time>` (prints messages with link
 ```bash
 npm run owner:demo        # demo seller TAPI, owner PIN 2468, 40 fictional buyers, one reminder round at 11:00 IST
 npm run api               # terminal 1
-npm run dashboard         # terminal 2, then open http://localhost:3000 and sign in with TAPI / 2468
+npm run dashboard         # terminal 2, then open http://localhost:3000/login and sign in with TAPI / 2468
 ```
 The owner signs in with the business code and a PIN (`/api/owner/*`).
 
@@ -779,3 +779,24 @@ The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api
 **Known limits.** The page and files are in English only, though names can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns, and no direct link to Tally or other software.
 
 The calculation is `packages/core/src/statement.ts`, the reading `packages/db/src/statements.ts` and the files `packages/api/src/statementFiles.ts`. Run `npm test -- statements`.
+
+## M65 Introduction, sample business and help
+
+"Can I see whether this helps my business before sharing my books?" Open the dashboard address without signing in. No account, upload or migration is needed.
+
+| Page | What it is for |
+|---|---|
+| `/welcome` | What Rinmukti does, shown on one sample bill, and what is real, needs setup or is practice only |
+| `/sample` | A made-up cloth business. See who may pay late and why, write a reminder, pay as the buyer, then find the receipt |
+| `/help` | What to do about a rejected row in a file, a failed reminder, a missing payment or a sign-in problem |
+
+- **The sample cannot reach anyone.** It runs only in the visitor's browser. It makes no request, saves nothing and has no link to a real business. **Start again** or a reload clears it.
+- **The estimate and the message are not mock-ups.** They come from the same code that a real business uses, on made-up payment history.
+- **No results are claimed.** The pages have no success figures, because we have none measured with a real business yet.
+- **Help is where the problem is.** Rejected rows, failed or uncertain reminders and Payments received link to the right answer. Help is also in the account menu.
+- **Addresses.** `/` opens the introduction only for a visitor who is not signed in. `/login`, all other owner pages and the buyer links work as before.
+- **English, Hindi and Gujarati** on all three pages.
+
+**Known limits.** A first-time user has not tried these pages yet. A native speaker has not checked the Hindi and Gujarati. Messages inside the owner's screens that Help quotes, such as "is not a date", are in English.
+
+The sample is `apps/dashboard/lib/sample.ts`, the text `lib/i18nPublic.ts` and the pages `app/(public)/`. Run `npm test -- publicPages dashboardLabels`.

@@ -70,7 +70,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       </p>
       <section className="grid two">
         <div className="card scroll-x">
-          <h2>Payments received</h2>
+          <div className="section-title"><h2>Payments received</h2><Link href="/help#payment">A payment is missing?</Link></div>
           <table>
             <thead>
               <tr>

@@ -109,7 +109,7 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
       <ThemeToggle initial={theme}/>
       <MoreMenu label={<><span className="avatar">{owner.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
         <span className="owner-name">{owner}</span><Icon name="down" size={15}/></>}>
-        <strong>{company}</strong><small>{owner} · {code}</small>{children}
+        <strong>{company}</strong><small>{owner} · {code}</small><Link className="button ghost" href="/help">{t("Help")}</Link>{children}
       </MoreMenu>
     </header>
     <dialog className="finder" ref={finder} aria-label={t("Search")} onClose={() => setQuery("")} onClick={e => { if (e.target === e.currentTarget) close(); }}>
