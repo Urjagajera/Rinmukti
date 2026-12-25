@@ -150,7 +150,7 @@ export function invoiceReceiptPage(r: InvoiceReceiptView) {
       `<tr><td>${esc(a.invoiceNumber)}<br><span class="muted">${a.invoiceSettled ? "fully paid" : "part paid"}</span></td><td class="num">${rupees(a.amountPaise)}</td></tr>`).join("")}
       ${r.unallocatedPaise > 0 ? `<tr><td>Not applied to an invoice<br><span class="muted">${esc(r.sellerName)} will adjust or refund this</span></td><td class="num">${rupees(r.unallocatedPaise)}</td></tr>` : ""}
     </table></div>
-    ${r.payPageToken ? `<p class="muted"><a href="/b/${esc(r.payPageToken)}">See what is still due</a></p>` : ""}`,
+    <p class="muted">To see what is still due, open the link in your latest reminder.</p>`, // never the link itself: a receipt may be in other hands
   );
 }
 

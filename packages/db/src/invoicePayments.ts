@@ -346,14 +346,13 @@ export interface InvoiceReceiptView {
   providerPaymentId: string;
   paidAt: string;
   allocations: Array<{ invoiceNumber: string; amountPaise: number; invoiceSettled: boolean }>;
-  payPageToken: string | null;
 }
 
 export async function getInvoiceReceipt(db: Db, token: string): Promise<InvoiceReceiptView | null> {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
-  const r = (await db.query<{ id: number; receipt_no: string; legal_name: string; name: string; amount: string; unallocated: string; method: string | null; provider_payment_id: string; paid_at: Date | string; pay_token: string | null }>(
+  const r = (await db.query<{ id: number; receipt_no: string; legal_name: string; name: string; amount: string; unallocated: string; method: string | null; provider_payment_id: string; paid_at: Date | string }>(
     `select g.id, g.receipt_no, s.legal_name, b.name, g.amount_paise::text as amount, g.unallocated_paise::text as unallocated,
-            g.method, g.provider_payment_id, g.paid_at, b.pay_token
+            g.method, g.provider_payment_id, g.paid_at
        from invoice_gateway_payments g join buyers b on b.id = g.buyer_id join sellers s on s.id = b.seller_id
       where g.receipt_token = $1`,
     [token],
@@ -374,6 +373,5 @@ export async function getInvoiceReceipt(db: Db, token: string): Promise<InvoiceR
     providerPaymentId: r.provider_payment_id,
     paidAt: new Date(r.paid_at).toISOString(),
     allocations: alloc.rows.map((a) => ({ invoiceNumber: a.invoice_number, amountPaise: Number(a.amount), invoiceSettled: a.status === "paid" })),
-    payPageToken: r.pay_token,
   };
 }

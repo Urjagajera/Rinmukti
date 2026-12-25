@@ -94,6 +94,15 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
   const policy = (await loadSellerSettings(db, sellerId)).contact;
   for (;;) {
     const job = await db.transaction(async (tx): Promise<Claimed | "skip" | null> => {
+      const next = (await tx.query<{ id: number; buyer: number }>(
+        `select id::int, buyer_id::int as buyer from reminder_messages
+          where seller_id = $1 and provider = $2 and delivery = 'sending' and next_attempt_at <= $3 order by id limit 1`,
+        [sellerId, sender.name, now],
+      )).rows[0];
+      if (!next) return null;
+      // The buyer first, then the message, as everywhere else. A correction to the address either lands before this
+      // and is seen below, or waits until the message is marked as possibly sent and then retires the payment link.
+      await tx.query("select 1 from buyers where id = $1 for update", [next.buyer]);
       const m = (await tx.query<Claimed & {
         buyer: number; savedAt: Date; optedOut: boolean; stale: boolean; moved: boolean;
       }>(
@@ -102,13 +111,12 @@ export async function deliverEmails(db: Db, sellerId: number, now: Date, sender:
                 lower(b.email) is distinct from lower(m.recipient) as moved,
                 m.stop_token as "stopToken", b.opted_out_at is not null as "optedOut",
                 exists (select 1 from invoices i where i.id = any(m.invoice_ids) and (i.status in ('paid', 'written_off', 'disputed')
-                  or exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $3::date))) as stale
+                  or exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date))) as stale
            from reminder_messages m join sellers s on s.id = m.seller_id join buyers b on b.id = m.buyer_id
-          where m.seller_id = $1 and m.provider = $2 and m.delivery = 'sending' and m.next_attempt_at <= $4
-          order by m.id limit 1 for update of m skip locked`,
-        [sellerId, sender.name, istDate(now), now],
+          where m.id = $1 and m.delivery = 'sending' and m.next_attempt_at <= $3 for update of m`,
+        [next.id, istDate(now), now],
       )).rows[0];
-      if (!m) return null;
+      if (!m) return "skip"; // another run took it while this one waited
 
       const tooLate = now.getTime() - new Date(m.savedAt).getTime() > KEY_HOURS * 3_600_000;
       // Also false when email was switched off, or the address was stopped, corrected or taken off the approved list.
@@ -172,6 +180,7 @@ export async function applyEmailReport(
   db: Db, provider: string, report: { key: string; ref: string; state: "submitted" | "delivered" | "failed" | "bounced" | "complained"; note: string | null }, at: Date,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await tx.query("select 1 from buyers where id = (select buyer_id from reminder_messages where provider = $1 and delivery_key::text = $2) for update", [provider, report.key]);
     const m = (await tx.query<{ id: number; buyer: number; seller: number; address: string; delivery: keyof typeof STAGE }>(
       "select id::int, buyer_id::int as buyer, seller_id::int as seller, recipient as address, delivery from reminder_messages where provider = $1 and delivery_key::text = $2 for update",
       [provider, report.key],

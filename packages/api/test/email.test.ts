@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import {
-  canEmail, fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setBuyerContactPreference, setEmailReminders, setOwnerPin, upsertSeller,
+  canEmail, createInvoicePaymentLink, fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setBuyerContactPreference, setEmailReminders, setOwnerPin, simulateMockPayment, upsertSeller,
   verifyAuditLog, type Db, type EmailSender,
 } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
@@ -246,6 +246,19 @@ it("treats an email as possibly sent from the moment the provider is called", as
   };
   await run();
   expect((await db.query<any>("select pay_token from buyers where buyer_code = 'B1'")).rows[0].pay_token).toBeNull();
+});
+
+it("never leads from a receipt to the payment page", async () => {
+  await run();
+  const token = (await db.query<{ t: string }>("select pay_token as t from buyers where buyer_code = 'B1'")).rows[0]!.t;
+  const gateway = mockGateway({ publicBaseUrl: "http://test" });
+  const link = await createInvoicePaymentLink(db, gateway, token, "all", AT);
+  const { result } = await simulateMockPayment(db, gateway, link.shortUrl.split("/").pop()!, AT);
+  const receipt = await app.request(result.receiptPath!);
+  expect(receipt.status).toBe(200);
+  const html = await receipt.text();
+  expect(html).not.toContain(token);
+  expect(html).not.toContain("/b/");
 });
 
 it("does not call an email unsent when an earlier try had no clear answer", async () => {
