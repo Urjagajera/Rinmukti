@@ -15,7 +15,7 @@ it("every sentence a rule can refuse with has Hindi and Gujarati text", () => {
   // Never shown to a person: replies to payment providers and calls to a function that has no screen.
   const internal = /^(payment link not found|nothing to pay)$/;
   let checked = 0;
-  for (const file of ["db/src/invoicePayments", "db/src/promises", "db/src/installments", "db/src/disputes", "db/src/ownerBills", "db/src/offlinePayments", "db/src/deliveries", "db/src/accounts", "db/src/briefing", "db/src/hold", "db/src/businessData", "db/src/buyerAccess", "db/src/buyerProfile", "db/src/cash", "db/src/credit", "db/src/email", "db/src/invites", "db/src/members", "db/src/owner", "db/src/paymentLinks", "db/src/recovery", "db/src/setup", "db/src/signIns", "db/src/statements", "db/src/voice", "db/src/whatsapp", "api/src/ownerRoutes", "api/src/readTable", "api/src/scan"]) {
+  for (const file of ["db/src/invoicePayments", "db/src/promises", "db/src/installments", "db/src/disputes", "db/src/ownerBills", "db/src/offlinePayments", "db/src/deliveries", "db/src/accounts", "db/src/briefing", "db/src/hold", "db/src/businessData", "db/src/buyerAccess", "db/src/buyerProfile", "db/src/cash", "db/src/credit", "db/src/email", "db/src/invites", "db/src/members", "db/src/owner", "db/src/paymentLinks", "db/src/recovery", "db/src/setup", "db/src/signIns", "db/src/statements", "db/src/voice", "db/src/whatsapp", "api/src/ownerRoutes", "api/src/readTable", "api/src/scan", "db/src/books", "api/src/books"]) {
     const source = readFileSync(new URL(`../../${file}.ts`, import.meta.url), "utf8");
     for (const [, , text] of source.matchAll(/new (?:RuleError|PaymentError|NotFoundError)\(\s*(["`])((?:(?!\1).)+)\1/g)) {
       if (internal.test(text!)) continue;
@@ -50,6 +50,7 @@ it("every reason an upload can give has Hindi and Gujarati text", () => {
   expect(localize('Bill date: "31-31-2026" is not a date; Buyer name: is empty', "hi")).toBe('बिल की तारीख: "31-31-2026" तारीख नहीं है; खरीदार का नाम: खाली है');
   translated("Bill number: A12 is on 2 rows with different details; export one row per bill");
   translated("Bill number: repeats row 4");
+  for (const [, , text] of readFileSync(new URL("../src/books.ts", import.meta.url), "utf8").matchAll(/refuse(?::| =) (["`])((?:(?!\1).)+)\1/g)) translated(text!);
 });
 
 it("late-payment reasons and what happened to each reminder have Hindi and Gujarati text", () => {

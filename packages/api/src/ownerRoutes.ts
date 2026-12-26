@@ -1,3 +1,4 @@
+import { ownerBooks, type ZohoBooks } from "./books";
 import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
@@ -233,6 +234,7 @@ export function registerOwnerRoutes(
     gateway: PaymentGateway;
     email?: EmailSender;
     voice?: TwilioVoice;
+    zoho?: ZohoBooks;
     askAi?: AskAi;
     authSecret: Uint8Array;
     tokenTtl?: string;
@@ -981,4 +983,7 @@ export function registerOwnerRoutes(
       throw e;
     }
   });
+
+  // M61: Tally and Zoho Books.
+  ownerBooks(o, { db, gateway: opts.gateway, zoho: opts.zoho, now, publicBaseUrl: opts.publicBaseUrl, me: (c) => ({ sellerId: c.get("owner").sellerId, actor: actor(c.get("owner")), signIn: c.get("signIn") }) });
 }

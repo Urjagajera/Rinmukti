@@ -562,3 +562,12 @@ button.ghost.danger { color:var(--critical-text); border-color:var(--critical-te
   .intro .button { flex:1 0 auto }
   .paper-bill { padding:18px }
 }
+.book-differences { list-style:none; margin:0; padding:0; display:grid; gap:14px }
+.book-differences h3 { margin:0 }
+.book-differences .pairs { margin:10px 0; display:grid; gap:4px }
+.book-differences .pairs div { display:grid; grid-template-columns:120px 1fr; gap:10px }
+.book-differences dt { color:var(--muted) }
+.book-differences dd { margin:0; font-variant-numeric:tabular-nums }
+.book-choice { display:flex; flex-wrap:wrap; gap:10px; align-items:end }
+.book-choice input[type=date] { display:block; margin-top:4px }
+.connections ol { padding-left:20px; margin:10px 0 16px; display:grid; gap:6px }

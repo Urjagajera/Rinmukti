@@ -52,6 +52,8 @@ export const OWNED: Owned[] = [
   { table: "buyers", file: "buyers", where: ownSeller, secret: ["pay_token"] },
   { table: "invoice_intake_rejections", file: "rows-not-imported", where: "batch_id in (select id from invoice_intake_batches where seller_id = $1)" },
   { table: "invoice_intake_batches", file: "imports", where: ownSeller },
+  { table: "book_bills", because: "which bill in your accounting software is which bill here", where: "connection_id in (select id from book_connections where seller_id = $1)" },
+  { table: "book_connections", because: "the access to your accounting software and the last copy read from it", where: ownSeller },
   { table: "import_layouts", because: "how the columns of your files were matched", where: ownSeller },
   { table: "notice_reads", because: "which notifications were read", where: ownSeller },
   { table: "owner_briefings", file: "daily-briefings", where: ownSeller },

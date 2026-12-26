@@ -6,7 +6,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 - **Follow up:** [Automated follow-ups](#m9-automated-follow-ups), [Send on WhatsApp](#m15-send-on-whatsapp), [Promise to pay](#m16-promise-to-pay), [Voice agent](#m20-voice-agent), [WhatsApp agent](#m22-whatsapp-agent), [Twilio voice reminders](#m34-twilio-voice-reminders), [Conversational voice reminders](#m35-conversational-voice-reminders), [Reminder emails](#m53-reminder-emails), [Reminder history](#m57-reminder-history)
 - **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [The Today line](#m19-the-today-line-our-own-design)
-- **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
+- **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
 - **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
 - **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts)
 
@@ -308,7 +308,7 @@ Open **Tools → Upload bills**. The page links to three fictional examples. Use
 
 Check the column mapping and rejected rows before saving spreadsheets. Reimporting a spreadsheet can update existing bills. Scans only create new bills. The API checks both the document digest and normalized invoice number within the business. The original scan and raw OCR text are not saved as delivery evidence. Scan drafts expire after 30 minutes and reviewed approvals after 15 minutes.
 
-These are sample export layouts. Live Tally and Zoho account sync is a separate follow-up. Test with `npm test -- scan.test.ts tableImport.test.ts importApi.test.ts` and upload the sample PDF to check native OCR on the API host.
+These are sample export layouts. To read bills straight from Tally or Zoho Books, see [M61](#m61-tally-and-zoho-books). Test with `npm test -- scan.test.ts tableImport.test.ts importApi.test.ts` and upload the sample PDF to check native OCR on the API host.
 
 ## M29 Daily business briefing
 
@@ -728,9 +728,28 @@ The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api
 - **Safe to open.** A name that a spreadsheet would run as a formula is made plain text. Amounts are plain numbers.
 - **Nothing is sent.** Downloading contacts nobody. You choose whether to send the file.
 
-**Known limits.** The page is in English, Hindi and Gujarati. The PDF and CSV are in English only, though names in them can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns, and no direct link to Tally or other software.
+**Known limits.** The page is in English, Hindi and Gujarati. The PDF and CSV are in English only, though names in them can be in English, Hindi or Gujarati. Other scripts may not print in the PDF. A past statement uses the bills as they are now: if a bill was corrected later, the old period changes too. There are no tax columns. Rinmukti can read bills from Tally or Zoho Books ([M61](#m61-tally-and-zoho-books)), but never writes to them.
 
 The calculation is `packages/core/src/statement.ts`, the reading `packages/db/src/statements.ts` and the files `packages/api/src/statementFiles.ts`. Run `npm test -- statements`.
+
+## M61 Tally and Zoho Books
+
+**Settings → Your books** reads the unpaid bills straight from the accounting software, so nobody has to upload a file. Rinmukti only reads. It never changes anything in Tally or Zoho Books.
+
+1. **Connect.** For Zoho Books, sign in at Zoho and allow reading invoices. For Tally, download a small helper file to the computer where Tally runs and open it. The demo business can use practice books instead.
+2. **Check the first import.** The page shows the number of bills, the total and a few examples. Nothing is saved until the owner says the total is right.
+3. **Later reads.** Zoho is read every 6 hours by the scheduler, or with **Read my books now**. Tally is read when the helper file is opened. New bills are added on their own.
+4. **Differences wait for a person.** If the books and Rinmukti disagree about an amount, a date or a payment, both values are shown and the owner chooses. Money already received in Rinmukti is never overwritten.
+
+One source can be connected at a time. It can be paused or disconnected at any time, and the bills stay.
+
+**How secrets are kept.** The Zoho access is encrypted in the database with a key made from `AUTH_SECRET`. The Tally helper has its own key, stored only as a hash. Downloading a new helper file stops the old one. Neither is in the owner's data download.
+
+**Zoho setup (operator).** Create a server-based client in the Zoho API console, add `https://<dashboard>/settings/books/zoho` as the redirect address, and set `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REDIRECT_URI` and `ZOHO_REGION`. Without them the page says "Not available on this server yet."
+
+**Tested with.** Practice books, a stand-in for Zoho's API and a stand-in for Tally's local server. **Not yet tested with a real Zoho Books account or a real TallyPrime**, and the helper file has not been opened on a Windows computer. The due date and the plus or minus sign in Tally's report follow public examples, not an official sample. That is why the first total must be checked by a person.
+
+**Known limits.** Up to 10,000 bills in one read. Tally must be open when the helper runs, with its local server on at port 9000.
 
 ## M62 Service alerts
 

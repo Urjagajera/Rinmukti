@@ -38,7 +38,7 @@ it("persists independent cadences across instances and coalesces missed ticks", 
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ ok: true, reminders: "ok", briefings: "ok" });
   expect(await (await post()).json()).toMatchObject({ reminders: "waiting" });
-  const { rows } = await db.query("select job, extract(epoch from next_due-date_trunc('minute',last_started))::int as seconds from scheduler_jobs order by job");
+  const { rows } = await db.query("select job, extract(epoch from next_due-date_trunc('minute',last_started))::int as seconds from scheduler_jobs where job <> 'books' order by job");
   expect(rows).toEqual([{ job: "briefings", seconds: 60 }, { job: "reminders", seconds: 900 }]);
   await db.exec("update scheduler_jobs set next_due=now()-interval '2 days'");
   expect(await createScheduler(db, base, undefined, 15, false)()).toMatchObject({ reminders: "off", briefings: "ok" });

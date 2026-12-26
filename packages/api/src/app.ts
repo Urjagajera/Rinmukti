@@ -1,5 +1,6 @@
 import { registerMonitor, type createMonitor } from "./monitor";
 import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
+import { registerBooks, type ZohoBooks } from "./books";
 import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
 import { registerBuyerHistory } from "./buyerHistory";
@@ -54,6 +55,8 @@ export interface ApiOptions {
   /** Whether anyone may register a new business. Off unless set. */
   registration?: boolean;
   voice?: TwilioVoice;
+  /** Reads Zoho Books for businesses that connected it. */
+  zoho?: ZohoBooks;
   /** Sends reminders by email for businesses that turned it on. */
   email?: EmailSender;
   emailWebhookSecret?: string;
@@ -82,7 +85,7 @@ export function createApp(opts: ApiOptions) {
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
   if (opts.emailWebhookSecret) registerEmailReports(app, db, opts.emailWebhookSecret, now);
-  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, zoho: opts.zoho, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 
@@ -148,6 +151,7 @@ export function createApp(opts: ApiOptions) {
     return seller ? c.html(stopPage(readerOf(c, link?.language), c.req.param("token"), seller, true)) : c.html(notFoundPage(readerOf(c), "Link not found"), 404);
   });
 
+  registerBooks(app, { db, now, maxBytes: opts.maxUploadBytes ?? 5_000_000 });
   registerBuyerHistory(app, { db, authSecret, now, email: opts.email, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787" });
 
   app.post("/b/:token/pay", async (c) => {

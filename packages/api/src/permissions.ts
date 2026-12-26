@@ -9,7 +9,7 @@ const TABLE: Record<Permission, string[]> = {
     "GET /recovery", "GET /recovery/:id/pdf", "GET /buyers/:code/statement", "GET /buyers/:code/statement/pdf", "GET /voice", "GET /whatsapp",
     "POST /ask", // answers about cash and credit are checked again in the handler
   ],
-  bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import"],
+  bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import", "GET /books", "POST /books/read", "POST /books/approve", "POST /books/settle"],
   contacts: ["POST /buyers/:code/contact"],
   collect: ["GET /buyers/:code/access", "POST /buyers/:code/access", "POST /buyers/:code/access/:id/end", "POST /reminders/run", "POST /deliveries/:id/retry", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler
@@ -21,7 +21,7 @@ const TABLE: Record<Permission, string[]> = {
   creditRead: ["GET /credit"],
   creditWrite: ["POST /credit/:code"],
   rulesRead: ["GET /settings", "GET /integrations", "GET /setup"],
-  rulesWrite: ["POST /settings", "POST /setup", "POST /setup/preview", "POST /email", "POST /briefing/schedule"],
+  rulesWrite: ["POST /settings", "POST /setup", "POST /setup/preview", "POST /email", "POST /briefing/schedule", "POST /books/tally", "POST /books/zoho", "POST /books/zoho/finish", "POST /books/zoho/choose", "POST /books/practice", "POST /books/pause", "POST /books/disconnect"],
   team: ["GET /team", "POST /team", "POST /team/:id", "POST /team/:id/pin", "POST /team/:id/remove", "POST /team/invites", "POST /team/invites/:id/cancel", "POST /recovery-code",
     "GET /data", "POST /data/export", "POST /data/deletion", "POST /data/deletion/cancel"],
 };

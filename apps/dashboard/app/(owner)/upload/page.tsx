@@ -27,6 +27,7 @@ export default async function UploadPage() {
         </div>
       </div>
       {answers.books && <div className="banner good">{BOOKS[answers.books](t)}</div>}
+      <Only may="bills"><p>{t("Upload every week?")} <Link href="/settings/books">{t("Connect Tally or Zoho Books instead")}</Link></p></Only>
       <p>{t("Try a sample")} · <a download href="/samples/invoice.pdf">{t("Invoice PDF")}</a>
         {" · "} <a download href="/samples/tally-receivables.csv">Tally CSV</a>
         {" · "}<a download href="/samples/zoho-invoices.csv">Zoho Books CSV</a></p>

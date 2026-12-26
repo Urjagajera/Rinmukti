@@ -18,4 +18,5 @@ export * from "./cashScenario";
 export * from "./ask";
 export * from "./scan";
 export * from "./predictionCheck";
+export * from "./books";
 export * from "./words";

@@ -306,3 +306,7 @@ export interface CashView {
   outgoings: Array<{ id: number; name: string; amount: number; repeats: "once" | "weekly" | "monthly"; nextDue: string }>;
   forecast: CashForecast | null;
 }
+
+/** As sent: dates are text. */
+type Sent<T> = T extends Date ? string : T extends (infer U)[] ? Sent<U>[] : T extends object ? { [K in keyof T]: Sent<T[K]> } : T;
+export interface BooksPage { books: Sent<import("../../../packages/db/src/books").BooksView> | null; zoho: boolean; practice: boolean }

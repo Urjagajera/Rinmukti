@@ -15,11 +15,11 @@ function codeFromName(name: string): string {
   return ascii === key && ascii.length <= CODE_CHARS ? ascii : `${ascii.slice(0, CODE_CHARS) || "BUYER"}-${sha256(key).slice(0, 6).toUpperCase()}`;
 }
 
-type ResolvedRow = ImportRow & { buyer_code: string };
+export type ResolvedRow = ImportRow & { buyer_code: string };
 interface KnownBuyer { buyer_code: string; name: string; phone: string | null }
 
 /** Finds each row's buyer by code, else by name. Two saved buyers with one name: the row is left out, not guessed. */
-async function resolveBuyers(db: Db, sellerId: number, parsed: ParsedTable) {
+export async function resolveBuyers(db: Db, sellerId: number, parsed: ParsedTable) {
   const known = (await db.query<KnownBuyer>("select buyer_code, name, phone from buyers where seller_id = $1", [sellerId])).rows;
   const byCode = new Map(known.map((b) => [b.buyer_code, b]));
   const byName = new Map<string, KnownBuyer[]>();

@@ -705,6 +705,24 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["There is no deletion to cancel.", "रद्द करने के लिए कोई मिटाने का अनुरोध नहीं है।", "રદ કરવા માટે કાઢી નાખવાની કોઈ વિનંતી નથી."],
   ["Reminders and calls are paused while your records are checked after a recovery.", "रिकॉर्ड वापस लाने के बाद उनकी जाँच होने तक रिमाइंडर और कॉल रुके हैं।", "રેકોર્ડ પાછા લાવ્યા પછી તેની તપાસ થાય ત્યાં સુધી રિમાઇન્ડર અને કૉલ અટકેલા છે."],
   ["Records were brought back from a backup", "रिकॉर्ड बैकअप से वापस लाए गए", "રેકોર્ડ બેકઅપમાંથી પાછા લાવ્યા"],
+  // Accounting software (books.ts)
+  ["Part of this bill was written off in your books. Update it here yourself", "इस बिल का कुछ हिस्सा आपके हिसाब में बट्टे खाते डाला गया है। इसे यहाँ खुद बदलें", "આ બિલનો થોડો ભાગ તમારા હિસાબમાં માંડી વાળ્યો છે. તેને અહીં જાતે બદલો"],
+  ["Two customers in your books have this name. Give them different names there", "आपके हिसाब में दो ग्राहकों का यही नाम है। वहाँ उन्हें अलग-अलग नाम दें", "તમારા હિસાબમાં બે ગ્રાહકોનું આ જ નામ છે. ત્યાં તેમને અલગ નામ આપો"],
+  ["Disconnect {name} first. Bills come from one place, so nothing is counted twice.", "पहले {name} हटाएँ। बिल एक ही जगह से आते हैं, ताकि कुछ भी दो बार न गिना जाए।", "પહેલાં {name} દૂર કરો. બિલ એક જ જગ્યાએથી આવે છે, જેથી કંઈ બે વાર ન ગણાય."],
+  ["Choose one of the listed organizations.", "सूची में से एक संगठन चुनें।", "યાદીમાંથી એક સંસ્થા પસંદ કરો."],
+  ["Your books are not connected.", "आपका हिसाब जुड़ा नहीं है।", "તમારો હિસાબ જોડાયેલો નથી."],
+  ["There is no first import to approve.", "मंज़ूर करने के लिए कोई पहला इंपोर्ट नहीं है।", "મંજૂર કરવા માટે કોઈ પહેલું ઇમ્પોર્ટ નથી."],
+  ["This has changed since you opened the page. Look at it again.", "पेज खोलने के बाद यह बदल गया है। इसे फिर से देखें।", "પેજ ખોલ્યા પછી આ બદલાયું છે. ફરીથી જુઓ."],
+  ["Change this on the bill's own page.", "इसे बिल के अपने पेज पर बदलें।", "આને બિલના પોતાના પેજ પર બદલો."],
+  ["Enter the date it was paid, from the bill date up to today.", "भुगतान की तारीख डालें, बिल की तारीख से आज तक।", "ચુકવણીની તારીખ લખો, બિલની તારીખથી આજ સુધીની."],
+  ["This connection was not finished in time. Press Connect again.", "यह कनेक्शन समय पर पूरा नहीं हुआ। फिर से जोड़ें दबाएँ।", "આ જોડાણ સમયસર પૂરું ન થયું. ફરીથી જોડો દબાવો."],
+  ["Zoho Books is not set up on this server yet. You can upload a file instead.", "इस सर्वर पर Zoho Books अभी चालू नहीं है। आप इसकी जगह फ़ाइल अपलोड कर सकते हैं।", "આ સર્વર પર Zoho Books હજી ચાલુ નથી. તેને બદલે તમે ફાઇલ અપલોડ કરી શકો છો."],
+  ["Zoho Books did not give access. Press Connect to try again.", "Zoho Books ने अनुमति नहीं दी। फिर कोशिश के लिए जोड़ें दबाएँ।", "Zoho Books એ પરવાનગી ન આપી. ફરી પ્રયત્ન માટે જોડો દબાવો."],
+  ["This Zoho account has no organization that uses rupees.", "इस Zoho खाते में रुपये वाला कोई संगठन नहीं है।", "આ Zoho ખાતામાં રૂપિયા વાપરતી કોઈ સંસ્થા નથી."],
+  ["Practice books are only for the demo business.", "अभ्यास का हिसाब केवल डेमो व्यवसाय के लिए है।", "અભ્યાસનો હિસાબ ફક્ત ડેમો વ્યવસાય માટે છે."],
+  ["Reading your books is paused. Resume it first.", "आपका हिसाब पढ़ना रुका हुआ है। पहले इसे फिर शुरू करें।", "તમારો હિસાબ વાંચવાનું અટકાવેલું છે. પહેલાં ફરી શરૂ કરો."],
+  ["Open the helper file on the computer with Tally to send new bills.", "नए बिल भेजने के लिए Tally वाले कंप्यूटर पर सहायक फ़ाइल खोलें।", "નવાં બિલ મોકલવા Tally વાળા કમ્પ્યુટર પર સહાયક ફાઇલ ખોલો."],
+  ["Your books were read a moment ago. Wait a minute.", "आपका हिसाब अभी-अभी पढ़ा गया है। एक मिनट रुकें।", "તમારો હિસાબ હમણાં જ વંચાયો છે. એક મિનિટ રાહ જુઓ."],
 ];
 
 const MAX_LENGTH = 600;

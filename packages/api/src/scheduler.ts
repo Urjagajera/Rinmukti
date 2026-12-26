@@ -3,9 +3,12 @@ import type { Hono } from "hono";
 import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
 import type { TwilioVoice } from "./twilioVoice";
 
-export type Job = "briefings" | "reminders";
+export type Job = "briefings" | "reminders" | "books";
 type State = "ok" | "busy" | "waiting" | "failed" | "off";
 type Worker = (at: Date, renew: () => Promise<void>) => Promise<number>;
+
+/** How often to look for books that are due. Each business's are read every few hours, see books.ts. */
+const BOOKS_MINUTES = 15;
 
 // Use the database clock across replicas. Never keep a connection locked during a provider call.
 export async function runJob(db: Db, job: Job, minutes: number, work: Worker): Promise<State> {
@@ -45,7 +48,7 @@ export async function runJob(db: Db, job: Job, minutes: number, work: Worker): P
   }
 }
 
-export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender, gateway?: PaymentGateway) {
+export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender, gateway?: PaymentGateway, books?: (renew: () => Promise<void>) => Promise<number>) {
   const briefings = () => runJob(db, "briefings", 1, async (at, renew) =>
     (await runScheduledBriefings(db, at, renew)).failed);
   const reminderRun = () => runJob(db, "reminders", interval, async (at, renew) => {
@@ -57,6 +60,8 @@ export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | un
     return failures;
   });
   return async (includeReminders = true) => {
+    // Books before reminders: a payment already in the books must not be chased.
+    if (books) await runJob(db, "books", BOOKS_MINUTES, async (_, renew) => books(renew));
     const [briefingState, reminderState] = await Promise.all([
       briefings(), reminders && includeReminders ? reminderRun() : "off" as const,
     ]);
