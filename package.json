@@ -18,6 +18,7 @@
     "test:amplify": "node scripts/amplify-smoke.mjs",
     "db:check": "node --import tsx packages/db/src/cli/check-hosted.ts",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
+    "data": "tsx packages/api/src/data.ts",
     "providers:check": "tsx packages/api/src/checkProviders.ts",
     "api": "tsx packages/api/src/server.ts",
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",

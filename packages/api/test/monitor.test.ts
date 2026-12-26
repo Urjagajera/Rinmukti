@@ -94,7 +94,7 @@ it("raises nothing for paused work, a short blip or time when nobody was watchin
   await stop("reminders");
   await stop("briefings");
   expect((await monitor({ BACKGROUND_TIMERS: "off" })()).health).toEqual({
-    reminders: "paused", briefings: "paused", payments: "ok", email: "paused", voice: "paused", budget: "paused" });
+    reminders: "paused", briefings: "paused", payments: "ok", email: "paused", voice: "paused", budget: "paused", backups: "paused" });
   expect((await monitor({ ...ENV, REMINDERS_SCHEDULE: "off" })()).health.reminders).toBe("paused");
   const run = monitor();
   await run();

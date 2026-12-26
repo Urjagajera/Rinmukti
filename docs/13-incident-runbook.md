@@ -37,6 +37,7 @@ MONITOR_SECRET=… npm run monitor -- --api https://api.example.org --ack 3 --by
 | Reminder emails | The last 3 emails were all refused, or their result is unknown | One bad address. A bounce |
 | Phone calls | The last 3 calls were all refused by the provider, or their result is unknown | Busy or unanswered |
 | Provider budget | 90% of a daily or total limit is used | Paid providers switched off |
+| Backups | The last checked backup is over 26 hours old | No backup was ever made |
 
 ### Scheduled reminders
 
@@ -70,6 +71,10 @@ Check the provider's console for balance, a blocked number or a suspended accoun
 ### Provider budget
 
 Look for repeated or unexpected requests before raising a limit. A daily limit starts again at midnight India time.
+
+### Backups
+
+No checked backup for more than 26 hours. Run `npm run data -- backup` and read what it says. If the tables do not match, keep the older backups and find out why before anything else. See the [records runbook](14-records-runbook.md).
 
 ## Drills
 

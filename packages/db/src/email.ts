@@ -8,6 +8,7 @@
 import { evaluateBuyerReminder, istDate } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
+import { outreachHeld } from "./hold";
 import { NotFoundError, RuleError } from "./errors";
 import { loadSellerSettings } from "./loadSettings";
 
@@ -100,6 +101,7 @@ interface Claimed {
 /** Sends this seller's waiting emails, first attempts and retries alike. */
 export async function deliverEmails(db: Db, sellerId: number, now: Date, sender: EmailSender, baseUrl: string) {
   const out = { sent: 0, waiting: 0, failed: 0 };
+  if (await outreachHeld(db)) return out;
   const policy = (await loadSellerSettings(db, sellerId)).contact;
   for (;;) {
     const job = await db.transaction(async (tx): Promise<Claimed | "skip" | null> => {

@@ -28,4 +28,6 @@ export const inrExact = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /** Today in India, as YYYY-MM-DD. */
-export const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+/** The date in India at this moment, as YYYY-MM-DD. */
+export const istDay = (at: string | Date) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+export const istToday = () => istDay(new Date());

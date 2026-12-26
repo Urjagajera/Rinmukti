@@ -25,6 +25,7 @@ import {
 } from "@rinmukti/core";
 import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
+import { outreachHeld } from "./hold";
 import { loadSellerSettings } from "./loadSettings";
 import { rulesApproved } from "./setup";
 import { appendAudit } from "./audit";
@@ -160,6 +161,7 @@ export async function dispatchReminders(
   const today = istDate(now);
   const result: DispatchResult = { messagesSent: 0, emails: { sent: 0, waiting: 0, failed: 0 }, invoicesCovered: 0, superseded: 0, ownerTasks: 0, deferred: [], waitingForPhone: 0, blocked: [] };
 
+  if (await outreachHeld(db)) return result;
   // A new business: its plan is visible, but nothing goes out until the owner has approved the rules.
   if (!(await rulesApproved(db, sellerId))) return { ...result, setupNeeded: true };
   const policy = (await loadSellerSettings(db, sellerId)).contact;

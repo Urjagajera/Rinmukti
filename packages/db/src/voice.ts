@@ -1,5 +1,6 @@
 import { addDays, evaluateBuyerReminder } from "@rinmukti/core";
 import type { Db } from "./client";
+import { outreachHeld } from "./hold";
 import { appendAudit } from "./audit";
 import { RuleError } from "./errors";
 import { loadSellerSettings } from "./loadSettings";
@@ -127,6 +128,7 @@ async function closeLostCalls(db: Db, seller: number, now: Date) {
 export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: VoiceDialer) {
   await dialer?.reconcile?.(seller, now);
   await closeLostCalls(db, seller, now);
+  if (await outreachHeld(db)) return;
   const due = await db.query<{ id: number }>(
     `select v.id::int from ${calls} where i.seller_id=$1
     and v.state='scheduled' and v.scheduled_at <= $2 order by v.scheduled_at,v.id`,

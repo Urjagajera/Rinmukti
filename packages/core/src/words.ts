@@ -698,6 +698,13 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["{x} outstanding", "{x} बकाया", "{x} બાકી"],
 
   ["Reminders are recorded here but not delivered. You can still send one yourself from Calls.", "रिमाइंडर यहाँ दर्ज होते हैं, पर भेजे नहीं जाते। आप कॉल पेज से खुद भेज सकते हैं।", "રિમાઇન્ડર અહીં નોંધાય છે, પણ મોકલાતાં નથી. તમે કૉલ પેજ પરથી જાતે મોકલી શકો છો."],
+  // Records: download, deletion, recovery (businessData.ts, hold.ts)
+  ["Only the owner who registered the business can do this.", "यह केवल वही मालिक कर सकता है जिसने व्यवसाय रजिस्टर किया था।", "આ ફક્ત તે માલિક જ કરી શકે છે જેણે વ્યવસાય નોંધાવ્યો હતો."],
+  ["Type your own business code to confirm.", "पक्का करने के लिए अपना ही व्यवसाय कोड लिखें।", "ખાતરી માટે તમારો પોતાનો વ્યવસાય કોડ લખો."],
+  ["Download your records first. You need them for your accounts and taxes.", "पहले अपने रिकॉर्ड डाउनलोड करें। हिसाब और टैक्स के लिए इनकी ज़रूरत होगी।", "પહેલાં તમારા રેકોર્ડ ડાઉનલોડ કરો. હિસાબ અને ટેક્સ માટે તેની જરૂર પડશે."],
+  ["There is no deletion to cancel.", "रद्द करने के लिए कोई मिटाने का अनुरोध नहीं है।", "રદ કરવા માટે કાઢી નાખવાની કોઈ વિનંતી નથી."],
+  ["Reminders and calls are paused while your records are checked after a recovery.", "रिकॉर्ड वापस लाने के बाद उनकी जाँच होने तक रिमाइंडर और कॉल रुके हैं।", "રેકોર્ડ પાછા લાવ્યા પછી તેની તપાસ થાય ત્યાં સુધી રિમાઇન્ડર અને કૉલ અટકેલા છે."],
+  ["Records were brought back from a backup", "रिकॉर्ड बैकअप से वापस लाए गए", "રેકોર્ડ બેકઅપમાંથી પાછા લાવ્યા"],
 ];
 
 const MAX_LENGTH = 600;

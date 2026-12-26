@@ -81,7 +81,7 @@ function describe(e: StatementEntry) {
 }
 
 /** A cell that a spreadsheet would run as a formula gets a quote mark in front. Also after spaces or a new line. */
-const FORMULA = /^\s*[=+\-@\t\r]/;
+export const FORMULA = /^\s*[=+\-@\t\r]/;
 
 export function statementsCsv(all: Statements): string {
   // Numbers stay numbers, so that they can be added up.

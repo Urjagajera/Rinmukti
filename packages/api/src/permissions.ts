@@ -22,7 +22,8 @@ const TABLE: Record<Permission, string[]> = {
   creditWrite: ["POST /credit/:code"],
   rulesRead: ["GET /settings", "GET /integrations", "GET /setup"],
   rulesWrite: ["POST /settings", "POST /setup", "POST /setup/preview", "POST /email", "POST /briefing/schedule"],
-  team: ["GET /team", "POST /team", "POST /team/:id", "POST /team/:id/pin", "POST /team/:id/remove", "POST /team/invites", "POST /team/invites/:id/cancel", "POST /recovery-code"],
+  team: ["GET /team", "POST /team", "POST /team/:id", "POST /team/:id/pin", "POST /team/:id/remove", "POST /team/invites", "POST /team/invites/:id/cancel", "POST /recovery-code",
+    "GET /data", "POST /data/export", "POST /data/deletion", "POST /data/deletion/cancel"],
 };
 
 const exact = new Map<string, Permission>();

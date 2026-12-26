@@ -101,3 +101,7 @@ The external scheduler adds a public, uncached `GET /health/scheduler` returning
 ## M62 alerts
 
 Set `ALERT_EMAIL` and `MONITOR_SECRET` on the API, and run `npm run monitor` from another service every 10 minutes. Setup, meanings and recovery steps are in the [incident runbook](../docs/13-incident-runbook.md). The external tick also runs these checks, so a second checker is what notices when ticks stop.
+
+## M63 backups
+
+Set `BACKUP_PASSPHRASE` where the daily backup runs, not on the API service, and keep a copy in a password manager. Before the pilot, restore one backup into an empty Supabase project. Steps and rules: [records runbook](../docs/14-records-runbook.md).

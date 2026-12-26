@@ -194,7 +194,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>{t("Settings")}</h1>
           <p className="sub">{t("Your business rules. Saving applies them at once: open invoices are scored again and reminders replanned. Every change is kept in the audit log.")}</p>
-          <p className="sub"><Link href="/settings/integrations">{t("Connections: what is live and what is simulated")}</Link><Only may="rulesWrite"> · <Link href="/settings/recovery">{t("Recovery code")}</Link> · <Link href="/setup">{t("Answer the setup questions again")}</Link></Only></p>
+          <p className="sub"><Link href="/settings/integrations">{t("Connections: what is live and what is simulated")}</Link><Only may="rulesWrite"> · <Link href="/settings/recovery">{t("Recovery code")}</Link> · <Link href="/settings/data">{t("Your records")}</Link> · <Link href="/setup">{t("Answer the setup questions again")}</Link></Only></p>
         </div>
       </div>
       {sp.saved && (<div role="status" className="banner good">{t("{x} saved. {rescored} open invoices scored again with the new rules.", { x: (SECTION_NAME[sp.saved] && say(SECTION_NAME[sp.saved]!)) ?? t("Settings"), rescored: sp.rescored ?? "" })}</div>)}

@@ -25,6 +25,18 @@ export interface Owner {
   tourDone: boolean;
 }
 
+export interface DataControls {
+  code: string;
+  /** The owner who registered the business: only they can download or delete. */
+  registered: boolean;
+  stored: Record<"buyers" | "bills" | "payments" | "proofs" | "messages" | "calls" | "team", number>;
+  lastBackup: string | null;
+  downloadedAt: string | null;
+  deletion: { requestedAt: string; executeAfter: string } | null;
+  waitDays: number;
+  backupsKeptDays: number;
+}
+
 export interface ReceivablesSummary {
   openInvoices: number;
   outstanding: number;
@@ -39,6 +51,8 @@ export interface ReceivablesSummary {
 export interface OwnerOverview {
   /** Parts of the service that are not working now. */
   service: ServiceNotice[];
+  /** A booked deletion, or records brought back from a backup and not checked yet. */
+  records: { deletionOn: string | null; restoredFrom: string | null };
   asOf: string;
   hasBills: boolean;
   rulesApproved: boolean;

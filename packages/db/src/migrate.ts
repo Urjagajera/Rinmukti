@@ -8,8 +8,8 @@ export const MIGRATIONS_DIR = path.resolve(
   "../../../supabase/migrations",
 );
 
-/** Applies supabase/migrations/*.sql in filename order, each once, each in its own transaction. */
-export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
+/** Applies supabase/migrations/*.sql in filename order, each once, each in its own transaction. only: just these, to match an older backup. */
+export async function migrate(db: Db, dir = MIGRATIONS_DIR, only?: string[]): Promise<string[]> {
   await db.exec(`create table if not exists schema_migrations (
     name text primary key,
     applied_at timestamptz not null default now()
@@ -17,7 +17,7 @@ export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   const applied = new Set(
     (await db.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name),
   );
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql") && (!only || only.includes(f))).sort();
   const ran: string[] = [];
   for (const file of files) {
     if (applied.has(file)) continue;

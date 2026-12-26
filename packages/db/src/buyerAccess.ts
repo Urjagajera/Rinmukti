@@ -7,6 +7,7 @@ import { istDate } from "@rinmukti/core";
 import { randomCode } from "./accounts";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
+import { outreachHeld } from "./hold";
 import { canEmail, emailsLeftToday, type EmailSender } from "./email";
 import { NotFoundError } from "./errors";
 import { lockTeam, type By } from "./members";
@@ -57,11 +58,12 @@ export const endCodesMadeBy = (tx: Db, sellerId: number, memberId: number | null
 /** Whether a code can go to the address the business has for this buyer. */
 export async function canEmailCode(db: Db, payToken: string, sender: EmailSender | undefined) {
   const b = await byLink(db, payToken);
-  return Boolean(b?.replyTo && (await canEmail(db, b.seller, b.email, sender)));
+  return Boolean(b?.replyTo && !(await outreachHeld(db)) && (await canEmail(db, b.seller, b.email, sender)));
 }
 
 /** Sends a code to the buyer's address on file, never to one typed on the page. False when none was sent. */
 export async function emailBuyerCode(db: Db, payToken: string, digest: AccessDigest, sender: EmailSender, at: Date): Promise<boolean> {
+  if (await outreachHeld(db)) return false;
   const code = randomCode(2);
   const job = await db.transaction(async (tx) => {
     const b = await byLink(tx, payToken, true);

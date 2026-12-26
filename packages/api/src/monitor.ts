@@ -11,7 +11,7 @@ import { hostingSettings } from "./hosting";
 import { providerConfig } from "./providerConfig";
 import { jobStates, type Job } from "./scheduler";
 
-export type Component = "reminders" | "briefings" | "payments" | "email" | "voice" | "budget";
+export type Component = "reminders" | "briefings" | "payments" | "email" | "voice" | "budget" | "backups";
 type Health = "ok" | "paused" | "failing";
 
 /** Working again for this long before we say so, so a fault that comes and goes stays one incident. */
@@ -22,6 +22,8 @@ const GAP_MINUTES = 60;
 export const UNCONFIRMED_MINUTES = 15;
 const MAX_TRIES = 10;
 const BUDGET_SHARE = 0.9;
+/** One backup a day, with two hours to spare. */
+export const BACKUP_HOURS = 26;
 
 export const ABOUT: Record<Component, { title: string; means: string; first: string }> = {
   reminders: { title: "Scheduled reminders", means: "Buyers are not being reminded automatically. Nothing is lost: due reminders go out once it works again.", first: "Check that the API and its scheduler are running." },
@@ -30,6 +32,7 @@ export const ABOUT: Record<Component, { title: string; means: string; first: str
   email: { title: "Reminder emails", means: "The last emails were refused, or their result is unknown.", first: "Check the email provider's dashboard for a blocked key or sender." },
   voice: { title: "Phone calls", means: "The last calls were refused by the provider, or their result is unknown.", first: "Check the calling provider's console and balance." },
   budget: { title: "Provider budget", means: `At least ${BUDGET_SHARE * 100}% of a paid provider's limit is used. Paid calls or AI answers stop at the limit.`, first: "Check spending before raising a limit." },
+  backups: { title: "Backups", means: `No checked backup for more than ${BACKUP_HOURS} hours. Work since the last one would be lost in a failure.`, first: "Run npm run data -- backup and read what it says." },
 };
 
 export interface MonitorOptions {
@@ -93,8 +96,13 @@ export async function checkHealth(db: Db, o: MonitorOptions): Promise<Record<Com
     }
     return "ok";
   };
-  const [p, e, v, b] = await Promise.all([payments(), email(), voice(), budget()]);
-  return { reminders: job("reminders", o.env.REMINDERS_SCHEDULE !== "off"), briefings: job("briefings", true), payments: p, email: e, voice: v, budget: b };
+  // Watched from the first backup on.
+  const backups = async (): Promise<Health> => {
+    const last = (await db.query<{ late: boolean | null }>("select max(taken_at) < now() - make_interval(hours => $1) as late from backups", [BACKUP_HOURS])).rows[0]!.late;
+    return last === null ? "paused" : last ? "failing" : "ok";
+  };
+  const [p, e, v, b, k] = await Promise.all([payments(), email(), voice(), budget(), backups()]);
+  return { reminders: job("reminders", o.env.REMINDERS_SCHEDULE !== "off"), briefings: job("briefings", true), payments: p, email: e, voice: v, budget: b, backups: k };
 }
 
 /** How long a problem must last before anyone is told. The other checks have waited already. */

@@ -4,6 +4,7 @@ import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { statementPdf, statementsCsv } from "./statementFiles";
 import { integrationStatus } from "./integrations";
+import { exportZip } from "./dataExport";
 import { ownerNotices } from "./monitor";
 import { permissionFor } from "./permissions";
 import { buyerDigest } from "./buyerHistory";
@@ -82,6 +83,12 @@ import {
   checkRecoveryCode,
   resetPin,
   replaceRecoveryCode,
+  cancelDeletion,
+  dataNotices,
+  exportBusiness,
+  getDataControls,
+  refuseWhileHeld,
+  requestDeletion,
   hasRecoveryCode,
   getAgenda,
   getNotices,
@@ -524,6 +531,7 @@ export function registerOwnerRoutes(
         callback:z.string().max(16).optional()}),
     ]).parse(await c.req.json());
     if (body.action==="schedule") return c.json(await scheduleVoice(db,seller,body,now(),opts.voice,actor(c.get("owner"))));
+    if (body.action!=="finish") await refuseWhileHeld(db);
     if (body.action==="run") await dispatchVoice(db,seller,now(),opts.voice);
     else await finishVoice(db,seller,body,now(),actor(c.get("owner")));
     return c.json({ok:true});
@@ -539,6 +547,41 @@ export function registerOwnerRoutes(
     if (!made) return c.json({ error: "wrong_pin", message: "The PIN is wrong." }, 400);
     wrongPins.delete(me.code);
     return c.json(made);
+  });
+
+  /** M63: what is stored, a copy to take away, and a deletion that can be cancelled. */
+  o.get("/api/owner/data", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const me = c.get("owner");
+    return c.json({ ...await getDataControls(db, me.sellerId), code: me.code, registered: !me.memberId });
+  });
+  const pinBody = z.object({ pin: z.string().max(8) });
+  /** The PIN is asked for again: a phone left open must not be enough to take everything or to delete it. */
+  async function withPin<T>(c: Context<Env>, pin: string, work: (pin: string) => Promise<T | null>): Promise<T | Response> {
+    const me = c.get("owner");
+    if (me.memberId) throw new RuleError("Only the owner who registered the business can do this.");
+    if (!allowTry(me.code)) return c.json({ error: "too_many_attempts", message: "Too many wrong PINs. Wait 10 minutes, then try again." }, 429);
+    // A rule is only checked once the PIN was right, so it does not count as a wrong try.
+    const done = await work(pin).catch((e) => { if (e instanceof RuleError) wrongPins.delete(me.code); throw e; });
+    if (!done) return c.json({ error: "wrong_pin", message: "The PIN is wrong." }, 400);
+    wrongPins.delete(me.code);
+    return done;
+  }
+  o.post("/api/owner/data/export", bodyLimit({ maxSize: 1024 }), async (c) => {
+    const { pin } = pinBody.strict().parse(await c.req.json());
+    const me = c.get("owner");
+    const at = now();
+    const all = await withPin(c, pin, (p) => exportBusiness(db, me.sellerId, p, at));
+    return all instanceof Response ? all : download(c, exportZip(all, at), "application/zip", `${me.code}-records-${istDate(at)}.zip`);
+  });
+  o.post("/api/owner/data/deletion", bodyLimit({ maxSize: 1024 }), async (c) => {
+    const { pin, code } = pinBody.extend({ code: z.string().max(20) }).strict().parse(await c.req.json());
+    const booked = await withPin(c, pin, (p) => requestDeletion(db, c.get("owner").sellerId, p, code, now()));
+    return booked instanceof Response ? booked : c.json(booked);
+  });
+  o.post("/api/owner/data/deletion/cancel", async (c) => {
+    await cancelDeletion(db, c.get("owner").sellerId, actor(c.get("owner")), now());
+    return c.json({ ok: true });
   });
 
   o.get("/api/owner/integrations", async (c) => {
@@ -664,7 +707,7 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/overview", async (c) => c.json({ ...await getOwnerOverview(db, c.get("owner").sellerId, today()), service: await ownerNotices(db) }));
+  o.get("/api/owner/overview", async (c) => c.json({ ...await getOwnerOverview(db, c.get("owner").sellerId, today()), service: await ownerNotices(db), records: await dataNotices(db, c.get("owner").sellerId) }));
 
   o.get("/api/owner/receivables", async (c) => {
     const { buyer, from, to, ...rest } = billsQ.parse(c.req.query());
@@ -775,6 +818,7 @@ export function registerOwnerRoutes(
    * answer says when it will. Messages go to the mock outbox until a WhatsApp/SMS provider is set up.
    */
   o.post("/api/owner/reminders/run", async (c) => {
+    await refuseWhileHeld(db);
     return c.json(await runRemindersFor(db, c.get("owner").sellerId, now(), memoryOutbox(), opts.publicBaseUrl, opts.voice, opts.email));
   });
 
@@ -810,6 +854,7 @@ export function registerOwnerRoutes(
     return c.json(await listDeliveries(db, c.get("owner").sellerId, now(), { q, group }));
   });
   o.post("/api/owner/deliveries/:id/retry", async (c) => {
+    await refuseWhileHeld(db);
     const me = c.get("owner");
     await retryDelivery(db, me.sellerId, idParam.parse(c.req.param("id")), actor(me), now());
     return c.json({ ok: true });

@@ -800,6 +800,21 @@ The calculation is `packages/core/src/statement.ts`, the reading `packages/db/sr
 
 The code is `packages/api/src/monitor.ts`. Run `npm test -- monitor scheduler paymentCheck`.
 
+## M63 Backup, recovery and your records
+
+"If I lose my records or leave the service, can I recover or take my data with me?" Migration `20261231000021`.
+
+**Owners**, under **Settings → Your records**, see what is stored and when the last tested backup was made. The owner who registered can, after typing the PIN again:
+
+- **Download everything** as one ZIP: a table per kind of record and the proof files, without PINs, codes or private links.
+- **Ask for deletion.** Nothing goes for 14 days and any owner can cancel. The page says what is kept and why.
+
+**The operator** has one tool, `npm run data`. A backup is encrypted and counts only after it was brought back into a separate database and every row matched. A restore fills an empty database, all or nothing, and **sends nothing to any buyer until a person releases it**. A business deleted after the backup is deleted again. The [records runbook](docs/14-records-runbook.md) has our rules, the steps and the drills.
+
+**Known limits.** A person or a scheduled task must run the backup each day. The change history is shared and sealed, so a deleted business's entries stay in it. The restore was drilled on Postgres 17, not yet on Supabase. The retention rules are our proposal and need the team's and a lawyer's approval before the pilot.
+
+The code is `packages/db/src/backup.ts`, `businessData.ts` and `hold.ts`, and `packages/api/src/data.ts`. Run `npm test -- dataControls`.
+
 ## M65 Introduction, sample business and help
 
 "Can I see whether this helps my business before sharing my books?" Open the dashboard address without signing in. No account, upload or migration is needed.

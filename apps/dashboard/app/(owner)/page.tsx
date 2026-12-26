@@ -2,7 +2,7 @@ import { Icon, type SymbolName } from "@/components/Icon";
 import Link from "next/link";
 import { CashPanel, contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
 import { TodayLine } from "@/components/TodayLine";
-import { inr, ist, pct } from "@/lib/format";
+import { inr, ist, istDay, pct } from "@/lib/format";
 import { LOCALE, localize, type Translate } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { getMe } from "@/lib/me";
@@ -238,6 +238,8 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
           {!accountant && <Link className="button" href="/ask"><Icon name="spark"/>{t("Ask Rinmukti")}</Link>}
         </div>
       </div>
+      {o.records.restoredFrom && <div role="status" className="banner warning"><strong>{t("Your records were brought back from a backup made {time}.", { time: say(`${ist(o.records.restoredFrom)} IST`) })}</strong> {t("Reminders and calls are paused while they are checked. Add anything you recorded after that time again.")}</div>}
+      {o.records.deletionOn && <div role="status" className="banner warning"><strong>{t("Your records will be deleted after {date}.", { date: day(istDay(o.records.deletionOn), lang) })}</strong>{may.includes("team") && <> <Link href="/settings/data">{t("See or cancel this")}</Link></>}</div>}
       {o.service.filter((p) => p.component !== "briefings" || may.includes("cashRead")).map((p) => (
         <div key={p.component} role="status" className="banner warning"><strong>{t(TROUBLE[p.component].what)}</strong>
           {p.lastSuccess && <> {t("Last worked {time} IST.", { time: say(ist(p.lastSuccess)) })}</>} {t(TROUBLE[p.component].todo)}</div>))}

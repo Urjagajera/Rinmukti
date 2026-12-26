@@ -426,6 +426,18 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .devices .hint { margin:4px 0 0 }
 .devices .here { margin-left:8px; padding:2px 8px; border-radius:99px; background:var(--soft); color:var(--brand); font-size:13px; font-weight:600 }
 
+/* M63: your records */
+.stored { display:flex; flex-wrap:wrap; gap:14px 32px; margin:12px 0 }
+.stored dt { color:var(--muted); font-size:13px }
+.stored dd { margin:2px 0 0; font-size:20px; font-weight:650; font-variant-numeric:tabular-nums }
+.prose { max-width:68ch }
+.delete-records { max-width:68ch }
+.delete-records summary { cursor:pointer; padding:10px 0; font-weight:600 }
+.delete-records li { margin:6px 0 }
+.delete-records h3 { margin:18px 0 0; font-size:15px }
+.delete-records form { margin-top:18px }
+button.ghost.danger { color:var(--critical-text); border-color:var(--critical-text) }
+
 /* M57: reminder history */
 .deliveries { list-style:none; margin:12px 0; padding:0; max-width:820px }
 .deliveries > li { padding:14px 0; border-top:1px solid var(--grid) }
