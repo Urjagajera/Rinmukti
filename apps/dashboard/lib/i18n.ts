@@ -526,6 +526,15 @@ const ROWS = [
   ["Check invoice", "बिल जाँचें", "બિલ તપાસો"],
 
   // M67: payments and reminders
+  ["Automatic reminders have stopped.", "अपने आप जाने वाले रिमाइंडर बंद हो गए हैं।", "આપોઆપ જતા રિમાઇન્ડર બંધ થઈ ગયા છે."],
+  ["Due reminders are kept and go out when it works again. If a bill is urgent, call the buyer.", "बाकी रिमाइंडर सुरक्षित हैं और फिर से चालू होते ही भेजे जाएँगे। अगर कोई बिल ज़रूरी है, तो खरीदार को कॉल करें।", "બાકી રિમાઇન્ડર સચવાયેલા છે અને ફરી ચાલુ થતાં જ મોકલાશે. કોઈ બિલ તાકીદનું હોય, તો ખરીદદારને કૉલ કરો."],
+  ["Daily briefings are late.", "दैनिक सारांश देर से है।", "દૈનિક અહેવાલ મોડો છે."],
+  ["You can still save one yourself under Daily briefing.", "आप दैनिक सारांश में जाकर इसे खुद सेव कर सकते हैं।", "તમે દૈનિક અહેવાલમાં જઈને તે જાતે સાચવી શકો છો."],
+  ["Some payments could not be confirmed yet.", "कुछ भुगतानों की पुष्टि अभी नहीं हो सकी।", "કેટલીક ચુકવણીની પુષ્ટિ હજી થઈ શકી નથી."],
+  ["If a buyer says they paid, ask for the payment reference. Do not ask them to pay again.", "अगर खरीदार कहे कि भुगतान कर दिया है, तो भुगतान का संदर्भ नंबर माँगें। दोबारा भुगतान करने को न कहें।", "ખરીદદાર કહે કે ચૂકવી દીધું છે, તો ચુકવણીનો સંદર્ભ નંબર માગો. ફરી ચૂકવવા ન કહો."],
+  ["Last worked {time} IST.", "आखिरी बार {time} IST पर काम किया।", "છેલ્લે {time} IST એ કામ કર્યું."],
+  ["What you can do:", "आप क्या कर सकते हैं:", "તમે શું કરી શકો:"],
+  ["Open Payments and reminders to see who was missed, and call them if it is urgent.", "भुगतान और रिमाइंडर खोलकर देखें कि किसे रिमाइंडर नहीं मिला, और ज़रूरी हो तो उन्हें कॉल करें।", "કોને રિમાઇન્ડર નથી મળ્યું તે જોવા ચુકવણી અને રિમાઇન્ડર ખોલો, અને તાકીદનું હોય તો તેમને કૉલ કરો."],
   ["Payments and reminders", "भुगतान और रिमाइंडर", "ચુકવણી અને રિમાઇન્ડર"],
   ["Money received, and what happened to each reminder. SMS and WhatsApp are simulated.", "मिला हुआ पैसा, और हर रिमाइंडर का क्या हुआ। SMS और WhatsApp केवल अभ्यास हैं।", "મળેલા પૈસા, અને દરેક રિમાઇન્ડરનું શું થયું. SMS અને WhatsApp ફક્ત અભ્યાસ છે."],
   ["Send due reminders now", "बाकी रिमाइंडर अभी भेजें", "બાકી રિમાઇન્ડર હમણાં મોકલો"],

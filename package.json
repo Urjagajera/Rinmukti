@@ -9,6 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "release:probe": "node --import tsx packages/api/src/probeRelease.ts",
+    "monitor": "node --env-file-if-exists=.env --import tsx packages/api/src/checkMonitor.ts",
     "release:check": "node --import tsx packages/api/src/checkRelease.ts",
     "release:verify": "npm run release:check && npm run typecheck && npm run typecheck -w @rinmukti/dashboard && npm test",
     "test:journey": "vitest run packages/api/test/collectionsJourney.test.ts",

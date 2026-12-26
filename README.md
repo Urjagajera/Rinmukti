@@ -786,6 +786,20 @@ The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api
 
 The calculation is `packages/core/src/statement.ts`, the reading `packages/db/src/statements.ts` and the files `packages/api/src/statementFiles.ts`. Run `npm test -- statements`.
 
+## M62 Service alerts
+
+"Will I know if reminders stop or a payment is still waiting for confirmation?" Migration `20261231000020`.
+
+**Owners** see a plain message on Overview when automatic reminders stop, briefings are late or a payment cannot be confirmed, with when it last worked and what is safe to do. **Settings → Connections** adds "What you can do". Work that was switched off on purpose is shown as off, not as a fault.
+
+**The operator** (`ALERT_EMAIL`) gets one email when a problem starts and one when it ends. Repeats belong to the same incident. A short blip sends nothing, and a problem must stay away for 5 minutes before it counts as over. Alerts and logs never contain a customer, amount, key or link.
+
+**What is checked, every minute:** reminder and briefing runs, payments the gateway has not settled, the last three emails and calls, and 90% of a paid provider's limit. It runs apart from the jobs it watches. `npm run monitor` checks from another machine, because a server that is down cannot report itself. The [incident runbook](docs/13-incident-runbook.md) has the setup, the exact limits, the steps for each problem and our drill.
+
+**Known limits.** Alerts go to one email address, through the same email provider as reminders. If that provider is down, the alert is tried 10 times and stays in the log and in `npm run monitor`. No outside checker runs yet, as nothing is deployed.
+
+The code is `packages/api/src/monitor.ts`. Run `npm test -- monitor scheduler paymentCheck`.
+
 ## M65 Introduction, sample business and help
 
 "Can I see whether this helps my business before sharing my books?" Open the dashboard address without signing in. No account, upload or migration is needed.

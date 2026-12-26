@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
 import type { TwilioVoice } from "./twilioVoice";
 
-type Job = "briefings" | "reminders";
+export type Job = "briefings" | "reminders";
 type State = "ok" | "busy" | "waiting" | "failed" | "off";
 type Worker = (at: Date, renew: () => Promise<void>) => Promise<number>;
 
@@ -79,16 +79,15 @@ export function registerScheduler(app: Hono, secret: string, tick: ReturnType<ty
   });
 }
 
-// Allow two missed minute ticks for cold starts. Use the DB clock like runJob.
-// A fresh installation must complete each enabled job before reporting healthy.
+/** Allow two missed minute ticks for cold starts. Use the DB clock like runJob. */
+export async function jobStates(db: Db) {
+  return (await db.query<{ job: Job; healthy: boolean }>(
+    `select job, last_success is not null and failures = 0 and next_due >= now() - interval '2 minutes'
+       and (lease_until is null or lease_until > now()) as healthy from scheduler_jobs`)).rows;
+}
+
+/** A fresh installation must complete each enabled job before reporting healthy. */
 export async function schedulerHealthy(db: Db, reminders: boolean): Promise<boolean> {
-  const { rows } = await db.query<{ healthy: boolean }>(
-    `select count(*) = $1 and bool_and(
-       last_success is not null and failures = 0
-       and next_due >= now() - interval '2 minutes'
-       and (lease_until is null or lease_until > now())
-     ) as healthy
-     from scheduler_jobs where job='briefings' or (job='reminders' and $2::boolean)`,
-    [reminders ? 2 : 1, reminders]);
-  return rows[0]?.healthy === true;
+  const states = new Map((await jobStates(db)).map((j) => [j.job, j.healthy]));
+  return Boolean(states.get("briefings") && (!reminders || states.get("reminders")));
 }

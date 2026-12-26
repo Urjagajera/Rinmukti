@@ -40,6 +40,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <div className="section-title"><h2>{say(AREA[i.area])}</h2>
             <span className={`status ${STATE[i.state].level}`}><span className="dot" aria-hidden/>{say(STATE[i.state].label)}</span></div>
           <p>{say(i.detail)}</p>
+          {i.next && <p><strong>{t("What you can do:")}</strong> {say(i.next)}</p>}
           {i.lastSeen && <p className="hint">{t("Last recorded {lastSeen} IST", { lastSeen: ist(i.lastSeen) })}</p>}
           {i.area === "email" && email.available && <Only may="rulesWrite"><form action={saveEmail} className="email-switch">
             <input type="hidden" name="enabled" value={String(!email.enabled)} />

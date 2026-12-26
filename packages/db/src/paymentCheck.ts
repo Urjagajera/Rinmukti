@@ -5,8 +5,8 @@
 import type { Db } from "./client";
 import { recordGatewayEvent, type PaymentGateway } from "./payments";
 
-/** Links that may have been paid without us knowing. One day after expiry covers a payment made at the last minute. */
-const OPEN = "status in ('created', 'partially_paid') and provider_link_id is not null and expires_at > now() - interval '1 day'";
+/** Links that may have been paid without us knowing. One day after expiry covers a payment made at the last minute; one we could not settle is asked about until it is. */
+const OPEN = "status in ('created', 'partially_paid') and provider_link_id is not null and (expires_at > now() - interval '1 day' or unconfirmed_since is not null)";
 
 /**
  * Checks one link. False when the gateway could not be asked. A link is asked about once per 20 seconds at most,
@@ -21,13 +21,18 @@ async function checkLink(db: Db, gateway: PaymentGateway, id: number, force = fa
   )).rows[0];
   if (!link || !gateway.readPayments) return true;
   try {
-    for (const payment of await gateway.readPayments(link.ref)) {
+    const payments = await gateway.readPayments(link.ref);
+    for (const payment of payments.filter((p) => p.status === "captured")) {
       await recordGatewayEvent(db, gateway, {
         event: "payment_link.paid", source: "asked", payload: { payment_link: { entity: { id: link.ref } }, payment: { entity: payment } },
       }, `asked:${payment.id}`);
     }
+    // "authorized": the buyer's bank has agreed, but the gateway has not taken the money yet.
+    await db.query("update invoice_payment_links set unconfirmed_since = case when $2 then coalesce(unconfirmed_since, now()) end where id = $1",
+      [id, payments.some((p) => p.status === "authorized")]);
     return true;
   } catch (e) {
+    await db.query("update invoice_payment_links set unconfirmed_since = coalesce(unconfirmed_since, now()) where id = $1", [id]);
     console.warn("Could not check a payment link:", e instanceof Error ? e.message : "unknown error");
     return false;
   }

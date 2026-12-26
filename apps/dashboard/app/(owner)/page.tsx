@@ -2,7 +2,7 @@ import { Icon, type SymbolName } from "@/components/Icon";
 import Link from "next/link";
 import { CashPanel, contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
 import { TodayLine } from "@/components/TodayLine";
-import { inr, pct } from "@/lib/format";
+import { inr, ist, pct } from "@/lib/format";
 import { LOCALE, localize, type Translate } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { getMe } from "@/lib/me";
@@ -20,6 +20,11 @@ const AGREED: Partial<Record<Notices["items"][number]["kind"], Key>> = {
   promise: "Promised by {date}", installment: "Installment due {date}", callback: "Call back on {date}", call: "Call booked for {date}", dispute: "Disputed since {date}",
 };
 const LIST = 8;
+const TROUBLE: Record<OwnerOverview["service"][number]["component"], { what: Key; todo: Key }> = {
+  reminders: { what: "Automatic reminders have stopped.", todo: "Due reminders are kept and go out when it works again. If a bill is urgent, call the buyer." },
+  briefings: { what: "Daily briefings are late.", todo: "You can still save one yourself under Daily briefing." },
+  payments: { what: "Some payments could not be confirmed yet.", todo: "If a buyer says they paid, ask for the payment reference. Do not ask them to pay again." },
+};
 
 async function finishTour() {
   "use server";
@@ -52,7 +57,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
       .then((n) => n.items.filter((i) => AGREED[i.kind]).sort((a, b) => Number(a.kind === "dispute") - Number(b.kind === "dispute"))) : [],
     accountant ? ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments").then((p) => p.payments) : [],
   ]);
-  const { lang, t } = await getLabels();
+  const { lang, t, say } = await getLabels();
   const s = o.summary;
   const r = o.reminders;
   const f = cash?.forecast;
@@ -233,6 +238,9 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
           {!accountant && <Link className="button" href="/ask"><Icon name="spark"/>{t("Ask Rinmukti")}</Link>}
         </div>
       </div>
+      {o.service.filter((p) => p.component !== "briefings" || may.includes("cashRead")).map((p) => (
+        <div key={p.component} role="status" className="banner warning"><strong>{t(TROUBLE[p.component].what)}</strong>
+          {p.lastSuccess && <> {t("Last worked {time} IST.", { time: say(ist(p.lastSuccess)) })}</>} {t(TROUBLE[p.component].todo)}</div>))}
       {setup === "done" && o.rulesApproved && <div role="status" className="banner good">{t("Your rules are saved. Reminders can start.")}</div>}
       {!o.rulesApproved && o.hasBills && may.includes("rulesWrite") && <div className="banner warning">{t("Reminders are waiting for you to approve your rules.")} <Link href="/setup">{t("Set up your rules")}</Link></div>}
       {!o.rulesApproved && o.hasBills && collections && <div className="banner">{t("Reminders start after an owner approves the rules.")}</div>}

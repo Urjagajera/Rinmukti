@@ -1,3 +1,4 @@
+import { registerMonitor, type createMonitor } from "./monitor";
 import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
 import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
@@ -45,6 +46,8 @@ export interface ApiOptions {
   publicBaseUrl?: string;
   /** Largest invoice file an owner may upload, in bytes. */
   maxUploadBytes?: number;
+  /** Lets an independent checker ask for a health check and acknowledge incidents. */
+  monitor?: { secret: string; run: ReturnType<typeof createMonitor> };
   scheduler?: { reminders?: boolean; secret: string; tick: ReturnType<typeof createScheduler> };
   /** Server settings, read only to report which integrations are set up. */
   env?: NodeJS.ProcessEnv;
@@ -75,6 +78,7 @@ export function createApp(opts: ApiOptions) {
     return c.json({ error: "server_error" }, 500);
   });
 
+  if (opts.monitor) registerMonitor(app, db, opts.monitor.secret, opts.monitor.run);
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
   if (opts.emailWebhookSecret) registerEmailReports(app, db, opts.emailWebhookSecret, now);

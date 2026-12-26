@@ -27,7 +27,7 @@ export interface PaymentGateway {
   createLink(req: CreateLinkRequest): Promise<{ providerLinkId: string; shortUrl: string }>;
   /** After this the link can take no money. Throws when the gateway does not confirm that. */
   cancelLink(providerLinkId: string): Promise<void>;
-  /** The payments the gateway says this link has received. Absent for the mock, which confirms at once. */
+  /** The payments the gateway lists for this link, whatever their status. Absent for the mock, which confirms at once. */
   readPayments?(providerLinkId: string): Promise<GatewayPayment[]>;
   /** Whether the details in the address the buyer came back to were signed by the gateway. */
   returnedFrom?(back: { linkId: string; referenceId: string; status: string; paymentId: string; signature: string }): boolean;
@@ -94,7 +94,7 @@ export function razorpayGateway(cfg: { keyId: string; keySecret: string; webhook
         payments?: Array<{ payment_id: string; amount: number | string; status: string; method?: string; created_at?: number }> | null;
       };
       if (!res.ok || body.id !== id) throw new Error(`Razorpay did not return the payment link: ${res.status}`);
-      return (body.payments ?? []).filter((p) => p.status === "captured").map((p) => ({
+      return (body.payments ?? []).map((p) => ({
         id: p.payment_id, amount: Number(p.amount), currency: body.currency, status: p.status, method: p.method, created_at: p.created_at,
       }));
     },

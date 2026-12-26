@@ -97,3 +97,7 @@ Run the [deployment probe](../README.md#m38-read-only-deployment-verification) a
 | Scheduler | A 404 indicates an unavailable route or disabled external scheduling. On 503 check [scheduler completion](#check-execution), database access and recent errors. |
 
 The external scheduler adds a public, uncached `GET /health/scheduler` returning only an aggregate `ok` boolean. Briefings and enabled reminders must each have a successful run, zero outstanding failures, no expired lease and a next due time at most two minutes overdue. A fresh installation returns 503 until those jobs complete. This measures shared job state. It cannot establish which worker triggered the run or confirm provider delivery. Keep the scheduler bearer token private.
+
+## M62 alerts
+
+Set `ALERT_EMAIL` and `MONITOR_SECRET` on the API, and run `npm run monitor` from another service every 10 minutes. Setup, meanings and recovery steps are in the [incident runbook](../docs/13-incident-runbook.md). The external tick also runs these checks, so a second checker is what notices when ticks stop.

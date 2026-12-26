@@ -12,6 +12,7 @@ import { hostingSettings } from "./hosting";
 import { createTwilioVoice } from "./twilioVoice";
 import { createAskAi } from "./askAi";
 import { createEmailSender, emailConfig } from "./email";
+import { createMonitor, monitorSecret, operatorAlerts } from "./monitor";
 import { createScheduler } from "./scheduler";
 import { createApp } from "./app";
 
@@ -65,9 +66,18 @@ const reminders = process.env.REMINDERS_SCHEDULE !== "off";
 const email = createEmailSender(process.env);
 const emailWebhookSecret = emailConfig(process.env)?.webhookSecret ?? undefined;
 console.log(email ? "Email: Resend, for businesses that turn it on" : "Email: off, reminders are only recorded");
-const tick = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email, gateway);
+const jobs = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email, gateway);
+const tick: typeof jobs = async (includeReminders) => {
+  const result = await jobs(includeReminders);
+  if (!timers) await watch(); // Cloud Run may sleep between requests, so the external tick also checks
+  return result;
+};
 const scheduler = process.env.SCHEDULER_SECRET ? { secret: process.env.SCHEDULER_SECRET, tick, reminders } : undefined;
-const app = createApp({ db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const monitor = createMonitor(db, { env: process.env, gateway, interval: intervalMinutes, send: operatorAlerts(process.env, email) });
+const watchSecret = monitorSecret(process.env);
+/** Kept apart from the jobs it watches: one that is stuck cannot stop it. */
+const watch = () => monitor().catch(() => console.error("Monitoring could not finish. Check the database connection."));
+const app = createApp({ monitor: watchSecret ? { secret: watchSecret, run: monitor } : undefined, db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.
 const firstReminder = Date.now() + intervalMinutes * 60_000;
@@ -80,6 +90,11 @@ function checkSchedule() {
 if (timers) checkSchedule();
 else console.log(scheduler ? "External scheduler enabled" : "Scheduled work disabled");
 const timer = timers ? setInterval(checkSchedule, 60_000) : undefined;
+const watchTimer = timers ? setInterval(() => {
+  const run = watch();
+  active.add(run);
+  void run.finally(() => active.delete(run));
+}, 60_000) : undefined;
 
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
   console.log(`Rinmukti API on http://localhost:${port}`);
@@ -95,6 +110,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) {
     stopping = true;
     console.log("Stopping: closing the database…");
     clearInterval(timer);
+    clearInterval(watchTimer);
     server.close(() => {
       Promise.allSettled(active).then(() => db.close())
         .then(() => process.exit(0))

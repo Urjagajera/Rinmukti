@@ -5,6 +5,7 @@
 import type { Db } from "@rinmukti/db";
 import { emailConfig } from "./email";
 import { hostingSettings } from "./hosting";
+import { UNCONFIRMED_MINUTES } from "./monitor";
 import { providerConfig } from "./providerConfig";
 import { schedulerHealthy } from "./scheduler";
 
@@ -22,13 +23,15 @@ export interface Integration {
   detail: string;
   /** When the last real event was recorded. */
   lastSeen: string | null;
+  /** What the owner can safely do while it is not working. */
+  next: string | null;
 }
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
 export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.ProcessEnv): Promise<Integration[]> {
-  const row = (area: Integration["area"], state: IntegrationState, detail: string, lastSeen: string | null = null): Integration =>
-    ({ area, state, detail, lastSeen });
+  const row = (area: Integration["area"], state: IntegrationState, detail: string, lastSeen: string | null = null, next: string | null = null): Integration =>
+    ({ area, state, detail, lastSeen, next });
   const last = async (sql: string) => iso((await db.query<{ at: Date | null }>(sql, [sellerId])).rows[0]?.at);
 
   const payments = async () => {
@@ -39,6 +42,11 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
       `select max(g.confirmed_at) as at from invoice_gateway_payments g join buyers b on b.id = g.buyer_id
         where b.seller_id = $1 and g.provider = 'razorpay'`);
     const mode = env.RAZORPAY_KEY_ID!.startsWith("rzp_test_") ? "Razorpay test mode. No real money moves." : "Razorpay live mode.";
+    const waiting = (await db.query<{ n: number }>(
+      `select count(*)::int as n from invoice_payment_links where seller_id = $1 and provider = 'razorpay' and status in ('created', 'partially_paid')
+          and unconfirmed_since < now() - make_interval(mins => $2)`, [sellerId, UNCONFIRMED_MINUTES])).rows[0]!.n;
+    if (waiting) return row("payments", "failing", `${mode} Some payments could not be confirmed yet. We keep asking Razorpay.`, seen,
+      "If a buyer says they paid, ask for the payment reference. Do not ask them to pay again.");
     return seen
       ? row("payments", "configured", `${mode} A payment confirmation has been received.`, seen)
       : row("payments", "unverified", `${mode} No payment confirmation has been received yet.`);
@@ -60,7 +68,8 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
          from sellers s where s.id = $1`, [sellerId])).rows[0]!;
     const who = config.everyone ? "" : " Only approved test addresses can receive them.";
     if (!r.on) return row("email", "disabled", `Email is available but switched off for your business.${who}`);
-    if (r.last === "failed") return row("email", "failing", "The email service refused the last reminder, so it was not sent.", iso(r.delivered));
+    if (r.last === "failed") return row("email", "failing", "The email service refused the last reminder, so it was not sent.", iso(r.delivered),
+      "Open Payments and reminders to see who was missed, and call them if it is urgent.");
     return r.delivered
       ? row("email", "configured", `Reminder emails are reaching buyers' mail servers.${who}`, iso(r.delivered))
       : row("email", "unverified", `Switched on. No email has been confirmed as delivered yet.${who}`);
@@ -106,7 +115,8 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
     )).rows[0]?.at);
     if (await schedulerHealthy(db, reminders)) return row("schedule", "configured", `${what} are running on time.`, seen);
     return seen
-      ? row("schedule", "failing", `${what} are late, or the last run failed.`, seen)
+      ? row("schedule", "failing", `${what} are late, or the last run failed.`, seen,
+        "Due reminders are kept and go out when it works again. If a bill is urgent, call the buyer.")
       : row("schedule", "unverified", `${what} are set up, but have not all finished a first run.`);
   };
 

@@ -391,6 +391,7 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["This PIN is too easy to guess. Avoid 111111 or 123456.", "यह PIN आसानी से पहचाना जा सकता है। 111111 या 123456 न रखें।", "આ PIN સહેલાઈથી ધારી શકાય છે. 111111 કે 123456 ન રાખો."],
   ["Buyers see a practice checkout. No money moves.", "खरीदारों को अभ्यास भुगतान पेज दिखता है। कोई पैसा नहीं जाता।", "ખરીદદારોને અભ્યાસ ચુકવણી પેજ દેખાય છે. કોઈ પૈસા જતા નથી."],
   ["Razorpay is only partly set up, so buyers still see the practice checkout.", "Razorpay का सेटअप अधूरा है, इसलिए खरीदारों को अभी अभ्यास पेज दिखता है।", "Razorpay નું સેટઅપ અધૂરું છે, એટલે ખરીદદારોને હજી અભ્યાસ પેજ દેખાય છે."],
+  ["Some payments could not be confirmed yet. We keep asking Razorpay.", "कुछ भुगतानों की पुष्टि अभी नहीं हो सकी। हम Razorpay से पूछते रहते हैं।", "કેટલીક ચુકવણીની પુષ્ટિ હજી થઈ શકી નથી. અમે Razorpay ને પૂછતા રહીએ છીએ."],
   ["Razorpay test mode. No real money moves.", "Razorpay टेस्ट मोड। असली पैसा नहीं जाता।", "Razorpay ટેસ્ટ મોડ. સાચા પૈસા જતા નથી."],
   ["Razorpay live mode.", "Razorpay असली मोड।", "Razorpay સાચો મોડ."],
   ["A payment confirmation has been received.", "एक भुगतान की पुष्टि मिल चुकी है।", "એક ચુકવણીની પુષ્ટિ મળી ચૂકી છે."],

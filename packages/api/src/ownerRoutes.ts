@@ -4,6 +4,7 @@ import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { statementPdf, statementsCsv } from "./statementFiles";
 import { integrationStatus } from "./integrations";
+import { ownerNotices } from "./monitor";
 import { permissionFor } from "./permissions";
 import { buyerDigest } from "./buyerHistory";
 import { bodyLimit } from "hono/body-limit";
@@ -663,7 +664,7 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/overview", async (c) => c.json(await getOwnerOverview(db, c.get("owner").sellerId, today())));
+  o.get("/api/owner/overview", async (c) => c.json({ ...await getOwnerOverview(db, c.get("owner").sellerId, today()), service: await ownerNotices(db) }));
 
   o.get("/api/owner/receivables", async (c) => {
     const { buyer, from, to, ...rest } = billsQ.parse(c.req.query());

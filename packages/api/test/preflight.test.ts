@@ -27,6 +27,8 @@ it.each([
   [{ RAZORPAY_WEBHOOK_SECRET: "private-secret" }, "Payments"],
   [{ RAZORPAY_KEY_ID: "rzp_live_private-secret", RAZORPAY_KEY_SECRET: "private-secret", RAZORPAY_WEBHOOK_SECRET: "private-secret" }, "Payments"],
   [{ AI_PROVIDER: "private-secret" }, "Providers"],
+  [{ ALERT_EMAIL: "private-secret" }, "Alerts"],
+  [{ MONITOR_SECRET: hosted.AUTH_SECRET }, "Alerts"],
 ] as const)("flags invalid configuration without exposing values %#", (change, area) => {
   const env = { ...hosted, ...change };
   expect(failures(env, true)).toContain(area);
@@ -46,6 +48,6 @@ it("distinguishes optional services from local mocks", () => {
     RAZORPAY_KEY_ID: "rzp_test_demo", RAZORPAY_KEY_SECRET: "secret", RAZORPAY_WEBHOOK_SECRET: "secret",
     AI_PROVIDER: "groq", GROQ_API_KEY: "secret" }, true);
   expect(result.filter(row => row.level === "warn").map(row => row.area))
-    .toEqual(["Scheduler", "Reminders", "Database", "Payments", "Assistant"]);
+    .toEqual(["Scheduler", "Reminders", "Database", "Payments", "Alerts", "Assistant"]);
   expect(result.some(row => row.level === "fail")).toBe(false);
 });

@@ -1,6 +1,8 @@
 import { postgresOptions } from "@rinmukti/db";
 import { hostingSettings } from "./hosting";
 import { emailConfig } from "./email";
+import { monitorSecret } from "./monitor";
+import { EMAIL_ADDRESS } from "@rinmukti/db";
 import { providerConfig } from "./providerConfig";
 
 export type Finding = { area: string; level: "pass" | "warn" | "fail"; message: string };
@@ -67,6 +69,16 @@ export function preflight(env: NodeJS.ProcessEnv, hosted: boolean): Finding[] {
       : `Real email enabled for ${email.everyone ? "every buyer" : "approved addresses"}.${email.webhookSecret ? "" : " Delivery reports are off without RESEND_WEBHOOK_SECRET."}`);
   } catch (error) {
     report("Email", "fail", (error as Error).message);
+  }
+  try {
+    monitorSecret(env);
+    const to = env.ALERT_EMAIL?.trim();
+    const email = (env.EMAIL_PROVIDER?.trim() || "off") !== "off";
+    if (to && !EMAIL_ADDRESS.test(to)) report("Alerts", "fail", "ALERT_EMAIL must be one email address");
+    else report("Alerts", to ? (email ? "pass" : "warn") : hosted ? "warn" : "pass", to && email ? "The operator gets problem and recovery emails"
+      : to ? "ALERT_EMAIL needs EMAIL_PROVIDER. Problems are only written to the log." : hosted ? "Set ALERT_EMAIL. Problems are only written to the log." : "Problems are written to the log");
+  } catch (error) {
+    report("Alerts", "fail", (error as Error).message);
   }
   try {
     const config = providerConfig(env);

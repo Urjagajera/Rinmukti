@@ -1,3 +1,4 @@
+import type { ServiceNotice } from "../../../packages/api/src/monitor";
 import type { Permission, Role } from "../../../packages/core/src/roles";
 import type { Key } from "./i18n";
 import type { CashWindow } from "../../../packages/core/src/cashScenario";
@@ -36,6 +37,8 @@ export interface ReceivablesSummary {
 }
 
 export interface OwnerOverview {
+  /** Parts of the service that are not working now. */
+  service: ServiceNotice[];
   asOf: string;
   hasBills: boolean;
   rulesApproved: boolean;
