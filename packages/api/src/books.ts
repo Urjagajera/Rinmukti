@@ -23,8 +23,13 @@ const CONNECT_MINUTES = 10;
 export function zohoConfig(env: NodeJS.ProcessEnv) {
   const id = env.ZOHO_CLIENT_ID?.trim(), secret = env.ZOHO_CLIENT_SECRET?.trim(), redirect = env.ZOHO_REDIRECT_URI?.trim();
   if (!id && !secret && !redirect) return undefined;
-  const url = URL.parse(redirect || "");
-  if (!id || !secret || !url) throw new Error("Zoho Books needs ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET and ZOHO_REDIRECT_URI");
+  if (!id || !secret || !redirect) {
+    // Half set up: owners are told it is not available. Everything else must still start.
+    console.warn(`Zoho Books is off. Still needed: ${Object.entries({ ZOHO_CLIENT_ID: id, ZOHO_CLIENT_SECRET: secret, ZOHO_REDIRECT_URI: redirect }).flatMap(([k, v]) => (v ? [] : [k])).join(", ")}`);
+    return undefined;
+  }
+  const url = URL.parse(redirect);
+  if (!url) throw new Error("ZOHO_REDIRECT_URI must be <HTTPS dashboard address>/settings/books/zoho");
   if (url.pathname !== "/settings/books/zoho" || (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname))) {
     throw new Error("ZOHO_REDIRECT_URI must be <HTTPS dashboard address>/settings/books/zoho");
   }
@@ -182,6 +187,10 @@ export function registerBooks(app: Hono, o: { db: Db; now: () => Date; maxBytes:
       // No bill at all: another company is open, or the report was refused. Never read as "everything was paid".
       await bookProblem(o.db, link.id, "empty", o.now());
       return c.text("Tally sent no unpaid bills. Open the right company in Tally and try again. Nothing was changed.\n", 422);
+    }
+    if (bills.length > MAX_PAGES * 200) {
+      await bookProblem(o.db, link.id, "too_many", o.now());
+      return c.text("There are more than 10,000 unpaid bills. Upload a file for a shorter period. Nothing was changed.\n", 413);
     }
     const r = await saveBooks(o.db, link, bills, o.now());
     if (!r) return c.text("Not connected any more. Nothing was changed.\n", 409);

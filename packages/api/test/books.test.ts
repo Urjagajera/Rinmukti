@@ -29,7 +29,7 @@ const fakeZoho = vi.fn(async (input: unknown, init?: RequestInit) => {
   if (url.pathname === "/books/v3/organizations") return answer({ code: 0, organizations: orgs });
   const page = Number(url.searchParams.get("page"));
   if (fail.page === page) return fail.status ? answer({ code: 45, message: "limit" }, fail.status) : Promise.reject(new Error("network"));
-  return answer({ code: 0, invoices: books.slice((page - 1) * 200, page * 200), page_context: [{ page, has_more_page: page * 200 < books.length }] });
+  return answer({ code: 0, invoices: books.slice((page - 1) * 200, page * 200), page_context: { page, has_more_page: page * 200 < books.length } });
 });
 
 const call = async (path: string, body?: object, who: "TAPI" | "OTHER" = "TAPI") => {
@@ -219,10 +219,22 @@ it("Tally: the helper's key sends bills and nothing else", async () => {
   expect((await app.request("/api/owner/buyers", { headers: { authorization: `Bearer ${key}` } })).status).toBe(401);
   await call("/books/tally", { company: 'Tapi & "Sons" 100%' }); // a new file ends the old key
   expect(await send(first)).toMatch(/^401/);
+
+  // So does a changed owner PIN: whoever made the file may no longer be welcome.
+  const again = /Bearer ([\w-]+)/.exec((await call("/books/tally", { company: "Tapi" })).text)![1]!;
+  expect(await send(first, again)).toMatch(/^200/);
+  expect(await send(TALLY(Array.from({ length: 10_001 }, (_, i) => [`N${i}`, "Navkar", "1-Dec-26", "2-Dec-26", "-1.00"])), again)).toMatch(/^413 There are more than 10,000/);
+  expect((await call("/me/pin", { current: "2468", next: "835162" })).status).toBe(200);
+  expect(await send(first, again)).toMatch(/^401/);
+  expect((await db.query("select secret, problem from book_connections")).rows).toEqual([{ secret: null, problem: "access" }]);
 });
 
 it("reads Tally's answer carefully", () => {
   expect(tallyBills(TALLY([["A", "B", "1-Apr-26", "", "-1,23,456.50"]]))).toEqual([{ id: "B|A", number: "A", buyer: "B", date: "1-Apr-26", due: "", pending: "123456.5" }]);
+  const began = performance.now();
+  expect(tallyBills("<BILLFIXED".repeat(300_000))).toBeNull();
+  expect(tallyBills("<BILLFIXED>" + "<BILLREF".repeat(300_000))).toHaveLength(1);
+  expect(performance.now() - began).toBeLessThan(2000);
   expect(tallyHelper("X", "https://a/books/tally", "k").split("\r\n").every((l) => l.length < 8000)).toBe(true);
 });
 

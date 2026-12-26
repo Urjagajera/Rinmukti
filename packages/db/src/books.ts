@@ -97,6 +97,10 @@ export async function disconnectBooks(db: Db, sellerId: number, source: BookSour
   });
 }
 
+/** The key in the Tally helper file stops, because whoever could make one has lost access or changed their PIN. */
+export const endTallyKey = (tx: Db, sellerId: number) =>
+  tx.query("update book_connections set secret = null, problem = 'access' where seller_id = $1 and source = 'tally'", [sellerId]);
+
 /** A read that did not work. What was read before stays in use. */
 export async function bookProblem(db: Db, connectionId: number, problem: BookProblem, at: Date) {
   await db.query("update book_connections set problem = $2, tried_at = $3 where id = $1", [connectionId, problem, at]);

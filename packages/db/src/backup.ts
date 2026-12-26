@@ -142,6 +142,8 @@ export async function restoreBackup(db: Db, file: Buffer, passphrase: string, de
     await tx.query("update sign_ins set ended_at = $1 where ended_at is null", [at]);
     await tx.query("update buyer_access set ended_at = $1 where ended_at is null", [at]);
     await tx.query("update invites set cancelled_at = $1 where used_at is null and cancelled_at is null", [at]);
+    // A key that was replaced after the backup must not work again.
+    if (tables.includes("book_connections")) await tx.exec("update book_connections set secret = null, problem = 'access' where source = 'tally'");
     await tx.exec("update scheduler_jobs set lease_id = null, lease_until = null");
     let deletedAgain = 0;
     for (const d of deleted) {

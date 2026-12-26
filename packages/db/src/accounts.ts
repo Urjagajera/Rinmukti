@@ -6,6 +6,7 @@
  */
 import { randomInt } from "node:crypto";
 import { appendAudit } from "./audit";
+import { endTallyKey } from "./books";
 import { endCodesMadeBy } from "./buyerAccess";
 import type { Db } from "./client";
 import { RuleError } from "./errors";
@@ -88,6 +89,9 @@ export async function resetPin(db: Db, sellerId: number, version: number, pin: s
       "update members set session_version = session_version + 1, pin_hash = '', must_change_pin = true where seller_id = $1 and removed_at is null returning id", [sellerId]);
     await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and used_at is null and cancelled_at is null", [sellerId, at]);
     await endCodesMadeBy(tx, sellerId, null, at);
+    // The account may have been in someone else's hands: nothing is read from any books until the owner has looked.
+    await endTallyKey(tx, sellerId);
+    await tx.query("update book_connections set paused_at = coalesce(paused_at, $2) where seller_id = $1 and source = 'zoho'", [sellerId, at]);
     await appendAudit(tx, { actor: `owner:${row.code}`, action: "owner.pin_reset", entityType: "seller", entityId: sellerId, payload: { teamPinsEnded: team.rows.length }, at });
     return { recoveryCode, reviewTeam: team.rows.length > 0 };
   });

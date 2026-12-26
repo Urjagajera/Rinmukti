@@ -53,13 +53,13 @@ const text = (s: string) => s
 /**
  * Tally's Bills Receivable report. Each bill is a BILLFIXED block (date, number, party) followed by its amounts as
  * separate tags. Money owed to the business has a minus sign; money without one is an advance or a credit.
- * Null when this is not that report.
+ * Null when this is not that report. No pattern reads past the next "<", so a broken file cannot make this slow.
  */
 export function tallyBills(xml: string): BookBill[] | null {
-  const parts = xml.split(/<BILLFIXED\b[^>]*>/i).slice(1);
+  const parts = xml.split(/<BILLFIXED\b[^<>]*>/i).slice(1);
   if (!parts.length) return null;
   return parts.map((part) => {
-    const tag = (name: string) => text(new RegExp(`<${name}\\b[^>]*>([^<]*)</${name}>`, "i").exec(part)?.[1] ?? "");
+    const tag = (name: string) => text(new RegExp(`<${name}\\b[^<>]*>([^<]*)</${name}>`, "i").exec(part)?.[1] ?? "");
     // Minus becomes plain, and plain becomes a credit, which the checks leave out with a reason.
     const owed = (raw: string) => { const n = raw ? parseLooseAmount(raw) : null; return n === null ? raw : n <= 0 ? String(Math.abs(n)) : `-${n}`; };
     const total = owed(tag("BILLOP"));

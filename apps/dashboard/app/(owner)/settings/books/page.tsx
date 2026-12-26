@@ -94,7 +94,7 @@ export default async function BooksPageView({ searchParams }: { searchParams: Pr
         <div className="section-title"><h2>{t(NAME[b.source])}{b.source !== "practice" && b.account ? `: ${b.account}` : ""}</h2>
           <span className={`status ${b.problem ? "critical" : b.paused ? "off" : b.approved ? "good" : "warning"}`}><span className="dot" aria-hidden/>{t(b.problem ? "Needs attention" : b.paused ? "Paused" : b.approved ? "Connected" : latest ? "Waiting for your check" : "Waiting for the first bills")}</span></div>
         {b.source === "practice" && <p className="hint">{t("Practice. These books are made up.")}</p>}
-        {b.problem && <p role="alert">{t(PROBLEM[b.problem])}</p>}
+        {b.problem && <p role="alert">{t(b.source === "tally" && b.problem === "access" ? "The helper file stopped working because an owner's PIN or access changed. Download a new one below." : PROBLEM[b.problem])}</p>}
         <p>{b.readAt ? t("Last complete read: {time}. {n} bills.", { time: time(b.readAt), n: latest?.bills ?? 0 }) : t("Nothing has been read yet.")}{b.problem && b.triedAt && <> {t("Last try: {time}.", { time: time(b.triedAt) })}</>}</p>
         {b.source === "tally" && <details><summary>{t("How to send bills from Tally")}</summary>{steps}<p className="hint">{t("Lost the file? A new one stops the old one.")}</p><Only may="rulesWrite">{tallyForm("Download a new helper file", b.account ?? "")}</Only></details>}
         <div className="book-choice">
