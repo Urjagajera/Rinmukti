@@ -60,7 +60,7 @@ function envNumber(name: string, fallback: number): number {
   return fallback;
 }
 const intervalMinutes = envNumber("REMINDERS_INTERVAL_MINUTES", 15);
-const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 5) * 1_000_000);
+const maxUploadBytes = Math.round(envNumber("MAX_UPLOAD_MB", 4) * 1_000_000);
 const tokenTtl = process.env.OWNER_TOKEN_TTL || "12h";
 
 const voice = createTwilioVoice(db, providers, process.env);

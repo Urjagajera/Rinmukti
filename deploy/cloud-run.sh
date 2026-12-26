@@ -1,30 +1,84 @@
 #!/usr/bin/env bash
-# Dry run by default. Use a dedicated demo service and synthetic data.
+# Deploys the API to Cloud Run in Mumbai, with settings from the root .env. Without an option it only shows what it would do.
+#   bash deploy/cloud-run.sh             check settings and print the command
+#   bash deploy/cloud-run.sh --secrets   copy the secret settings into Secret Manager
+#   bash deploy/cloud-run.sh --deploy    publish
+# Set DASHBOARD_ORIGIN to the live dashboard address (HTTPS, no path) to turn Zoho Books on.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GCP_PROJECT:?Set GCP_PROJECT to the project ID}"
 : "${GCP_PROJECT_NUMBER:?Set GCP_PROJECT_NUMBER to the numeric project number}"
+mode=${1:-}
+case "$mode" in ""|--secrets|--deploy) ;; *) echo "Unknown option $mode" >&2; exit 1;; esac
 region=${GCP_REGION:-asia-south1}
 service=rinmukti-api
+account="rinmukti-api@$GCP_PROJECT.iam.gserviceaccount.com"
 origin="https://$service-$GCP_PROJECT_NUMBER.$region.run.app"
-secrets="SUPABASE_POOLER_URL=rinmukti-pooler:latest,AUTH_SECRET=rinmukti-auth:latest"
-if [[ ${ENABLE_SCHEDULER:-off} == on ]]; then
-  secrets+=",SCHEDULER_SECRET=rinmukti-scheduler:latest"
+# A value already in the shell wins over .env.
+value() { node --env-file-if-exists=.env -e 'process.stdout.write((process.env[process.argv[1]] ?? "").trim())' "$1"; }
+secret_name() { printf 'rinmukti-%s' "$(printf '%s' "$1" | tr 'A-Z_' 'a-z-')"; }
+
+# Every page makes many database calls, so a database in another region makes pages take seconds.
+host=$(node --env-file-if-exists=.env -e 'process.stdout.write(URL.parse(process.env.SUPABASE_POOLER_URL ?? "")?.hostname ?? "")')
+if [[ $region == asia-south1 && $host != *-ap-south-1.pooler.supabase.com ]]; then
+  echo "SUPABASE_POOLER_URL is not a Mumbai (ap-south-1) session pooler: ${host:-not set}" >&2
+  [[ -z $mode ]] || exit 1
 fi
-args=(run deploy "$service" --project="$GCP_PROJECT" --region="$region" --source=.
-  --service-account="rinmukti-api@$GCP_PROJECT.iam.gserviceaccount.com"
+
+secrets=(SUPABASE_POOLER_URL AUTH_SECRET SCHEDULER_SECRET MONITOR_SECRET RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET
+  GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY RESEND_API_KEY RESEND_WEBHOOK_SECRET)
+# Real calls stay off: no voice or Twilio setting is sent.
+plain=(RAZORPAY_KEY_ID REMINDERS_SCHEDULE REMINDERS_INTERVAL_MINUTES OWNER_TOKEN_TTL MAX_UPLOAD_MB ALLOW_REGISTRATION
+  AI_PROVIDER AI_FALLBACK AI_MAX_OUTPUT_TOKENS ALLOW_PAID_PROVIDERS OPENROUTER_DAILY_USD OPENROUTER_TOTAL_USD
+  EMAIL_PROVIDER EMAIL_FROM EMAIL_ALLOWED_RECIPIENTS EMAIL_DAILY_LIMIT ALERT_EMAIL)
+vars="PUBLIC_BASE_URL=$origin"
+if [[ -n ${DASHBOARD_ORIGIN:-} ]]; then
+  [[ $DASHBOARD_ORIGIN =~ ^https://[^/]+$ ]] || { echo "DASHBOARD_ORIGIN must be HTTPS without a path" >&2; exit 1; }
+  secrets+=(ZOHO_CLIENT_SECRET)
+  plain+=(ZOHO_CLIENT_ID ZOHO_REGION)
+  vars+="|ZOHO_REDIRECT_URI=$DASHBOARD_ORIGIN/settings/books/zoho"
+fi
+for name in "${plain[@]}"; do
+  v=$(value "$name")
+  [[ $v != *"|"* ]] || { echo "$name cannot contain |" >&2; exit 1; }
+  [[ -z $v ]] || vars+="|$name=$v"
+done
+bindings=""
+used=()
+for name in "${secrets[@]}"; do
+  [[ -n $(value "$name") ]] || { echo "Not set, left out: $name"; continue; }
+  used+=("$name")
+  bindings+="${bindings:+,}$name=$(secret_name "$name"):latest"
+done
+
+PUBLIC_BASE_URL=$origin RINMUKTI_API_URL=$origin ZOHO_REDIRECT_URI= VOICE_PROVIDER=simulated TWILIO_SPEECH=off \
+  npm run -s release:check -- --hosted
+
+# --set-* replaces what the service had, so the live settings are always exactly these.
+args=(run deploy "$service" --project="$GCP_PROJECT" --region="$region" --source=. --service-account="$account"
   --port=8080 --min-instances=0 --max-instances=2 --cpu=1 --memory=1Gi --concurrency=8
-  --update-env-vars="PUBLIC_BASE_URL=$origin,BACKGROUND_TIMERS=off"
-  --update-secrets="$secrets"
-  --allow-unauthenticated)
-if [[ ${1:-} != --deploy ]]; then
-  printf 'Dry run only. Public demo service, billable cloud resources.\n'
+  --set-env-vars="^|^$vars" --set-secrets="$bindings" --allow-unauthenticated)
+if [[ -z $mode ]]; then
+  printf '\nDry run only. --deploy makes a public service and can cost money.\n'
   printf '%q ' gcloud "${args[@]}"
   printf '\n'
   exit 0
 fi
 actual=$(gcloud projects describe "$GCP_PROJECT" --format='value(projectNumber)')
 [[ "$actual" == "$GCP_PROJECT_NUMBER" ]] || { echo "Project number mismatch" >&2; exit 1; }
+if [[ $mode == --secrets ]]; then
+  for name in "${used[@]}"; do
+    id=$(secret_name "$name")
+    gcloud secrets describe "$id" --project="$GCP_PROJECT" >/dev/null 2>&1 ||
+      gcloud secrets create "$id" --project="$GCP_PROJECT" --replication-policy=user-managed --locations="$region"
+    # Through standard input, so the value is never in a command line.
+    value "$name" | gcloud secrets versions add "$id" --project="$GCP_PROJECT" --data-file=- >/dev/null
+    gcloud secrets add-iam-policy-binding "$id" --project="$GCP_PROJECT" \
+      --member="serviceAccount:$account" --role=roles/secretmanager.secretAccessor >/dev/null
+    echo "Stored $id"
+  done
+  exit 0
+fi
 gcloud "${args[@]}"
 curl --fail --retry 3 --max-time 30 "$origin/ready"
 printf '\nDashboard RINMUKTI_API_URL=%s\n' "$origin"

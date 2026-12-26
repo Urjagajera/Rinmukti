@@ -206,7 +206,7 @@ s.15/16/18) and Income Tax s.43B(h). They are the law.
 
 Server values come from environment variables (see `.env.example`): `PORT`, `PUBLIC_BASE_URL`, `AUTH_SECRET`,
 `DATABASE_URL`, `REMINDERS_SCHEDULE`, `REMINDERS_INTERVAL_MINUTES` (default 15), `OWNER_TOKEN_TTL` (default 12h),
-`MAX_UPLOAD_MB` (default 5, read by the API and the dashboard), and the `RAZORPAY_*` keys.
+`MAX_UPLOAD_MB` (default 4, read by the API and the dashboard), and the `RAZORPAY_*` keys.
 
 
 ## M20 Voice agent
@@ -302,7 +302,7 @@ Run `npm ci` at the repository root and restart the API and dashboard. No databa
 
 Open **Tools → Upload bills**. The page links to three fictional examples. Use a demo business for testing because saving creates real entries in the selected business and updates reminder plans.
 
-- **Invoice PDF** — Upload one unpaid INR invoice per single-page PDF, JPEG or PNG. Use a clear, upright image with English labels. The default file limit is 5 MB and the photo limit is 32 megapixels. Inspect the extracted text and correct the buyer, bill number, dates, total and amount still owed. The sample has ₹52,500.50 total and ₹40,000.25 outstanding. Choose **Check invoice**, verify the normalized number and amounts, then **Save reviewed bill**. Editing any field requires another check.
+- **Invoice PDF** — Upload one unpaid INR invoice per single-page PDF, JPEG or PNG. Use a clear, upright image with English labels. The default file limit is 4 MB and the photo limit is 32 megapixels. Inspect the extracted text and correct the buyer, bill number, dates, total and amount still owed. The sample has ₹52,500.50 total and ₹40,000.25 outstanding. Choose **Check invoice**, verify the normalized number and amounts, then **Save reviewed bill**. Editing any field requires another check.
 - **Tally CSV** — Export Bills Receivable with one row per bill. Check reference number, party, date, due date, opening amount and pending amount. The sample has two bills and ₹52,400.25 outstanding.
 - **Zoho Books CSV** — Export invoices with invoice number, customer name, dates, total and balance in INR. The sample has two bills and ₹48,100.25 outstanding. Use **Invoice Status** and **Currency Code** columns to flag unissued invoices and unsupported currencies. Include the paid date for fully paid entries.
 
