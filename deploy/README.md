@@ -26,7 +26,7 @@ npm run test:amplify
 
 ## Hosted configuration rehearsal
 
-Before deployment, run `npm run release:check -- --hosted` from a trusted workstation with the proposed API settings and public dashboard origins. See [M37 demo checks](../README.md#m37-demo-release-checks). This reads local settings only. Keep secrets out of the dashboard. Confirm the actual environment in each hosting console separately.
+Before deployment, run `npm run release:check -- --hosted` from a trusted workstation with the proposed API settings and public dashboard origins. See [M37 demo checks](../docs/features.md#m37-demo-release-checks). This reads local settings only. Keep secrets out of the dashboard. Confirm the actual environment in each hosting console separately.
 
 ## Cloud Run release
 
@@ -86,7 +86,7 @@ See the Supabase guides to [Cron jobs](https://supabase.com/docs/guides/cron/qui
 
 ## M38 deployment checks
 
-Run the [deployment probe](../README.md#m38-read-only-deployment-verification) against a deployment you control. Use the final HTTPS origins without paths. Each request has a 15-second timeout. A cold start may require a second run. These requests can start a Cloud Run instance.
+Run the [deployment probe](../docs/features.md#m38-read-only-deployment-verification) against a deployment you control. Use the final HTTPS origins without paths. Each request has a 15-second timeout. A cold start may require a second run. These requests can start a Cloud Run instance.
 
 | Failed check | What to inspect |
 |---|---|

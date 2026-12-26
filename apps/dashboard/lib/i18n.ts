@@ -2,7 +2,7 @@
  * M47: dashboard labels in English, Hindi and Gujarati.
  * One row per label: English (also the key), Hindi, Gujarati. {name} is filled in by t(key, { name }).
  * Text that comes from the API (late-payment reasons, errors, reminder results) is in packages/core/src/words.ts.
- * README, M67 lists what is still in English.
+ * docs/features.md, M67 lists what is still in English.
  */
 import { localize, translatorOf, type Lang, type Row } from "../../../packages/core/src/words";
 export { LANGS, localize, translatorOf, type Lang } from "../../../packages/core/src/words";

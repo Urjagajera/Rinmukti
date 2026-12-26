@@ -1,13 +1,12 @@
-# Sketch: Rinmukti for MSME invoice collections
+# Design: predicting and collecting late invoices
 
-Target: Build to Lead Challenge 2026-27 (BIMTECH), Fintech track, problem "Smart collections for small businesses".
-Status: M8 built the data model, intake, scoring and receivables queue
-(`supabase/migrations/20261217000001_m8_invoices.sql`, `packages/core/src/invoices.ts`, `packages/db/src/invoices.ts`).
-The schema below was the first draft; the migration is the source of truth (reminders table not built yet).
+The reasoning behind the late-payment score, the legal terms and the reminder plan. This is the first design, so the
+tables in section 2 are a draft: `supabase/migrations/` is the source of truth, and [features.md](features.md) describes
+what the product does now.
 
-## 1. Reframe
+## 1. From loan recovery to invoice collection
 
-| | Current Rinmukti | This framing |
+| | Earlier version (bank loans) | Now (unpaid invoices) |
 |---|---|---|
 | Who collects | Bank / NBFC branch | MSME owner or their accountant |
 | From whom | Borrower (loan EMI) | Business customer ("buyer") paying an invoice |
@@ -140,7 +139,7 @@ Score 0-100 per open invoice. Bands: HIGH >= 55, MEDIUM >= 30. Weights are confi
 Also returned: **expected pay date** = due date + recency-weighted average days late of the last 6 invoices
 (never before the due date, and never before today for an unpaid invoice). This drives the cash-flow forecast: "₹X expected this week, ₹Y at risk".
 
-Later (needs data, not for Round 1): learn the weights from predicted vs actual pay dates with manager review
+Later (needs real data): learn the weights from predicted vs actual pay dates with manager review
 (same learning-loop idea as M2); add GST filing regularity of the buyer as an outside signal.
 
 ## 4. Statutory leverage (`statutoryTerms`, `msmedInterest`)
@@ -157,7 +156,7 @@ Applies only when the seller is a **micro or small** enterprise registered on Ud
   only in the year it actually pays, not the year of purchase. Near 31 March this can cost the buyer tax. Traders are excluded. Strong, polite reminder line for the buyer's accountant.
 
 Verify each against the official text (indiacode.nic.in, incometaxindia.gov.in, samadhaan.msme.gov.in) before
-citing in the PDF.
+relying on it.
 
 ## 5. Reminder plan (`planReminders`)
 
@@ -179,18 +178,3 @@ for cash now, or prepare the Samadhaan reference.
 - **DSO** = receivables / credit sales x days (`dso()`); show before vs after.
 - ₹ collected before due date; ₹ at risk this month (HIGH band, by expected pay date).
 - Prediction accuracy: expected vs actual pay date (median error in days).
-
-## 7. Demo story (for the Round 2 prototype)
-
-One fictional textile MSME in Surat, 40 buyers, 6 months of invoices (synthetic, like `packages/seed`).
-1. Upload invoice CSV -> duplicates rejected (M1 guarantee).
-2. Dashboard: 3 invoices flagged HIGH a week before due, each with reasons and expected pay date.
-3. Reminder goes out with UPI link -> test payment -> marked paid only on webhook (M5).
-4. A buyer past the statutory date -> MSMED notice with interest figure; TReDS suggestion.
-5. DSO card: before vs after.
-
-## Open decisions for the team
-
-- ~~Same repo on a branch, or a separate package beside the lender build?~~ Decided: the repo is MSME-only; the lender build is at git tag `lender-version` (M13).
-- Owner UI: extend the Next.js dashboard, or WhatsApp-first?
-- Does entering the same project in HackIndia FIN//NEXT later clash with either event's rules?

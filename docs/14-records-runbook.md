@@ -4,7 +4,7 @@ For whoever runs the server. Owners see their part under **Settings → Your rec
 
 ## Our rules
 
-These are proposals the code follows today. The team should confirm them before the pilot, with a lawyer for the last two.
+The code follows these rules today. A lawyer should confirm the last two before real customer records are used.
 
 | Rule | Value | Where |
 |---|---|---|
