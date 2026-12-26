@@ -29,7 +29,9 @@ const groups: [Key, [string, Key, SymbolName][]][] = [
 const settings: [string,Key,SymbolName] = ["/settings", "Settings", "settings"];
 const team: [string,Key,SymbolName] = ["/team", "Team", "people"];
 const account: [string,Key,SymbolName] = ["/account", "Account and devices", "phone"];
-const pages = [...groups.flatMap(([, entries]) => entries), team, settings, account];
+/** Pages reached from Settings. Search finds them, the menu does not list them. */
+const inside: (typeof settings)[] = [["/settings/books", "Your books", "bill"], ["/settings/usage", "Plan and usage", "settings"]];
+const pages = [...groups.flatMap(([, entries]) => entries), team, settings, account, ...inside];
 
 export function Navigation({ company, owner, code, theme, calls, disputes, unread, lang, hidden, children }: {
   company: string; owner: string; code: string; theme: "light" | "dark";
@@ -40,8 +42,8 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
   const drawer = useRef<HTMLDialogElement>(null);
   const finder = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  const shown = ([href]: typeof settings) => !hidden.includes(href);
-  const matches = pages.filter(shown).filter(([, label]) => [label, t(label)].some(name => name.toLowerCase().includes(query.trim().toLowerCase())));
+  const shown = ([href]: typeof settings) => !hidden.some((h) => href === h || href.startsWith(`${h}/`));
+  const matches = pages.filter(shown).filter(([href, label]) => [label, t(label), href === "/settings/books" ? "tally zoho" : ""].some(name => name.toLowerCase().includes(query.trim().toLowerCase())));
   const [found, setFound] = useState<{ q: string; result: OwnerSearch | "failed" } | null>(null);
   const q = query.trim();
   // Results are kept with the text they answer, so a slow reply never shows under newer text.

@@ -14,7 +14,7 @@ import type { OwnerOverview } from "@/lib/ownerTypes";
 import { ROLES, type Permission } from "../../../../packages/core/src/roles";
 
 const NEEDS: Record<string, Permission> = {
-  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team",
+  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/settings/books": "bills", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team",
 };
 
 async function signOut() {
