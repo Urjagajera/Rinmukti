@@ -5,6 +5,7 @@ import { appendAudit } from "./audit";
 import { RuleError } from "./errors";
 import { loadSellerSettings } from "./loadSettings";
 import { rulesApproved } from "./setup";
+import { callAllowed } from "./plans";
 
 type Schedule = {
   invoice: number;
@@ -73,6 +74,10 @@ export async function scheduleVoice(db: Db, seller: number, input: Schedule, now
     if (!bill || !input.consent) throw new RuleError("Bill unavailable or voice permission missing.");
     if (input.delivery === "twilio" && !dialer?.allows(bill.phone))
       throw new RuleError("Live calls require Twilio and an approved test number.");
+    if (input.delivery === "twilio") {
+      const room = await callAllowed(tx, seller, now);
+      if (room !== "ok") throw new RuleError(room === "off" ? "Real calls are switched off in Plan and usage." : "This month's calls are used up. Nothing extra is charged.");
+    }
     if (input.speech && (input.delivery !== "twilio" || !dialer?.speechEnabled))
       throw new RuleError("Spoken replies require an enabled Twilio speech reminder.");
     const date = input.days ? addDays(bill.due, -input.days) : input.date;
@@ -172,6 +177,8 @@ export async function dispatchVoice(db: Db, seller: number, now: Date, dialer?: 
         retry = gate.nextAllowedAt;
         state = gate.allowed ? (call.delivery === "twilio" ? "dialing" : "simulated") : retry ? "scheduled" : "skipped";
         reason = gate.blockedBy.join(", ") || null;
+        const room = state === "dialing" ? await callAllowed(tx, seller, now) : "ok";
+        if (room !== "ok") [state, reason] = ["skipped", room === "off" ? "Real calls are switched off" : "This month's calls are used up"];
       }
       await tx.query(
         `update voice_calls set state=$2, reason=$3, scheduled_at=coalesce($4,scheduled_at),

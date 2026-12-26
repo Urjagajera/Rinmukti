@@ -723,6 +723,13 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["Reading your books is paused. Resume it first.", "आपका हिसाब पढ़ना रुका हुआ है। पहले इसे फिर शुरू करें।", "તમારો હિસાબ વાંચવાનું અટકાવેલું છે. પહેલાં ફરી શરૂ કરો."],
   ["Open the helper file on the computer with Tally to send new bills.", "नए बिल भेजने के लिए Tally वाले कंप्यूटर पर सहायक फ़ाइल खोलें।", "નવાં બિલ મોકલવા Tally વાળા કમ્પ્યુટર પર સહાયક ફાઇલ ખોલો."],
   ["Your books were read a moment ago. Wait a minute.", "आपका हिसाब अभी-अभी पढ़ा गया है। एक मिनट रुकें।", "તમારો હિસાબ હમણાં જ વંચાયો છે. એક મિનિટ રાહ જુઓ."],
+  // Plan and usage (plans.ts, voice.ts)
+  ["Plans are not on sale yet. Nothing is charged.", "प्लान अभी बिक्री पर नहीं हैं। कोई पैसा नहीं लिया जाता।", "પ્લાન હજી વેચાણ પર નથી. કોઈ પૈસા લેવાતા નથી."],
+  ["There is no charge to practise.", "अभ्यास के लिए कोई भुगतान बाकी नहीं है।", "અભ્યાસ માટે કોઈ ચુકવણી બાકી નથી."],
+  ["Real calls are switched off in Plan and usage.", "प्लान और उपयोग में असली कॉल बंद हैं।", "પ્લાન અને વપરાશમાં સાચા કૉલ બંધ છે."],
+  ["Real calls are switched off", "असली कॉल बंद हैं", "સાચા કૉલ બંધ છે"],
+  ["This month's calls are used up. Nothing extra is charged.", "इस महीने की कॉल पूरी हो गईं। कोई अतिरिक्त पैसा नहीं लगता।", "આ મહિનાના કૉલ પૂરા થયા. કોઈ વધારાના પૈસા લાગતા નથી."],
+  ["This month's calls are used up", "इस महीने की कॉल पूरी हो गईं", "આ મહિનાના કૉલ પૂરા થયા"],
 ];
 
 const MAX_LENGTH = 600;

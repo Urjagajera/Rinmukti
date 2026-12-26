@@ -11,6 +11,7 @@ import type { Db } from "./client";
 import { outreachHeld } from "./hold";
 import { NotFoundError, RuleError } from "./errors";
 import { loadSellerSettings } from "./loadSettings";
+import { emailAllowed } from "./plans";
 
 export interface OutgoingEmail {
   key: string;
@@ -79,11 +80,12 @@ export async function canEmail(tx: Db, sellerId: number, address: string | null,
   return Boolean(r?.ok);
 }
 
-/** Room left today. Counts what was saved for sending, sent or not, except messages dropped before any attempt. */
+/** Room left today, or none when the month's emails are used up. Counts what was saved for sending, sent or not, except messages dropped before any attempt. */
 export async function emailsLeftToday(tx: Db, sellerId: number, today: string, sender: EmailSender): Promise<number> {
   // One business at a time, so two runs cannot both use the last place. Its own lock, not the seller row: an import
   // takes that row before a buyer's, and this comes after a buyer's.
   await tx.query("select pg_advisory_xact_lock(53, $1::int)", [sellerId]);
+  if (!(await emailAllowed(tx, sellerId, today))) return 0;
   const r = (await tx.query<{ n: number }>(
     "select count(*)::int as n from reminder_messages where seller_id = $1 and sent_on = $2 and delivery not in ('simulated', 'cancelled')", [sellerId, today])).rows[0]!;
   return Math.max(0, sender.dailyLimit - r.n);

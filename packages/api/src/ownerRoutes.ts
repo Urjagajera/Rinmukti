@@ -54,6 +54,7 @@ import {
   searchOwner,
   getBuyerProfile,
   addMember,
+  agreePlan, getUsage, practiceCharge, setUsageLimits,
   changeOwnPin,
   changeOwnerPin,
   addSignIn,
@@ -982,6 +983,25 @@ export function registerOwnerRoutes(
       if (e instanceof RuleError) return c.json({ error: "bad_file", message: e.message }, 400);
       throw e;
     }
+  });
+
+  // M64: what this month used, the owner's limits and the plan.
+  o.get("/api/owner/usage", async (c) => c.json(await getUsage(db, c.get("owner").sellerId, now())));
+  o.post("/api/owner/usage/limits", async (c) => {
+    const limit = z.number().int().min(0).max(100_000).nullable();
+    const body = z.object({ callsOn: z.boolean(), calls: limit, emails: limit }).strict().parse(await c.req.json());
+    await setUsageLimits(db, c.get("owner").sellerId, body, actor(c.get("owner")), now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/usage/plan", async (c) => {
+    const body = z.object({ plan: z.enum(["PILOT", "STARTER", "GROWTH"]), price: z.number() }).strict().parse(await c.req.json());
+    await agreePlan(db, c.get("owner").sellerId, body.plan, body.price, actor(c.get("owner")), now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/usage/practice", async (c) => {
+    const { result } = z.object({ result: z.enum(["paid", "failed"]) }).strict().parse(await c.req.json());
+    await practiceCharge(db, c.get("owner").sellerId, result, `practice:${randomUUID()}`, now());
+    return c.json({ ok: true });
   });
 
   // M61: Tally and Zoho Books.

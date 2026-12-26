@@ -59,6 +59,7 @@ const PLAN: Record<string, string> = {
   "GET /credit": "oav", "POST /credit/:code": "o",
   "GET /settings": "oav", "GET /integrations": "oav", "GET /setup": "oav", "POST /settings": "o", "POST /setup": "o", "POST /setup/preview": "o", "POST /email": "o",
   "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /team/invites": "o", "POST /team/invites/:id/cancel": "o", "POST /recovery-code": "o",
+  "GET /usage": "oav", "POST /usage/limits": "o", "POST /usage/plan": "o", "POST /usage/practice": "o",
   "GET /books": "oa", "POST /books/read": "oa", "POST /books/approve": "oa", "POST /books/settle": "oa", "POST /books/tally": "o", "POST /books/zoho": "o", "POST /books/zoho/finish": "o",
   "POST /books/zoho/choose": "o", "POST /books/practice": "o", "POST /books/pause": "o", "POST /books/disconnect": "o",
   "GET /data": "o", "POST /data/export": "o", "POST /data/deletion": "o", "POST /data/deletion/cancel": "o",

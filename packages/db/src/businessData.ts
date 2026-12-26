@@ -63,6 +63,8 @@ export const OWNED: Owned[] = [
   { table: "email_stops", file: "addresses-not-emailed", where: ownSeller },
   { table: "invites", because: "invite codes", where: ownSeller },
   { table: "sign_ins", because: "devices that are signed in", where: ownSeller },
+  { table: "plan_events", file: "plan-charges", where: ownSeller },
+  { table: "seller_plans", file: "plan-and-limits", where: ownSeller },
   { table: "members", file: "team", where: ownSeller, secret: ["pin_hash", "session_version"] },
 ];
 /** Not one business's own rows. sellers and deletion_requests stay behind as an empty entry and the proof of deletion. */

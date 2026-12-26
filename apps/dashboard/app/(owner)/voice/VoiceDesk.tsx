@@ -260,7 +260,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
               {live && data.speechEnabled && (<label style={{ display: "block" }}>
                   <input type="checkbox" checked={speech} onChange={e => setSpeech(e.target.checked)} />{" "}{t("Offer spoken replies")}</label>)}
               {live && speech && <p className={styles.note}>{t("The buyer can press 3 to allow Twilio transcription. Two speech turns cost extra. Confirmed replies go to Calls for review.")}</p>}
-              {live && <p className={styles.note}>{t("The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.")}</p>}
+              {live && <p className={styles.note}>{t("The buyer can press 1 to acknowledge, 2 for a human follow-up or 9 to stop calls. No amount or name is read aloud.")} {t("Real calls count towards your monthly limit.")}</p>}
               <label style={{ display: "block" }}>
                 <input type="checkbox" key={billId + live + speech} name="consent" required />{" "}{t("This buyer agreed to voice reminders.")}</label>
               <button disabled={busy}>{live ? t("Schedule live Twilio call") : t("Schedule simulated call")}</button>
