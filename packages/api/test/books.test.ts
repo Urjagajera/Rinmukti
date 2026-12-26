@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it, vi } from "vitest";
 import { tallyBills } from "@rinmukti/core";
 import {
-  dueBookConnections, fromPglite, getBookConnection, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runScheduledReminders, setOwnerPin, upsertSeller, type Db,
+  dueBookConnections, fromPglite, getBookConnection, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, pauseBooks, saveBooks, runScheduledReminders, setOwnerPin, upsertSeller, type Db,
 } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import { createApp } from "../src/app";
@@ -224,7 +224,12 @@ it("Tally: the helper's key sends bills and nothing else", async () => {
   const again = /Bearer ([\w-]+)/.exec((await call("/books/tally", { company: "Tapi" })).text)![1]!;
   expect(await send(first, again)).toMatch(/^200/);
   expect(await send(TALLY(Array.from({ length: 10_001 }, (_, i) => [`N${i}`, "Navkar", "1-Dec-26", "2-Dec-26", "-1.00"])), again)).toMatch(/^413 There are more than 10,000/);
+  const before = (await getBookConnection(db, ids.TAPI, "tally"))!, who = (await db.query<{ version: number; signIn: string }>(
+    'select version, id::text as "signIn" from sign_ins where seller_id = $1 and ended_at is null limit 1', [ids.TAPI])).rows[0]!;
   expect((await call("/me/pin", { current: "2468", next: "835162" })).status).toBe(200);
+  // What was already on its way with the old key or the old sign-in is refused too.
+  expect(await saveBooks(db, before, [], clock)).toBeNull();
+  await expect(pauseBooks(db, ids.TAPI, "tally", false, { actor: "owner:TAPI", memberId: 0, ...who }, clock)).rejects.toThrow("signed out");
   expect(await send(first, again)).toMatch(/^401/);
   expect((await db.query("select secret, problem from book_connections")).rows).toEqual([{ secret: null, problem: "access" }]);
 });

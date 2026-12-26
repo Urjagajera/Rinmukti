@@ -246,7 +246,7 @@ export function ownerBooks(app: Hono<any>, o: {
   app.post(`${root}/zoho/choose`, async (c) => {
     const { id } = z.object({ id: z.string().min(1).max(60) }).strict().parse(await c.req.json());
     const m = me(c);
-    await chooseBookAccount(db, m.sellerId, id, m.actor, now());
+    await chooseBookAccount(db, m.sellerId, id, m.by, now());
     return c.json({ ok: true });
   });
   app.post(`${root}/practice`, async (c) => {
@@ -269,7 +269,7 @@ export function ownerBooks(app: Hono<any>, o: {
   app.post(`${root}/approve`, async (c) => {
     const body = z.object({ source }).strict().parse(await c.req.json());
     const m = me(c);
-    return c.json({ result: await approveBooks(db, m.sellerId, body.source, m.actor, now()) });
+    return c.json({ result: await approveBooks(db, m.sellerId, body.source, m.by, now()) });
   });
   app.post(`${root}/settle`, async (c) => {
     const { source: from, ...input } = z.object({
@@ -282,13 +282,13 @@ export function ownerBooks(app: Hono<any>, o: {
   app.post(`${root}/pause`, async (c) => {
     const body = z.object({ source, paused: z.boolean() }).strict().parse(await c.req.json());
     const m = me(c);
-    await pauseBooks(db, m.sellerId, body.source, body.paused, m.actor, now());
+    await pauseBooks(db, m.sellerId, body.source, body.paused, m.by, now());
     return c.json({ ok: true });
   });
   app.post(`${root}/disconnect`, async (c) => {
     const body = z.object({ source }).strict().parse(await c.req.json());
     const m = me(c);
-    const { secret } = await disconnectBooks(db, m.sellerId, body.source, m.actor, now());
+    const { secret } = await disconnectBooks(db, m.sellerId, body.source, m.by, now());
     if (body.source === "zoho" && secret && zoho) await zoho.revoke(secret);
     return c.json({ ok: true });
   });

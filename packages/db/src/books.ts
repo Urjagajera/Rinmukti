@@ -70,31 +70,34 @@ export async function connectBooks(
   });
 }
 
-export async function chooseBookAccount(db: Db, sellerId: number, id: string, actor: string, at: Date) {
+export async function chooseBookAccount(db: Db, sellerId: number, id: string, by: By, at: Date) {
   await db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
     await lockBusiness(tx, sellerId);
     const c = await getBookConnection(tx, sellerId, "zoho");
     const chosen = c?.choices?.find((x) => x.id === id);
     if (!c || !chosen) throw new NotFoundError("Choose one of the listed organizations.");
     await tx.query("update book_connections set account = $2, account_id = $3, choices = null where id = $1", [c.id, chosen.name, chosen.id]);
-    await audit(tx, sellerId, actor, "account_chosen", "zoho", at, { account: chosen.name });
+    await audit(tx, sellerId, by.actor, "account_chosen", "zoho", at, { account: chosen.name });
   });
 }
 
-export async function pauseBooks(db: Db, sellerId: number, source: BookSource, paused: boolean, actor: string, at: Date) {
+export async function pauseBooks(db: Db, sellerId: number, source: BookSource, paused: boolean, by: By, at: Date) {
   await db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
     const r = await tx.query("update book_connections set paused_at = $3 where seller_id = $1 and source = $2 returning id", [sellerId, source, paused ? at : null]);
     if (!r.rows.length) throw new NotFoundError("Your books are not connected.");
-    await audit(tx, sellerId, actor, paused ? "paused" : "resumed", source, at);
+    await audit(tx, sellerId, by.actor, paused ? "paused" : "resumed", source, at);
   });
 }
 
 /** The bills stay. The access, the last read and the choices go. Gives back what it removed, so access can be ended at the other side too. */
-export async function disconnectBooks(db: Db, sellerId: number, source: BookSource, actor: string, at: Date): Promise<{ secret: string | null }> {
+export async function disconnectBooks(db: Db, sellerId: number, source: BookSource, by: By, at: Date): Promise<{ secret: string | null }> {
   return db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
     const r = (await tx.query<{ secret: string | null }>("delete from book_connections where seller_id = $1 and source = $2 returning secret", [sellerId, source])).rows[0];
     if (!r) throw new NotFoundError("Your books are not connected.");
-    await audit(tx, sellerId, actor, "disconnected", source, at);
+    await audit(tx, sellerId, by.actor, "disconnected", source, at);
     return r;
   });
 }
@@ -217,10 +220,10 @@ export interface BooksResult { added: number; updated: number; waiting: number; 
  * Keeps one complete read, then takes what is safe. Null when the connection was removed, replaced or paused while
  * the books were being read. Stopping halfway loses nothing: the same read, or the next, takes what is left.
  */
-export async function saveBooks(db: Db, c: Pick<BookConnection, "id" | "sellerId">, bills: BookBill[], at: Date): Promise<BooksResult | null> {
+export async function saveBooks(db: Db, c: Pick<BookConnection, "id" | "secret">, bills: BookBill[], at: Date): Promise<BooksResult | null> {
   const now = (await db.query<BookConnection>(
     `update book_connections set snapshot = $2, snapshot_at = $3, tried_at = $3, problem = null, reads = reads + 1
-      where id = $1 and paused_at is null returning ${COLUMNS}`, [c.id, JSON.stringify(bills), at])).rows[0];
+      where id = $1 and paused_at is null and secret is not distinct from $4 returning ${COLUMNS}`, [c.id, JSON.stringify(bills), at, c.secret])).rows[0];
   if (!now) return null;
   return now.approvedAt ? take(db, read(now), `system:${now.source}`, at) : { added: 0, updated: 0, waiting: 0, leftOut: 0, review: true };
 }
@@ -245,13 +248,14 @@ async function take(db: Db, c: BookConnection, actor: string, at: Date): Promise
 }
 
 /** The owner has compared the first import with the books. From now on new bills and payments are taken by themselves. */
-export async function approveBooks(db: Db, sellerId: number, source: BookSource, actor: string, at: Date): Promise<BooksResult> {
+export async function approveBooks(db: Db, sellerId: number, source: BookSource, by: By, at: Date): Promise<BooksResult> {
   await db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by);
     const r = await tx.query("update book_connections set approved_at = $3 where seller_id = $1 and source = $2 and snapshot is not null and approved_at is null returning id", [sellerId, source, at]);
     if (!r.rows.length) throw new RuleError("There is no first import to approve.");
-    await audit(tx, sellerId, actor, "approved", source, at);
+    await audit(tx, sellerId, by.actor, "approved", source, at);
   });
-  return take(db, (await getBookConnection(db, sellerId, source))!, actor, at);
+  return take(db, (await getBookConnection(db, sellerId, source))!, by.actor, at);
 }
 
 export type BookChoice = "keep" | "use-books" | "mark-paid";
