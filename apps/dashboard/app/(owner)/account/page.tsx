@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { PhoneSettings } from "@/components/Phone";
 import { getLabels } from "@/lib/lang";
 import { ist } from "@/lib/format";
 import { getMe } from "@/lib/me";
@@ -34,7 +35,7 @@ async function changePin(fd: FormData) {
 }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
-  const [a, me, { t, say }, sp] = await Promise.all([ownerGet<Devices>("/api/owner/me/devices"), getMe(), getLabels(), searchParams]);
+  const [a, me, { t, say }, sp, alerts] = await Promise.all([ownerGet<Devices>("/api/owner/me/devices"), getMe(), getLabels(), searchParams, ownerGet<{ key: string | null; on: { from: number; to: number } | null }>("/api/owner/me/alerts")]);
   const now = Date.now();
   const ago = (iso: string) => {
     const min = Math.floor((now - Date.parse(iso)) / 60_000);
@@ -42,7 +43,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   };
   const name = (device: string) => (device === "Unknown device" ? t("Unknown device") : device);
   const devices = [...a.devices].sort((x, y) => Number(y.here) - Number(x.here));
-  const done = { device: t("Device signed out."), others: t("All your other devices are signed out."), pin: a.recoveryCode === null ? t("PIN changed. Your other devices are signed out.") : t("PIN changed. Your other devices are signed out, and your old recovery code and open invites have ended. Make a new code below, and check Team for anyone you do not know.") }[sp.done ?? ""];
+  const done = { device: t("Device signed out."), others: t("All your other devices are signed out."), pin: a.recoveryCode === null ? t("PIN changed. Your other devices are signed out.") : t("PIN changed. Your other devices are signed out, and your old recovery code and open invites have ended. Make a new code below, and check Team for anyone you do not know. If your books are connected, resume them in Settings, Your books.") }[sp.done ?? ""];
   const pin = { type: "password", inputMode: "numeric", required: true, minLength: 6, maxLength: 8, pattern: "[0-9]{6,8}", autoComplete: "new-password" } as const;
   return <>
     <div className="topbar"><div><h1>{t("Account and devices")}</h1><p className="sub">{t("Where you are signed in, and how to get back in if you cannot.")}</p></div></div>
@@ -59,6 +60,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     </li>)}</ul>
     <p className="hint">{devices.length > 1 && <>{t("The device stops working the next time it opens a page. Anyone who knows your PIN can sign in on it again.")} </>}{t("We do not record where a device is.")}</p>
     {devices.length > 2 && <form action={endOthers}><button className="ghost" type="submit">{t("Sign out all other devices")}</button></form>}
+
+    <PhoneSettings serverKey={alerts.key} on={alerts.on}/>
 
     <h2 className="account-head">{t("Change your PIN")}</h2>
     <p className="hint">{t("This signs out all your other devices. It does not affect anyone else in your team.")}{a.recoveryCode !== null && <> {t("Your recovery code and the invites you made stop working too.")}</>}</p>

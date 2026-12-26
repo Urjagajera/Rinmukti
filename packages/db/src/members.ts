@@ -2,7 +2,7 @@
 import type { Role } from "@rinmukti/core";
 import { checkNewPin } from "./accounts";
 import { appendAudit } from "./audit";
-import { endTallyKey } from "./books";
+import { holdBooks } from "./books";
 import { endCodesMadeBy } from "./buyerAccess";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
@@ -87,7 +87,7 @@ async function change(db: Db, sellerId: number, id: number, sql: string, params:
     await tx.query(
       `update invites set cancelled_at = $2 where created_by = $1 and used_at is null and cancelled_at is null`, [id, audit.at]);
     await endCodesMadeBy(tx, sellerId, id, audit.at);
-    if (m.role === "OWNER") await endTallyKey(tx, sellerId);
+    if (m.role === "OWNER") await holdBooks(tx, sellerId, audit.at);
     await appendAudit(tx, { actor: audit.by.actor, action: audit.action, entityType: "member", entityId: id, payload: audit.payload(m), at: audit.at });
   });
 }
@@ -118,7 +118,7 @@ export async function changeOwnerPin(db: Db, sellerId: number, current: string, 
     await tx.query("update sellers set owner_pin_hash = $2, recovery_hash = null, session_version = session_version + 1 where id = $1", [sellerId, hashPin(next)]);
     const invites = await tx.query("update invites set cancelled_at = $2 where seller_id = $1 and created_by = 0 and used_at is null and cancelled_at is null returning id", [sellerId, at]);
     await endCodesMadeBy(tx, sellerId, 0, at);
-    await endTallyKey(tx, sellerId);
+    await holdBooks(tx, sellerId, at);
     await appendAudit(tx, { actor: by.actor, action: "owner.own_pin", entityType: "seller", entityId: sellerId, payload: { invitesEnded: invites.rows.length }, at });
   });
   return true;

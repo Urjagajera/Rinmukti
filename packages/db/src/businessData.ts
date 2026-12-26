@@ -62,6 +62,8 @@ export const OWNED: Owned[] = [
   { table: "cash_outgoings", file: "planned-payments", where: ownSeller },
   { table: "email_stops", file: "addresses-not-emailed", where: ownSeller },
   { table: "invites", because: "invite codes", where: ownSeller },
+  { table: "alert_sent", because: "which alerts each phone already had", where: "device_id in (select d.id from alert_devices d join sign_ins s on s.id = d.sign_in_id where s.seller_id = $1)" },
+  { table: "alert_devices", because: "the phones that get alerts", where: "sign_in_id in (select id from sign_ins where seller_id = $1)" },
   { table: "sign_ins", because: "devices that are signed in", where: ownSeller },
   { table: "plan_events", file: "plan-charges", where: ownSeller },
   { table: "seller_plans", file: "plan-and-limits", where: ownSeller },

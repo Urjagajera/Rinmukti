@@ -1,14 +1,15 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Hono } from "hono";
-import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
+import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, sendAlerts, type AlertSender, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
 import type { TwilioVoice } from "./twilioVoice";
 
-export type Job = "briefings" | "reminders" | "books";
+export type Job = "briefings" | "reminders" | "books" | "alerts";
 type State = "ok" | "busy" | "waiting" | "failed" | "off";
 type Worker = (at: Date, renew: () => Promise<void>) => Promise<number>;
 
 /** How often to look for books that are due. Each business's are read every few hours, see books.ts. */
 const BOOKS_MINUTES = 15;
+const ALERTS_MINUTES = 5;
 
 // Use the database clock across replicas. Never keep a connection locked during a provider call.
 export async function runJob(db: Db, job: Job, minutes: number, work: Worker): Promise<State> {
@@ -48,7 +49,7 @@ export async function runJob(db: Db, job: Job, minutes: number, work: Worker): P
   }
 }
 
-export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender, gateway?: PaymentGateway, books?: (renew: () => Promise<void>) => Promise<number>) {
+export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | undefined, interval: number, reminders: boolean, email?: EmailSender, gateway?: PaymentGateway, books?: (renew: () => Promise<void>) => Promise<number>, alerts?: AlertSender) {
   const briefings = () => runJob(db, "briefings", 1, async (at, renew) =>
     (await runScheduledBriefings(db, at, renew)).failed);
   const reminderRun = () => runJob(db, "reminders", interval, async (at, renew) => {
@@ -65,6 +66,8 @@ export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | un
     const [briefingState, reminderState] = await Promise.all([
       briefings(), reminders && includeReminders ? reminderRun() : "off" as const,
     ]);
+    // Last, so an alert is about what the runs above left. One that cannot be sent never fails the others.
+    if (alerts) await runJob(db, "alerts", ALERTS_MINUTES, (at, renew) => sendAlerts(db, at, alerts, renew));
     const ok = briefingState !== "failed" && reminderState !== "failed";
     if (!ok) console.warn("Scheduled execution failed", { briefings: briefingState, reminders: reminderState });
     return { ok, briefings: briefingState, reminders: reminderState };

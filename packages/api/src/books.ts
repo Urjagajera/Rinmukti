@@ -11,7 +11,7 @@ import { z } from "zod";
 import { istDate, tallyBills, tallyRequest, zohoBills, type BookBill } from "@rinmukti/core";
 import {
   approveBooks, bookConnectionByKey, bookProblem, chooseBookAccount, connectBooks, disconnectBooks, dueBookConnections, getBookConnection, getBooks, pauseBooks,
-  practiceBooks, RuleError, saveBooks, settleDifference, type BookConnection, type BookProblem, type BooksResult, type Db, type PaymentGateway,
+  practiceBooks, RuleError, saveBooks, settleDifference, type BookConnection, type BookProblem, type BooksResult, type By, type Db, type PaymentGateway,
 } from "@rinmukti/db";
 
 const HOURS_BETWEEN_READS = 6;
@@ -203,7 +203,7 @@ const source = z.enum(["tally", "zoho", "practice"]);
 
 export function ownerBooks(app: Hono<any>, o: {
   db: Db; gateway: PaymentGateway; zoho?: ZohoBooks; now: () => Date; publicBaseUrl: string;
-  me: (c: Context<any>) => { sellerId: number; actor: string; signIn: string };
+  me: (c: Context<any>) => { sellerId: number; actor: string; signIn: string; by: By };
 }) {
   const { db, now, me, zoho } = o;
   const root = "/api/owner/books";
@@ -219,9 +219,9 @@ export function ownerBooks(app: Hono<any>, o: {
   /** A new key each time, so an old copy of the file stops working. */
   app.post(`${root}/tally`, async (c) => {
     const { company } = z.object({ company: z.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u) }).strict().parse(await c.req.json());
-    const { sellerId, actor } = me(c);
+    const { sellerId, by } = me(c);
     const key = randomBytes(32).toString("base64url");
-    await connectBooks(db, sellerId, "tally", { account: company, secret: digest(key) }, actor, now());
+    await connectBooks(db, sellerId, "tally", { account: company, secret: digest(key) }, by, now());
     return c.body(tallyHelper(company, `${o.publicBaseUrl.replace(/\/$/, "")}/books/tally`, key), 200, {
       "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="rinmukti-tally.cmd"', "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
   });
@@ -240,7 +240,7 @@ export function ownerBooks(app: Hono<any>, o: {
     const old = await getBookConnection(db, m.sellerId, "zoho");
     // Access given again for the same organization goes on where it stopped.
     const chosen = choices.length === 1 ? choices[0]! : choices.find((x) => x.id === old?.accountId);
-    await connectBooks(db, m.sellerId, "zoho", chosen ? { account: chosen.name, accountId: chosen.id, secret } : { account: null, choices, secret }, m.actor, now());
+    await connectBooks(db, m.sellerId, "zoho", chosen ? { account: chosen.name, accountId: chosen.id, secret } : { account: null, choices, secret }, m.by, now());
     return c.json({ ok: true });
   });
   app.post(`${root}/zoho/choose`, async (c) => {
@@ -252,7 +252,7 @@ export function ownerBooks(app: Hono<any>, o: {
   app.post(`${root}/practice`, async (c) => {
     const m = me(c);
     if (!(await demo(m.sellerId))) throw new RuleError("Practice books are only for the demo business.");
-    await connectBooks(db, m.sellerId, "practice", { account: "Practice books", secret: null }, m.actor, now());
+    await connectBooks(db, m.sellerId, "practice", { account: "Practice books", secret: null }, m.by, now());
     return c.json({ ok: true });
   });
 

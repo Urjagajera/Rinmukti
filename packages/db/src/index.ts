@@ -40,6 +40,7 @@ export * from "./ask";
 export * from "./briefing";
 export * from "./books";
 export * from "./plans";
+export * from "./alerts";
 export * from "./hold";
 export * from "./backup";
 export * from "./businessData";

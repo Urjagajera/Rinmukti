@@ -45,6 +45,8 @@ export async function endSignIns(db: Db, p: Person & { version: number }, which:
          and id ${one ? "=" : "<>"} $3 returning device`,
       [p.sellerId, p.memberId, one ? which.id : which.except, at, p.version])).rows;
     if (one && !ended.length) throw new NotFoundError("This device is already signed out.");
+    // Alerts outlast a sign-in that ran out, so "every other device" ends those too.
+    if (!one) await tx.query("delete from alert_devices where sign_in_id in (select id from sign_ins where seller_id = $1 and member_id = $2 and id <> $3)", [p.sellerId, p.memberId, which.except]);
     if (ended.length) {
       await appendAudit(tx, {
         actor, action: "session.ended", entityType: p.memberId ? "member" : "seller", entityId: p.memberId || p.sellerId,

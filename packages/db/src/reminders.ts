@@ -29,6 +29,7 @@ import { outreachHeld } from "./hold";
 import { loadSellerSettings } from "./loadSettings";
 import { rulesApproved } from "./setup";
 import { appendAudit } from "./audit";
+import { emailAllowed } from "./plans";
 import { canEmail, deliverEmails, emailsLeftToday, type EmailSender } from "./email";
 
 // ---------------------------------------------------------------------------------------------
@@ -274,7 +275,7 @@ export async function dispatchReminders(
         recentSends: recent.rows.map((r) => new Date(r.sent_at)),
       };
       // Email is the only channel that really delivers, so it wins whenever it can be used for this buyer.
-      const email = opts.email && (await canEmail(tx, sellerId, buyer.email, opts.email)) && (await emailsLeftToday(tx, sellerId, today, opts.email)) > 0 ? opts.email : null;
+      const email = opts.email && (await canEmail(tx, sellerId, buyer.email, opts.email)) && (await emailsLeftToday(tx, sellerId, today, opts.email)) > 0 && (await emailAllowed(tx, sellerId, today)) ? opts.email : null;
       const channel = email ? "EMAIL" : chooseChannel({ whatsappOptIn: buyer.whatsapp_opt_in, hasPhone: Boolean(buyer.phone), hasEmail: Boolean(buyer.email) });
       const decision = evaluateBuyerReminder(channel, now, ctx, policy);
 

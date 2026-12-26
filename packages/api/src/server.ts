@@ -15,6 +15,7 @@ import { createAskAi } from "./askAi";
 import { createEmailSender, emailConfig } from "./email";
 import { createMonitor, monitorSecret, operatorAlerts } from "./monitor";
 import { createScheduler } from "./scheduler";
+import { webPush } from "./push";
 import { createApp } from "./app";
 
 const envFile = loadDotEnv();
@@ -70,7 +71,8 @@ console.log(email ? "Email: Resend, for businesses that turn it on" : "Email: of
 const zohoSettings = zohoConfig(process.env);
 const zoho = zohoSettings && zohoBooks(zohoSettings, new TextEncoder().encode(secret));
 if (zoho && !process.env.AUTH_SECRET) console.warn("AUTH_SECRET is not set, so a Zoho Books connection stops working after a restart.");
-const jobs = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email, gateway, zoho && ((renew) => readDueBooks(db, zoho, new Date(), renew)));
+const alerts = webPush(new TextEncoder().encode(secret), publicBaseUrl.startsWith("https://") ? publicBaseUrl : "https://localhost");
+const jobs = createScheduler(db, publicBaseUrl, voice, intervalMinutes, reminders, email, gateway, zoho && ((renew) => readDueBooks(db, zoho, new Date(), renew)), alerts);
 const tick: typeof jobs = async (includeReminders) => {
   const result = await jobs(includeReminders);
   if (!timers) await watch(); // Cloud Run may sleep between requests, so the external tick also checks
@@ -81,7 +83,7 @@ const monitor = createMonitor(db, { env: process.env, gateway, interval: interva
 const watchSecret = monitorSecret(process.env);
 /** Kept apart from the jobs it watches: one that is stuck cannot stop it. */
 const watch = () => monitor().catch(() => console.error("Monitoring could not finish. Check the database connection."));
-const app = createApp({ monitor: watchSecret ? { secret: watchSecret, run: monitor } : undefined, db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, zoho, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const app = createApp({ monitor: watchSecret ? { secret: watchSecret, run: monitor } : undefined, db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, zoho, alerts, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.
 const firstReminder = Date.now() + intervalMinutes * 60_000;

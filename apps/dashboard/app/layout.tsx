@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import { getLabels } from "@/lib/lang";
@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   title: "Rinmukti",
   description: "Smart collections for small businesses: know who will pay late, remind them, get paid by UPI",
 };
+
+export const viewport: Viewport = { themeColor: "#00796b" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Light unless the person chose dark with the theme toggle (the operating-system setting is not followed).

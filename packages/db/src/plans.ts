@@ -32,10 +32,10 @@ const NOT_ANSWERED = "coalesce(v.reason, '') in ('Twilio · busy', 'Twilio · fa
 const CALLS = `select count(*) filter (where v.state = 'closed' and not ${NOT_ANSWERED})::int as used, count(*) filter (where v.state = 'dialing')::int as reserved,
     count(*) filter (where v.state = 'closed' and ${NOT_ANSWERED})::int as free
   from voice_calls v join invoices i on i.id = v.invoice_id where i.seller_id = $1 and v.delivery = 'twilio' and ${month("v.attempted_at")}`;
+// Codes a buyer asks for are not counted: a buyer must not be able to use up the business's reminders. They have their own daily limits.
 const EMAILS = `select count(*) filter (where state in ('submitted', 'delivered', 'bounced', 'complained', 'unknown'))::int as used,
     count(*) filter (where state = 'sending')::int as reserved, count(*) filter (where state in ('failed', 'cancelled'))::int as free
-  from (select delivery::text as state from reminder_messages where seller_id = $1 and delivery <> 'simulated' and ${month("sent_at")}
-        union all select 'submitted' from buyer_access where seller_id = $1 and sent_by = 'email' and ${month("created_at")}) x`;
+  from (select delivery::text as state from reminder_messages where seller_id = $1 and delivery <> 'simulated' and ${month("sent_at")}) x`;
 const units = async (db: Db, sql: string, sellerId: number, today: string) => (await db.query<Units>(sql, [sellerId, today])).rows[0]!;
 
 const allowed = (row: Row, today: string, kind: "calls" | "emails") =>
@@ -52,7 +52,7 @@ export async function callAllowed(tx: Db, sellerId: number, now: Date): Promise<
   const u = await units(tx, CALLS, sellerId, today);
   return u.used + u.reserved < allowed(row, today, "calls") ? "ok" : "used";
 }
-/** The same for emails. The caller holds the business's email lock. */
+/** The same for reminder emails. The caller holds the business's email lock. */
 export async function emailAllowed(tx: Db, sellerId: number, today: string): Promise<boolean> {
   const u = await units(tx, EMAILS, sellerId, today);
   return u.used + u.reserved < allowed(await read(tx, sellerId), today, "emails");

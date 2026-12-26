@@ -7,7 +7,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 - **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [The Today line](#m19-the-today-line-our-own-design)
 - **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
-- **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
+- **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
 - **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts)
 
 ## Payments: paid only when the gateway confirms
@@ -743,7 +743,7 @@ The calculation is `packages/core/src/statement.ts`, the reading `packages/db/sr
 
 One source can be connected at a time. It can be paused or disconnected at any time, and the bills stay.
 
-**How secrets are kept.** The Zoho access is encrypted in the database with a key made from `AUTH_SECRET`. The Tally helper has its own key, stored only as a hash. Downloading a new helper file stops the old one, and so does a change to an owner's PIN or role. Neither is in the owner's data download.
+**How secrets are kept.** The Zoho access is encrypted in the database with a key made from `AUTH_SECRET`. The Tally helper has its own key, stored only as a hash. Downloading a new helper file stops the old one. When an owner's PIN or role changes, or the account is recovered, the helper file stops and Zoho reading is paused until an owner resumes it. Neither is in the owner's data download.
 
 **Zoho setup (operator).** Create a server-based client in the Zoho API console, add `https://<dashboard>/settings/books/zoho` as the redirect address, and set `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REDIRECT_URI` and `ZOHO_REGION`. Without them the page says "Not available on this server yet."
 
@@ -785,7 +785,7 @@ The code is `packages/db/src/backup.ts`, `businessData.ts` and `hold.ts`, and `p
 **Settings → Plan and usage** answers two questions: what will this cost me, and can I stop it?
 
 - **Next charge.** Every real business is on the free pilot, so this says None. No payment company is connected for Rinmukti's own fees, and no code path can take money from an owner.
-- **This month.** Real phone calls and real emails, counted from the calls and messages themselves. A call on its way holds a place. A busy, unanswered or failed one gives it back. If the result never arrives it is counted, because the buyer may have been reached. Practice calls and messages do not count.
+- **This month.** Real phone calls and real emails, counted from the calls and messages themselves. A call on its way holds a place. A busy, unanswered or failed one gives it back. If the result never arrives it is counted, because the buyer may have been reached. Practice calls and messages do not count, and neither do the codes buyers ask for, which have their own daily limits.
 - **Limits.** An owner can switch real calls off, or set a lower monthly limit for calls and emails. When a limit is reached, calls and emails stop. There is never a charge for going over. Two runs at the same moment cannot both take the last place.
 - **Plans.** Three planned plans with prices, clearly marked as not on sale. **The prices and allowances are our proposal and have not been checked with pilot owners.** Only the demo business can practise choosing one, and it plays the payment company itself: the payment goes through, or it fails.
 
@@ -815,6 +815,23 @@ This is separate from the server's own spending limits in [M31](#m31-provider-co
 **Known limits.** A first-time user has not tried these pages yet. A native speaker has not checked the Hindi and Gujarati.
 
 The sample is `apps/dashboard/lib/sample.ts`, the text `lib/i18nPublic.ts` and the pages `app/(public)/`. Run `npm test -- publicPages dashboardLabels`.
+
+## M66 On your phone
+
+Rinmukti can sit on the home screen of a phone or computer and open like an app. There is nothing to download from an app store, and the browser version keeps working. Both are set up under **Account and devices**.
+
+**Without a connection.** A page that is already open says how old it is, and nothing can be saved until the connection is back. Any other page shows a plain "No connection" screen in three languages. Nothing is kept to send later, so a payment, a reminder or a balance is saved now or not at all. After more than five minutes in the background, an open page gets fresh figures when it is looked at again. The only file kept on the device is that "No connection" screen: no bills, answers from the API or receipts.
+
+**Alerts.** Each person can turn on alerts for their own browser and choose the hours, 9:00 to 19:00 in India at first. An alert comes when a bill falls due or turns late, a buyer reports a problem or someone asks for a call back.
+
+- The alert is empty when it leaves our server. The phone adds one fixed sentence, "Something needs your attention", so a locked screen or the company that carries the alert never shows a name or an amount.
+- Opening it checks the sign-in again. One new matter opens its own page, and several open the notifications list.
+- Each matter alerts once. Several new matters give one alert. The scheduler looks every 5 minutes.
+- Signing out, ending the device, a new PIN, a new role or being removed from the team stops alerts at once. Someone else signing in on the same browser ends them too. They go on when a day's sign-in simply runs out, and stop by themselves 30 days after that.
+
+**Operator.** Nothing to set up. The keys come from `AUTH_SECRET`, so a new `AUTH_SECRET` means people turn alerts on again. Only Google, Apple, Mozilla and Microsoft alert addresses are ever contacted.
+
+**Tested with.** Chrome on a Mac: install check, a real alert through Google's service, lost connection, reconnection and a new sign-in. **Not yet tried on a real Android phone or iPhone.** On an iPhone, alerts work only after Rinmukti is added to the home screen.
 
 ## M67 Languages and accessibility
 

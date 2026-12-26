@@ -54,6 +54,7 @@ import {
   searchOwner,
   getBuyerProfile,
   addMember,
+  getAlerts, keepAlerts, lastAlert, saveAlerts, stopAlerts, type AlertSender,
   agreePlan, getUsage, practiceCharge, setUsageLimits,
   changeOwnPin,
   changeOwnerPin,
@@ -236,6 +237,7 @@ export function registerOwnerRoutes(
     email?: EmailSender;
     voice?: TwilioVoice;
     zoho?: ZohoBooks;
+    alerts?: AlertSender;
     askAi?: AskAi;
     authSecret: Uint8Array;
     tokenTtl?: string;
@@ -663,6 +665,25 @@ export function registerOwnerRoutes(
   o.post("/api/owner/me/devices/:id/end", async (c) => c.json({ ended: await endSignIns(db, self(c), { id: z.uuid().parse(c.req.param("id")) }, actor(c.get("owner")), now()) }));
   o.post("/api/owner/me/signout", async (c) => c.json({ ended: await endSignIns(db, self(c), { id: c.get("signIn") }, actor(c.get("owner")), now()) }));
 
+  /** Alerts on this browser (M66). Each person decides for themselves. */
+  const endpoint = z.string().max(1000).refine((v) => opts.alerts?.allows(v));
+  o.get("/api/owner/me/alerts", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ key: opts.alerts?.key ?? null, on: await getAlerts(db, c.get("signIn")) });
+  });
+  o.post("/api/owner/me/alerts", bodyLimit({ maxSize: 2048 }), async (c) => {
+    const body = z.object({ endpoint, from: z.number().int().min(0).max(23), to: z.number().int().min(1).max(24) }).strict().refine((b) => b.from < b.to).parse(await c.req.json());
+    await saveAlerts(db, self(c), c.get("signIn"), body, now());
+    return c.json({ ok: true });
+  });
+  o.post("/api/owner/me/alerts/keep", bodyLimit({ maxSize: 2048 }), async (c) =>
+    c.json({ on: await keepAlerts(db, self(c), c.get("signIn"), z.object({ endpoint }).strict().parse(await c.req.json()).endpoint) }));
+  o.post("/api/owner/me/alerts/stop", async (c) => { await stopAlerts(db, c.get("signIn")); return c.json({ ok: true }); });
+  o.get("/api/owner/notices/latest", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ items: await lastAlert(db, self(c), c.get("signIn"), now()) });
+  });
+
   /** The team (M49). The owner who registered is shown first and cannot be changed or removed here. */
   o.get("/api/owner/team", async (c) => {
     const me = c.get("owner");
@@ -1005,5 +1026,5 @@ export function registerOwnerRoutes(
   });
 
   // M61: Tally and Zoho Books.
-  ownerBooks(o, { db, gateway: opts.gateway, zoho: opts.zoho, now, publicBaseUrl: opts.publicBaseUrl, me: (c) => ({ sellerId: c.get("owner").sellerId, actor: actor(c.get("owner")), signIn: c.get("signIn") }) });
+  ownerBooks(o, { db, gateway: opts.gateway, zoho: opts.zoho, now, publicBaseUrl: opts.publicBaseUrl, me: (c) => ({ sellerId: c.get("owner").sellerId, actor: actor(c.get("owner")), signIn: c.get("signIn"), by: by(c) }) });
 }

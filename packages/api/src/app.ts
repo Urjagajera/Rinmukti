@@ -29,6 +29,7 @@ import {
   simulateMockPayment,
   readStopLink,
   stopRemindersByLink,
+  type AlertSender,
   type EmailSender,
   type Db,
   type PaymentGateway,
@@ -57,6 +58,8 @@ export interface ApiOptions {
   voice?: TwilioVoice;
   /** Reads Zoho Books for businesses that connected it. */
   zoho?: ZohoBooks;
+  /** Phone alerts for people who turned them on. */
+  alerts?: AlertSender;
   /** Sends reminders by email for businesses that turned it on. */
   email?: EmailSender;
   emailWebhookSecret?: string;
@@ -85,7 +88,7 @@ export function createApp(opts: ApiOptions) {
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
   if (opts.emailWebhookSecret) registerEmailReports(app, db, opts.emailWebhookSecret, now);
-  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, zoho: opts.zoho, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, zoho: opts.zoho, alerts: opts.alerts, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

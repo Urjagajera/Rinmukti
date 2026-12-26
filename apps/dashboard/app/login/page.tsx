@@ -3,7 +3,7 @@ import { SignInShell } from "@/components/SignInShell";
 import { redirect } from "next/navigation";
 import { API_URL } from "@/lib/api";
 import { getLabels } from "@/lib/lang";
-import { browser, startSession } from "@/lib/session";
+import { afterSignIn, browser, startSession } from "@/lib/session";
 
 async function signIn(formData: FormData) {
   "use server";
@@ -26,7 +26,7 @@ async function signIn(formData: FormData) {
   if (!res.ok) redirect("/login?error=invalid");
   const { token } = (await res.json()) as { token: string };
   await startSession(token);
-  redirect("/");
+  redirect(await afterSignIn());
 }
 
 export default async function OwnerLoginPage({ searchParams }: { searchParams: Promise<{ error?: string; expired?: string }> }) {

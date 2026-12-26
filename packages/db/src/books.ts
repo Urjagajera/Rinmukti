@@ -13,6 +13,7 @@ import { NotFoundError, RuleError } from "./errors";
 import { importInvoices, resolveBuyers, type ResolvedRow } from "./invoiceImport";
 import { loadSellerSettings } from "./loadSettings";
 import { lockBusiness } from "./lockBusiness";
+import { lockTeam, type By } from "./members";
 import { correctBill } from "./ownerBills";
 import type { PaymentGateway } from "./payments";
 
@@ -51,9 +52,10 @@ const audit = (tx: Db, sellerId: number, actor: string, action: string, source: 
 /** Connects, or gives an existing connection new access. A different company in the books starts again with a first check. */
 export async function connectBooks(
   db: Db, sellerId: number, source: BookSource,
-  to: { account: string | null; accountId?: string | null; choices?: BookConnection["choices"]; secret: string | null }, actor: string, at: Date,
+  to: { account: string | null; accountId?: string | null; choices?: BookConnection["choices"]; secret: string | null }, by: By, at: Date,
 ) {
   await db.transaction(async (tx) => {
+    await lockTeam(tx, sellerId, by); // a sign-in that ended a moment ago cannot leave a connection behind
     await lockBusiness(tx, sellerId);
     const other = (await tx.query<{ source: BookSource }>("select source from book_connections where seller_id = $1 and source <> $2", [sellerId, source])).rows[0];
     if (other) throw new RuleError(`Disconnect ${BOOK_NAMES[other.source]} first. Bills come from one place, so nothing is counted twice.`);
@@ -64,7 +66,7 @@ export async function connectBooks(
       `insert into book_connections (seller_id, source, account, account_id, choices, secret, created_at) values ($1, $2, $3, $4, $5, $6, $7)
        on conflict (seller_id, source) do update set secret = excluded.secret, choices = excluded.choices, problem = null, tried_at = null`,
       [sellerId, source, to.account, to.accountId ?? null, to.choices ? JSON.stringify(to.choices) : null, to.secret, at]);
-    await audit(tx, sellerId, actor, "connected", source, at, { account: to.account });
+    await audit(tx, sellerId, by.actor, "connected", source, at, { account: to.account });
   });
 }
 
@@ -97,9 +99,14 @@ export async function disconnectBooks(db: Db, sellerId: number, source: BookSour
   });
 }
 
-/** The key in the Tally helper file stops, because whoever could make one has lost access or changed their PIN. */
-export const endTallyKey = (tx: Db, sellerId: number) =>
-  tx.query("update book_connections set secret = null, problem = 'access' where seller_id = $1 and source = 'tally'", [sellerId]);
+/**
+ * Whoever could connect the books has lost access or changed their PIN, so they may have connected books of their own.
+ * The Tally helper's key stops, and Zoho Books is not read until an owner has looked and pressed Resume.
+ */
+export async function holdBooks(tx: Db, sellerId: number, at: Date) {
+  await tx.query("update book_connections set secret = null, problem = 'access' where seller_id = $1 and source = 'tally'", [sellerId]);
+  await tx.query("update book_connections set paused_at = coalesce(paused_at, $2) where seller_id = $1 and source = 'zoho'", [sellerId, at]);
+}
 
 /** A read that did not work. What was read before stays in use. */
 export async function bookProblem(db: Db, connectionId: number, problem: BookProblem, at: Date) {

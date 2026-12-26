@@ -59,7 +59,7 @@ export default async function UsagePageView({ searchParams }: { searchParams: Pr
         <li>{t("{calls} calls and {emails} emails are on their way. They hold a place until the result is known.", { calls: count(u.calls.reserved), emails: count(u.emails.reserved) })}</li>
         <li>{t("{calls} calls were busy, not answered or failed, and {emails} emails were not sent. These are not counted.", { calls: count(u.calls.free), emails: count(u.emails.free) })}</li>
         <li>{t("If a result never arrives, it is counted, because the buyer may have been reached.")}</li>
-        <li>{t("Codes emailed to buyers count as emails. Practice calls and practice messages do not count.")}</li></ul></details>
+        <li>{t("Codes that buyers ask for, practice calls and practice messages do not count.")}</li></ul></details>
     </section>
 
     <Only may="rulesWrite"><section className="card" style={{ marginTop: 16 }}>

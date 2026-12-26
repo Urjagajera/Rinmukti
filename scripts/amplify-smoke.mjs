@@ -54,6 +54,11 @@ try {
       if (!intro.ok || new URL(intro.url).pathname !== "/welcome") throw new Error("A signed-out visitor did not reach the introduction");
       const signedIn = await fetch("http://" + endpoint + "/", { redirect: "manual", headers: { cookie: "rmk_owner=x" }, signal: AbortSignal.timeout(8000) });
       if (signedIn.headers.get("location")?.includes("/welcome")) throw new Error("A signed-in owner was sent to the introduction");
+      for (const file of ["/sw.js", "/offline.html", "/manifest.webmanifest", "/icons/192.png"]) {
+        const path = [join(output, "static", file), join(output, "compute/default/apps/dashboard/public", file)].find(existsSync);
+        const res = path ? null : await fetch("http://" + endpoint + file, { redirect: "manual", signal: AbortSignal.timeout(8000) });
+        if (!path && !res.ok) throw new Error("Missing for the home screen version: " + file);
+      }
       console.log("Amplify adapter, public API configuration, login page and introduction passed.");
     } finally {
       serverProcess.kill();

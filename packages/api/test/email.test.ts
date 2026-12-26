@@ -146,7 +146,7 @@ it("drops a waiting email when a bill is paid or the buyer stops, and replans wh
   expect(sent).toHaveLength(2);
   expect(sent[1]!.key).not.toBe(sent[0]!.key);
   expect(sent[1]!.body.text).toContain("A2");
-  expect(sent[1]!.body.text).not.toContain("A1");
+  expect(sent[1]!.body.text).not.toContain("Invoice A1");
 });
 
 it("records signed delivery reports in any order, and refuses unsigned or old ones", async () => {

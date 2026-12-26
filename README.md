@@ -17,7 +17,7 @@ Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: 
 | **Offer convenient digital payment** | Every reminder has one link. The buyer opens it on a phone without an account, then pays all or some bills, promises a date, asks for installments or reports a problem. |
 | **Shorten the cash cycle** | Shows days to get paid before and since reminders, what came before each payment, and whether cash will run short if buyers pay late. |
 
-It also has setup for a new business, imports from Excel, CSV, Tally and scanned bills, a read-only link to Tally or Zoho Books (not yet tried with real bills), team roles and invites, bank statement matching, statements for the accountant, and backup and download of all records. [How each part works](docs/features.md).
+It also has setup for a new business, imports from Excel, CSV, Tally and scanned bills, a read-only link to Tally or Zoho Books (not yet tried with real bills), team roles and invites, bank statement matching, statements for the accountant, a phone home-screen version with private alerts, and backup and download of all records. [How each part works](docs/features.md).
 
 ## Take a look
 

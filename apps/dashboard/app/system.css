@@ -583,3 +583,7 @@ button.ghost.danger { color:var(--critical-text); border-color:var(--critical-te
 .usage-limits .tick input { width:20px; height:20px; margin:0 }
 .plans { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)) }
 .plans h3 { margin-top:0 }
+
+/* M66: phone */
+.offline { position:sticky; top:78px; z-index:5; margin-bottom:16px }
+.alert-form select { display:block; margin-top:4px; min-height:42px }
