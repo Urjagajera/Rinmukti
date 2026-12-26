@@ -1679,6 +1679,8 @@ const ROWS = [
   ["Turn on alerts", "सूचनाएँ चालू करें", "સૂચનાઓ ચાલુ કરો"],
   ["Times are in India. Signing out stops alerts here, and so does a new PIN or role.", "समय भारत का है। साइन आउट करने पर यहाँ सूचनाएँ बंद हो जाती हैं, और नया PIN या भूमिका मिलने पर भी।", "સમય ભારતનો છે. સાઇન આઉટ કરવાથી અહીં સૂચનાઓ બંધ થાય છે, અને નવો PIN કે ભૂમિકા મળે ત્યારે પણ."],
   ["This browser's alerts are not supported.", "इस ब्राउज़र की सूचनाएँ नहीं चल सकतीं।", "આ બ્રાઉઝરની સૂચનાઓ ચાલી શકતી નથી."],
+  // Zoho without invoices (M61)
+  ["Zoho Books has no issued invoices for this organization. Drafts are not read. Nothing was changed.", "Zoho Books में इस संगठन का कोई जारी बिल नहीं है। ड्राफ़्ट नहीं पढ़े जाते। कुछ नहीं बदला गया।", "Zoho Books માં આ સંસ્થાનું કોઈ જારી કરેલું બિલ નથી. ડ્રાફ્ટ વંચાતા નથી. કંઈ બદલાયું નથી."],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];
