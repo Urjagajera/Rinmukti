@@ -18,7 +18,7 @@ const TABLE: Record<Permission, string[]> = {
   // The briefing contains the cash outlook.
   cashRead: ["GET /cash", "GET /briefing"],
   cashWrite: ["POST /cash/balance", "POST /cash/outgoings", "POST /cash/outgoings/:id/paid", "POST /cash/outgoings/:id/remove", "POST /briefing/generate"],
-  creditRead: ["GET /credit"],
+  creditRead: ["GET /credit", "GET /credit/:code/order"],
   creditWrite: ["POST /credit/:code"],
   rulesRead: ["GET /settings", "GET /integrations", "GET /setup", "GET /usage"],
   rulesWrite: ["POST /settings", "POST /setup", "POST /setup/preview", "POST /email", "POST /briefing/schedule", "POST /books/tally", "POST /books/zoho", "POST /books/zoho/finish", "POST /books/zoho/choose", "POST /books/practice", "POST /books/pause", "POST /books/disconnect", "POST /usage/limits", "POST /usage/plan", "POST /usage/practice"],

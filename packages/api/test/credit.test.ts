@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, it, expect } from "vitest";
-import { fromPglite, migrate, upsertSeller, setOwnerPin, mockGateway, verifyAuditLog, type Db } from "@rinmukti/db";
+import { fromPglite, getCashView, migrate, upsertSeller, setOwnerPin, mockGateway, verifyAuditLog, type Db } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import { createApp } from "../src";
 let db: Db, app: ReturnType<typeof createApp>, auth: string, foreign: string;
@@ -91,4 +91,33 @@ it("validates, persists and audits manual limits, including zero and reset", asy
   }
   expect((await db.query("select seq from audit_log where action='buyer.credit_limit'")).rows).toHaveLength(3);
   expect((await verifyAuditLog(db)).ok).toBe(true);
+});
+
+const order = async (query: Record<string, string>, as = auth, code = "TEST") => {
+  const r = await app.request(`/api/owner/credit/${code}/order?${new URLSearchParams(query)}`, { headers: as ? { authorization: as } : {} });
+  return { status: r.status, body: (await r.json()) as any };
+};
+const terms = { order: "1,00,000", advance: "₹80,000", advanceOn: "2026-12-20", cost: "60000", costOn: "2026-12-21", restOn: "2027-01-05" };
+
+it("previews an order against the credit limit and the owner's cash, and saves nothing", async () => {
+  await post("credit/TEST", { limitPaise: 2225000 }, auth); // 2,250 is owed already, so 20,000 is left
+  // The credit answer does not need a bank balance.
+  expect((await order(terms)).body).toMatchObject({ ready: false, reason: "no_balance" });
+  const seller = (await db.query<{ id: number }>("select id::int from sellers where code = $1", [DEMO_SELLER.code])).rows[0]!.id;
+  await db.query("insert into cash_balances (seller_id, balance, as_of) values ($1, 30000, '2026-12-17')", [seller]);
+  const everything = async () => JSON.stringify([(await db.query("select (select count(*) from audit_log) a, (select count(*) from invoices) i, (select count(*) from invoice_payments) p, (select credit_limit_paise from buyers where buyer_code = 'TEST') l")).rows, await getCashView(db, seller, "2026-12-17")]);
+  const before = await everything();
+
+  const good = (await order(terms)).body;
+  expect(good).toMatchObject({ ready: true, verdict: "fine", limit: { need: 8000000, over: 0 }, offer: { gap: 0 }, noOutgoings: true, oldBalance: null, slowest: null, lateOn: "2027-01-20" });
+  const none = (await order({ ...terms, advance: "", advanceOn: "" })).body;
+  expect(none).toMatchObject({ verdict: "ask", credit: { shortOn: "2026-12-21", paying: ["this order’s cost"] }, ask: { paise: 8000000, on: "2026-12-20", result: { gap: 0 } } });
+  expect((await order({ ...terms, advanceOn: "2026-12-28" })).body).toMatchObject({ verdict: "ask", limit: { over: 0 }, offer: { shortOn: "2026-12-21" }, ask: { on: "2026-12-20" } });
+
+  for (const bad of [{ order: "0" }, { order: "abc" }, { cost: "" }, { cost: "-1" }, { advance: "100001" }, { costOn: "2026-12-16" }, { restOn: "2027-04-17" }, { restOn: "2026-02-30" }, { advanceOn: "2027-01-06" }])
+    expect([bad, (await order({ ...terms, ...bad })).status]).toEqual([bad, 409]);
+  expect(await everything()).toBe(before);
+  // Nobody else's buyer, and nobody without a sign-in.
+  expect((await order(terms, foreign)).status).toBe(409);
+  expect((await order(terms, "")).status).toBe(401);
 });

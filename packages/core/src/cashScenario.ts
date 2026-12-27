@@ -51,6 +51,39 @@ export function buildCashWindow(
   return { today, until, startBalance, keepAtLeast, receipts, out: out.map((n) => n / 100) };
 }
 
+/** What one case of a comparison comes to, in paise. The plan, order and scenario comparisons all report this. */
+export interface CashOutcome {
+  /** First day the balance ends below what the owner keeps, and what they pay that day. */
+  shortOn: string | null;
+  paying: string[];
+  lowest: number;
+  lowestOn: string;
+  /** Missing to keep the reserve on the worst day. More than the shortfall below zero whenever a reserve is set. */
+  gap: number;
+  belowZero: number;
+  end: number;
+}
+
+/** Names of what the owner pays on one day. */
+export const payingOn = (outgoings: Outgoing[], date: string) => [...new Set(outgoings.filter((o) => outgoingDates(o, date, date).length > 0).map((o) => o.name))];
+
+/** The normal day-by-day projection of these bills and payments, and what it comes to. `missing` is per day, in paise, and negative while there is room. */
+export function cashOutcome(input: { today: string; startBalance: number; keepAtLeast: number; outgoings: Outgoing[]; bills: OpenBill[] }, days: number) {
+  const { expected: p } = compareCash(buildCashWindow(input.today, input.startBalance, input.keepAtLeast, input.bills, input.outgoings, days), 0, { kind: "all" });
+  const keep = Math.round(input.keepAtLeast * 100), lowest = Math.round(p.worst.balance * 100);
+  const outcome: CashOutcome = {
+    shortOn: p.first?.date ?? null, paying: p.first ? payingOn(input.outgoings, p.first.date) : [], lowest, lowestOn: p.worst.date,
+    gap: Math.max(0, keep - lowest), belowZero: Math.max(0, -lowest), end: Math.round(p.end * 100),
+  };
+  return { outcome, days: p.days.map((d) => ({ date: d.date, missing: keep - Math.round(d.balance * 100) })) };
+}
+
+/** Money from bills already sent that a projection counts on by a day, in paise. likelyLate: from buyers who often pay late. */
+export function countedBy(bills: OpenBill[], today: string, until: string) {
+  const sum = (rows: OpenBill[]) => rows.reduce((n, b) => { const on = believableDate(b, today); return on && on <= until ? n + Math.round(b.owed * 100) : n; }, 0);
+  return { total: sum(bills), likelyLate: sum(bills.filter((b) => b.band === "HIGH")) };
+}
+
 export type DelayScope = { kind: "all" | "high" } | { kind: "buyer"; code: string };
 
 /** Shift future inflows only. Day 1 is today in IST. Calculations use integer paise. */

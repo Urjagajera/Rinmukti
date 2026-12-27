@@ -6,7 +6,7 @@
  */
 import { addDays } from "./common";
 import type { Outgoing, OpenBill } from "./cashForecast";
-import { buildCashWindow, compareCash } from "./cashScenario";
+import { cashOutcome, countedBy, payingOn, type CashOutcome } from "./cashScenario";
 
 /** The furthest second payment that is compared. Later than this, too little of the cash is known. */
 export const PLAN_PREVIEW_DAYS = 90;
@@ -15,17 +15,7 @@ const LEAST = 100; // the installment minimum, ₹1
 export interface PlanPart { date: string; paise: number }
 export type Split = [PlanPart, PlanPart];
 
-export interface PlanCase {
-  /** First day the balance ends below what the owner keeps, and what they pay that day. */
-  shortOn: string | null;
-  paying: string[];
-  lowest: number;
-  lowestOn: string;
-  /** Missing to keep the reserve on the worst day. More than the shortfall below zero whenever a reserve is set. */
-  gap: number;
-  belowZero: number;
-  end: number;
-}
+export type PlanCase = CashOutcome;
 
 export interface PlanPreview {
   today: string;
@@ -70,22 +60,12 @@ export function previewPlan(input: {
   if (!bill) throw new RangeError("The bill is not open.");
   const rest = input.bills.filter((b) => b.invoiceId !== invoiceId);
   const keep = Math.round(keepAtLeast * 100);
-  const window = (bills: OpenBill[]) => buildCashWindow(today, input.startBalance, keepAtLeast, bills, outgoings, days);
-  const paying = (date: string) => [...new Set(outgoings.filter((o) => buildCashWindow(date, 0, 0, [], [o], 1).out[0]! > 0).map((o) => o.name))];
-
-  const project = (bills: OpenBill[]) => compareCash(window(bills), 0, { kind: "all" }).expected;
-  const judge = (p: ReturnType<typeof project>): PlanCase => {
-    const lowest = Math.round(p.worst.balance * 100);
-    return {
-      shortOn: p.first?.date ?? null, paying: p.first ? paying(p.first.date) : [], lowest, lowestOn: p.worst.date,
-      gap: Math.max(0, keep - lowest), belowZero: Math.max(0, -lowest), end: Math.round(p.end * 100),
-    };
-  };
-  const withParts = (parts: PlanPart[]) => judge(project([...rest,
-    ...parts.map((p): OpenBill => ({ ...bill, installment: true, promised: true, disputed: false, owed: p.paise / 100, expectedOn: p.date }))]));
+  const project = (bills: OpenBill[]) => cashOutcome({ ...input, bills }, days);
+  const withParts = (parts: PlanPart[]) => project([...rest,
+    ...parts.map((p): OpenBill => ({ ...bill, installment: true, promised: true, disputed: false, owed: p.paise / 100, expectedOn: p.date }))]).outcome;
 
   // Without this bill at all: what its two payments have to make up for.
-  const bare = project(rest).days.map((d) => ({ date: d.date, missing: keep - Math.round(d.balance * 100) }));
+  const bare = project(rest).days;
   const total = asked[0].paise + asked[1].paise;
   const worst = (from: string | null, before: string | null) => Math.max(0, ...bare.filter((d) => (!from || d.date >= from) && (!before || d.date < before)).map((d) => d.missing));
 
@@ -110,14 +90,12 @@ export function previewPlan(input: {
   const verdict = offer.gap === 0 ? "enough" : revised && revised.result.gap === 0 ? "ask"
     : worst(null, first) > 0 ? "before" : !possible ? "too_small" : worst(second, null) > total ? "after" : "more";
   const split = revised?.split ?? asked;
-  const counted = window(rest).receipts.filter((r) => r.date <= split[1].date);
-  const add = (rows: typeof counted) => rows.reduce((n, r) => n + Math.round(r.amount * 100), 0);
   return {
     today, until: addDays(today, days - 1), keep, asked,
-    unchanged: judge(project(input.bills)), offer, revised,
+    unchanged: project(input.bills).outcome, offer, revised,
     late: withParts([{ date: split[1].date, paise: total }]),
     verdict, need,
-    sameDay: split.map((p) => ({ date: p.date, paying: paying(p.date) })).filter((p) => p.paying.length),
-    others: { total: add(counted), likelyLate: add(counted.filter((r) => r.high)) },
+    sameDay: split.map((p) => ({ date: p.date, paying: payingOn(outgoings, p.date) })).filter((p) => p.paying.length),
+    others: countedBy(rest, today, split[1].date),
   };
 }

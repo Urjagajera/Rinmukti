@@ -25,7 +25,7 @@ import {
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
-  getPlanCash, listPlans, reviewPlan,
+  getOrderCash, getPlanCash, listPlans, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
@@ -755,6 +755,15 @@ export function registerOwnerRoutes(
   o.get("/api/owner/credit", async c => {
     const asOf = today();
     return c.json({ asOf, buyers: await buyerCredit(db, c.get("owner").sellerId, asOf) });
+  });
+  /** What a new order does to the credit limit and to cash. Needs both rights. */
+  o.get("/api/owner/credit/:code/order", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const me = c.get("owner");
+    if (!can(me.role, "cashRead")) return refuse(c);
+    const text = z.string().trim().max(22), date = z.string().max(10);
+    const q = z.object({ order: text, cost: text, costOn: date, restOn: date, advance: text.optional(), advanceOn: date.optional() }).parse(c.req.query());
+    return c.json(await getOrderCash(db, me.sellerId, buyerCode.parse(c.req.param("code")), today(), q));
   });
   o.post("/api/owner/credit/:code", async c => {
     const body = z.object({ limitPaise: z.number().int().nonnegative().max(99_999_999_999_999).nullable() }).parse(await c.req.json());

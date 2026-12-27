@@ -2,12 +2,16 @@
 import { useLabels } from "@/components/LabelsProvider";
 import { rich } from "@/lib/rich";
 import { useState, useTransition } from "react";
+import Form from "next/form";
 import Link from "next/link";
+import { useFormStatus } from "react-dom";
 import { orderPreview, parseCreditAmount, type CreditProfile } from "../../../../../packages/core/src/credit";
 import css from "./credit.module.css";
 
 type Buyer = CreditProfile & { name: string; code: string };
 export type Portfolio = { asOf: string; buyers: Buyer[] };
+/** An order that was checked, and the answer. */
+type Asked = { code: string; values: Record<string, string | undefined>; answer: React.ReactNode };
 type Save = (code: string, limit: number | null) => Promise<string>;
 const money = (n: number | null) =>
   n === null
@@ -15,7 +19,7 @@ const money = (n: number | null) =>
     : (n / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: n % 100 ? 2 : 0 });
 const score = (b: Buyer) => (b.score === null ? "Limited history" : `${b.score} / 100`);
 
-export default function Credit({ data, initial, save }: { data: Portfolio; initial?: string; save: Save }) {
+export default function Credit({ data, initial, save, mayCash, asked }: { data: Portfolio; initial?: string; save: Save; mayCash: boolean; asked?: Asked }) {
   const { t, say } = useLabels();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -55,14 +59,19 @@ export default function Credit({ data, initial, save }: { data: Portfolio; initi
             </button>))}
         </div>
       </aside>
-      {buyer ? (<Details key={buyer.code} b={buyer} save={save} />) : (<p>{t("No matching buyers. Try another name or filter.")}</p>)}
+      {buyer ? (<Details key={buyer.code} b={buyer} save={save} today={data.asOf} mayCash={mayCash} asked={asked?.code === buyer.code ? asked : undefined} />) : (<p>{t("No matching buyers. Try another name or filter.")}</p>)}
     </div>
   );
 }
 
-function Details({ b, save }: { b: Buyer; save: Save }) {
+function CheckButton() {
+  const { t } = useLabels(), { pending } = useFormStatus();
+  return <button type="submit" disabled={pending}>{pending ? t("Working…") : t("Check my cash too")}</button>;
+}
+
+function Details({ b, save, today, mayCash, asked }: { b: Buyer; save: Save; today: string; mayCash: boolean; asked?: Asked }) {
   const { t, say } = useLabels();
-  const [order, setOrder] = useState("");
+  const [order, setOrder] = useState(asked?.values.order ?? "");
   const [limit, setLimit] = useState(b.ownerLimit === null ? "" : String(b.ownerLimit / 100));
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
@@ -136,7 +145,10 @@ function Details({ b, save }: { b: Buyer; save: Save }) {
           </div>
         </div>
         {b.percent !== null && (<span className="hint">{t("Suggestion uses {percent}% of the median paid bill of {median}.", { percent: b.percent, median: money(b.median) })}</span>)}
+        <Form action="/credit" scroll={false} className={css.order}>
+        <input type="hidden" name="buyer" value={b.code} />
         <label>{t("New order value (₹)")}<input
+            name="order"
             inputMode="decimal"
             value={order}
             placeholder={t("e.g. {x}", { x: "5,00,000" })}
@@ -164,6 +176,19 @@ function Details({ b, save }: { b: Buyer; save: Save }) {
                 </>)}
             </div>) : order.trim() ? (<span role="alert">{t("Enter a positive amount with up to two decimals.")}</span>) : (<span className="hint">{t("Preview only. No order is placed and no message is sent.")}</span>)}
         </div>
+        {mayCash && preview && <>
+          <h3>{t("Can you afford to supply it?")}</h3>
+          <div className={css.terms}>
+            <label>{t("What the order costs you (₹)")}<input name="cost" inputMode="decimal" required maxLength={22} defaultValue={asked?.values.cost} placeholder={t("e.g. {x}", { x: "60,000" })} /></label>
+            <label>{t("You pay for it on")}<input name="costOn" type="date" required min={today} defaultValue={asked?.values.costOn} /></label>
+            <label>{t("The buyer pays the rest on")}<input name="restOn" type="date" required min={today} defaultValue={asked?.values.restOn} /></label>
+            <label>{t("Advance you have in mind (₹, optional)")}<input name="advance" inputMode="decimal" maxLength={22} defaultValue={asked?.values.advance} /></label>
+            <label>{t("The advance comes on (optional)")}<input name="advanceOn" type="date" min={today} defaultValue={asked?.values.advanceOn} /></label>
+          </div>
+          <CheckButton />
+        </>}
+        </Form>
+        <div aria-live="polite">{asked?.answer}</div>
         <details>
           <summary>{t("Set your own credit limit")}</summary>
           <p>{t("Overrides the suggestion for {name}. Enter 0 for advance only. This does not block orders.", { name: b.name })}</p>

@@ -62,6 +62,24 @@
 .stack input {
   margin-top: 4px;
 }
+.order {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.order > label,
+.order > div {
+  width: 100%;
+}
+.order h3 {
+  margin: 8px 0 0;
+}
+.terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
+  gap: 16px;
+  align-items: end;
+}
 .stack form .row {
   margin-top: 12px;
 }

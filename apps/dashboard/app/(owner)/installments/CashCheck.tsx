@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { getLabels } from "@/lib/lang";
+import { CashCells, money } from "@/components/CashCells";
 import { day } from "@/components/owner";
 import type { PlanCash } from "../../../../../packages/db/src/planCash";
 import type { PlanCase } from "../../../../../packages/core/src/planPreview";
-
-/** Paise, without ".00" on whole rupees. */
-const money = (n: number) => (n < 0 ? "−" : "") + "₹" + (Math.abs(n) / 100).toLocaleString("en-IN", { minimumFractionDigits: n % 100 ? 2 : 0 });
 
 /** M73: what this plan does to the owner's cash. Shown only to someone who may decide on plans and see cash. */
 export async function CashCheck({ id, d }: { id: number; d: PlanCash }) {
@@ -47,9 +45,7 @@ export async function CashCheck({ id, d }: { id: number; d: PlanCash }) {
 
     <div className="scroll-x" tabIndex={0} role="region" aria-label={t("Plans compared")}><table>
       <thead><tr><th scope="col">{t("Plan")}</th><th scope="col">{t("First payment")}</th><th scope="col">{t("Second payment")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{t("Missing to keep {keep}", { keep: money(d.keep) })}</th></tr></thead>
-      <tbody>{rows.map(([name, a, b, r]) => <tr key={name}><th scope="row">{name}</th>{a ? <><td>{a}</td><td>{b}</td></> : <td colSpan={2} className="hint">{t("As forecast now")}</td>}
-        <td className="num">{money(r.lowest)}<br /><span className="hint">{on(r.lowestOn)}</span></td>
-        <td className="num"><span className={`status ${r.gap ? "critical" : "good"}`}><span className="dot" aria-hidden />{r.gap ? money(r.gap) : t("Nothing")}</span></td></tr>)}</tbody>
+      <tbody>{rows.map(([name, a, b, r]) => <tr key={name}><th scope="row">{name}</th>{a ? <><td>{a}</td><td>{b}</td></> : <td colSpan={2} className="hint">{t("As forecast now")}</td>}<CashCells r={r} lang={lang}/></tr>)}</tbody>
     </table></div>
 
     <ul className="hint">

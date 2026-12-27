@@ -884,3 +884,23 @@ Run `npm test -- words dashboardLabels publicPages buyerLanguages`.
 **Known limits.** Two payments only, with the second within 90 days. Three or four payments are checked by hand. It relies on the balance and payments you entered, and says so when the balance is old or no payments are recorded. Other buyers are counted on the dates we expect them to pay, and the page says how much of that is from buyers likely to pay late. Balances are at the end of the day, so it warns when money and a payment fall on the same day. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
 
 The calculation is `packages/core/src/planPreview.ts`. Run `npm test -- planPreview installments`.
+
+## M78 Can I take this order?
+
+A buyer who already owes you money wants another delivery. **Insights, Buyer credit, Check a new order** answers two questions that are easy to mix up: does the order fit the credit limit, and can you pay for the goods before the buyer pays you? No migration.
+
+**Example.** A buyer owes ₹1,80,000 and their limit is ₹2,00,000. They order goods for ₹1,00,000, which cost you ₹60,000 on Friday. You have ₹30,000 and want to keep ₹10,000. The limit needs an advance of ₹80,000. Your cash needs only ₹40,000, but by Thursday. The page says to ask for ₹80,000 by Thursday, and that the other ₹20,000 can wait.
+
+1. Choose the buyer and type the order's value. The advance for the credit limit appears at once, as before.
+2. Fill in what the order costs you, when you pay for it, and when the buyer pays the rest. You can add an advance you have in mind.
+3. **Check my cash too** compares no order, all of it on credit, your terms, a suggestion that works, and the rest arriving late.
+
+**How the suggestion is worked out.** The order's cost is added to the normal cash forecast. The largest amount missing before the rest is due is the advance your cash needs. The larger of that and the limit's advance is suggested, on the day before you would run short if that is sooner than your date. It is shown only if it keeps your reserve on every day compared. If no advance can do that, the page says why.
+
+- **Late means late for this buyer.** The late case uses the slowest of their last six paid bills. Without a late one it uses 15 days, and says that this is only an example.
+- **Unknown is not zero.** Without a limit only the cash is checked. The cost is never guessed from the order's value. A buyer already over the limit stays over it even with full payment first, and the page says so.
+- **Nothing is saved or sent.** No order, payment or limit changes. It needs the right to see both credit and cash, so the Collections role does not see it.
+
+**Known limits.** One cost, one advance and one later payment, all within 90 days. It relies on the balance and payments you entered. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
+
+The calculation is `packages/core/src/orderCash.ts`. Run `npm test -- orderCash credit`.

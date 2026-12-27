@@ -1,7 +1,10 @@
 import { getLabels } from "@/lib/lang";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
+import { mayI } from "@/lib/me";
+import type { OrderCash } from "../../../../../packages/db/src/orderCash";
 import Credit, { type Portfolio } from "./Credit";
+import { OrderCheck } from "./OrderCheck";
 
 async function saveLimit(code: string, limitPaise: number | null) {
   "use server";
@@ -12,10 +15,16 @@ async function saveLimit(code: string, limitPaise: number | null) {
   return "";
 }
 
-export default async function CreditPage({ searchParams }: { searchParams: Promise<{ buyer?: string }> }) {
-  const { t } = await getLabels();
-  const { buyer } = await searchParams;
+export default async function CreditPage({ searchParams }: { searchParams: Promise<{ buyer?: string } & Record<string, string | undefined>> }) {
+  const { lang, t, say } = await getLabels();
+  const { buyer, ...asked } = await searchParams;
+  const mayCash = await mayI("cashRead");
   const data = await ownerGet<Portfolio>("/api/owner/credit");
+  // An order to check comes in the address, so it can be opened again and nothing has to be saved.
+  const complete = mayCash && buyer && asked.order && asked.cost && asked.costOn && asked.restOn;
+  const result = complete ? await ownerGet<OrderCash | { refused: string }>(`/api/owner/credit/${encodeURIComponent(buyer)}/order?${new URLSearchParams(
+    Object.entries({ order: asked.order!, cost: asked.cost!, costOn: asked.costOn!, restOn: asked.restOn!, advance: asked.advance ?? "", advanceOn: asked.advanceOn ?? "" }))}`, (refused) => ({ refused })) : null;
+  const answer = result && ("refused" in result ? <div role="alert" className="banner critical">{say(result.refused)}</div> : <OrderCheck d={result} lang={lang}/>);
   return (
     <>
       <div className="topbar">
@@ -24,7 +33,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
           <p className="sub">{t("Based on your own records through {asOf}. Only you decide whether to extend credit.", { asOf: data.asOf })}</p>
         </div>
       </div>
-      {data.buyers.length ? (<Credit data={data} initial={buyer} save={saveLimit} />) : (<div className="card">{t("Upload invoices to see buyer credit history.")}</div>)}
+      {data.buyers.length ? (<Credit data={data} initial={buyer} save={saveLimit} mayCash={mayCash} asked={buyer ? { code: buyer, values: asked, answer } : undefined} />) : (<div className="card">{t("Upload invoices to see buyer credit history.")}</div>)}
     </>
   );
 }

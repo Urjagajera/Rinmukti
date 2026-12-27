@@ -33,6 +33,7 @@ export * from "./cash";
 export * from "./voice";
 export * from "./installments";
 export * from "./planCash";
+export * from "./orderCash";
 export * from "./whatsapp";
 export * from "./disputes";
 export * from "./credit";

@@ -18,7 +18,7 @@ Claim a row by replacing **Open** with your handle and branch or draft PR. Chang
 | [M75](#m75) | Three-minute demo and release rehearsal | P0 | Script now. Use verified M73 and M74 results | 2–3 h | Open | Planned |
 | [M76](#m76) | Working capital and cost calculator | P1 | M12, M55. Independent of M73 | 3–5 h | Open | Planned |
 | [M77](#m77) | Buyer promise history and reliability | P1 | M16, M21. Share counts with M73 and M79 | 5–8 h | Open | Planned |
-| [M78](#m78) | Order acceptance simulator | P1 | M24, M25. Agree on cash inputs with M73 | 6–10 h | Open | Planned |
+| [M78](#m78) | Order acceptance simulator | P1 | M24, M25. Agree on cash inputs with M73 | 6–10 h | Heet / `new-look` | In review |
 | [M79](#m79) | Buyer relationship protection | P1 | M9, M16, M23, M57. Use M77 when available | 8–12 h | Open | Planned |
 | [M80](#m80) | Compare 30-day collection scenarios | P1 | M25, M55. Reuse M73 scenarios | 8–14 h | Open | Planned |
 | [M81](#m81) | Compare hybrid ML with current rules | P2 | M74 and sufficient eligible historical data | 3–5 days | Open | Conditional |
