@@ -6,7 +6,7 @@ Small businesses lose working capital to invoices that are paid late. Rinmukti r
 
 Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: *Smart collections for small businesses*.
 
-![Overview: money owed, money overdue, money received, days to get paid, and who to call today](docs/images/overview.png)
+![Today: money owed, money overdue, money received, days to get paid, and who to call today](docs/images/overview.png)
 
 ## What it does
 

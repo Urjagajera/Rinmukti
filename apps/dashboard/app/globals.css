@@ -4,7 +4,6 @@ body { font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 a { color: inherit; }
 small { font-size: 14px; }
 
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 3px solid var(--b1); outline-offset: 2px; }
 .panel :focus-visible { outline-color: var(--panel-text); }
 
@@ -69,7 +68,6 @@ tr:last-child td { border-bottom: 0; }
 .status.warning .dot { background: var(--warning); }
 .status.critical .dot { background: var(--critical); }
 
-.pill { display: inline-block; border: 1px solid var(--axis); border-radius: 12px; padding: 0 8px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 
 button, .button { font: inherit; border-radius: 12px; padding: 8px 16px; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink); cursor: pointer; font-weight: 600; }
 a.button { display: inline-block; text-decoration: none; }

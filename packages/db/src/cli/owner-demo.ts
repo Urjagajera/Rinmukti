@@ -58,7 +58,7 @@ try {
   if (!cash.balance && cash.outgoings.length === 0) {
     const actor = "demo";
     await addOutgoing(db, sellerId, { name: "Wages", amount: 120_000, firstDue: addDays(asOf, 5), repeats: "weekly" }, asOf, actor, at);
-    await addOutgoing(db, sellerId, { name: "Yarn supplier", amount: 1_800_000, firstDue: addDays(asOf, 7), repeats: "once" }, asOf, actor, at);
+    await addOutgoing(db, sellerId, { name: "Main supplier", amount: 1_800_000, firstDue: addDays(asOf, 7), repeats: "once" }, asOf, actor, at);
     await saveCashBalance(db, sellerId, 450_000, asOf, actor, at);
     const f = (await getCashView(db, sellerId, asOf)).forecast!;
     console.log(`Cash warning: ${f.level}${f.expected.shortOn ? `, short from ${f.expected.shortOn} by ${f.expected.gap}` : ""}`);

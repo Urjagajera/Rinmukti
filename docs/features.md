@@ -127,7 +127,7 @@ One picture answers the owner's first question: which money is late, and which i
 ## M18 Cash ahead: will I run short?
 The owner types the money in the bank and lists what they have to pay (once, weekly or monthly).
 - **Two cases, day by day:** buyers pay when their record or promise suggests; and the same, but buyers likely to be late
-  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the Overview page.
+  pay nothing. The first short day, the amount missing and a chart are shown, with a warning on the Today page.
 - **Whom to call:** the fewest, largest buyers whose due bills would cover the gap in time. Bills not yet due, disputed or
   already promised are not listed. If nothing is enough, the page says so.
 - **Not hopeful on purpose:** a late bill whose expected date has passed is not counted as coming in, and neither are
@@ -165,7 +165,7 @@ npm run dashboard         # terminal 2, then open http://localhost:3000/login an
 ```
 The owner signs in with the business code and a PIN (`/api/owner/*`).
 
-- **Overview:** the Today line (see M19), the cash warning, the calls for today, what buyers owe, likely to be late,
+- **Today:** whether cash will fall short, by how much, on which day and which buyers could close the gap. While it is short, the page looks for new payments every 15 seconds. Then the Today line (see M19), the calls for today, what buyers owe, likely to be late,
   received in the last 30 days (books entries and gateway-confirmed payments only), days to get paid (DSO), bills past
   the MSMED 45-day limit, and how the reminders did in the last 7 days.
 - **Bills:** unpaid bills ranked by late-payment risk with the reasons, filter by risk or buyer, expected pay date,
@@ -248,7 +248,7 @@ The API uses a local text classifier shared with Voice, plus explicit commands a
 Restart the API to apply the migration. Use the local TAPI demo with fictional documents.
 
 1. Open a buyer link from **Collections → Payments & reminders** in another tab. Choose **Report a problem**, select one invoice, give a reason and describe the issue. A WhatsApp dispute suggestion also points to this page. A chat classification alone does not place a hold.
-2. The owner sees the review count on **Overview**. Open **Collections → Disputes & delivery** to review the buyer's report. The affected bill is excluded from reminder messages, collection calls, new payment links and active promises. Other bills remain eligible.
+2. The owner sees the review count on **Today**. Open **Collections → Disputes & delivery** to review the buyer's report. The affected bill is excluded from reminder messages, collection calls, new payment links and active promises. Other bills remain eligible.
 3. Attach a delivery challan, signed acknowledgement, transport receipt or photo. The delivery records panel also accepts proof before a dispute exists. Upload PDF, JPEG or PNG within the configured upload limit (default 5 MB). Files are stored in the database and downloaded through authenticated owner routes. They are private to the business. File types are checked by header, without malware scanning.
 4. **Reply and keep paused** posts the latest update on the buyer page. **Resolve dispute** closes the review and releases any unpaid balance for normal follow-up. Refresh the original buyer page to see the response. Neither action changes the amount owed, issues a refund or marks a bill paid.
 
@@ -287,7 +287,7 @@ Generating a file does not contact the buyer, change collection status or file a
 
 ## M27 Ask Rinmukti
 
-Open **Overview → Ask Rinmukti** or **Workspace → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
+Open **Today → Ask Rinmukti** or **Workspace → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
 
 - **Who should I call?** shows up to five distinct buyers from Calls in oldest-task order. Each answer links to the specific task and shows that bill’s balance. Buyers without a phone or with an opt-out or voice stop are excluded. Disputed bills and active promises stay off the list. The owner must still check timing and consent.
 - **How much is overdue?** uses the full dashboard total, including overdue disputed and promised bills. It links to the five largest overdue buyer balances. Bills due today are excluded.
@@ -312,7 +312,7 @@ These are sample export layouts. To read bills straight from Tally or Zoho Books
 
 ## M29 Daily business briefing
 
-Restart the API to apply the briefing migration. Open **Overview → Daily briefing** or **Workspace → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
+Restart the API to apply the briefing migration. Open **Today → Daily briefing** or **Workspace → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
 
 - **Try it now.** Select **Save to mock outbox**, then expand the entry. A manual save uses today’s slot, even when automatic generation is off. Refresh after recording a payment to compare the live figures with the unchanged saved summary.
 - **Schedule it.** On a day without an entry, select **Generate daily**, choose a time in India and save the schedule. The default is off with 09:00 IST preselected. For a quick test, choose an earlier time today, wait one minute and refresh. Clear the checkbox and save to pause future runs.
@@ -458,7 +458,7 @@ The check uses anonymous GET requests only. It reads no project environment file
 
 ## M39 Owner dashboard redesign
 
-Sign in with a demo business. Overview links to outstanding bills, overdue buyers, payments and the cash cycle. Upload bills and Ask Rinmukti are available beside the date. Use the sidebar or mobile menu for all 17 destinations. Press Cmd+K or Ctrl+K to find a page by name. Use the moon or sun to change theme and the account menu to sign out.
+Sign in with a demo business. Today links to outstanding bills, overdue buyers, payments and the cash cycle. Upload bills and Ask Rinmukti are available beside the date. Use the sidebar or mobile menu for all 17 destinations. Press Cmd+K or Ctrl+K to find a page by name. Use the moon or sun to change theme and the account menu to sign out.
 
 The shared styles live in [system.css](../apps/dashboard/app/system.css) and [globals.css](../apps/dashboard/app/globals.css). Reuse the theme variables for text, surface, status and chart colors. Pair status colors with explicit text. Use the shared [Icon](../apps/dashboard/components/Icon.tsx) and label icon-only buttons. For responsive records give each table cell a data-label matching the column heading.
 
@@ -468,14 +468,14 @@ For review, open Bills and Buyers at 390px and check that amounts and actions fi
 
 Restart the API to apply the M44 and M46 migrations locally. A hosted database needs `npm run db:migrate` first. To try everything without touching the database in `.env`, use the `api-local` entry in `.claude/launch.json`. It runs on a separate local database with all providers simulated.
 
-- **Overview (M40).** Received compares the last 30 days with the 30 before, in rupees. With no older payment it says there is nothing to compare. **Overdue** opens exactly the bills in that total.
+- **Today (M40).** Received compares the last 30 days with the 30 before, in rupees. With no older payment it says there is nothing to compare. **Overdue** opens exactly the bills in that total.
 - **Search and filters (M41).** Press ⌘K or Ctrl+K to find buyers by name or code and bills by number, paid ones too. Bill numbers match with or without dashes and slashes. Filters on **Bills** combine, stay in the address and show the matching count and amount.
 - **Buyer page (M42).** Balance, credit warnings, unpaid bills and the latest 100 events, newest first.
 - **Add or correct a bill (M43).** **Bills → Add bill** works for buyers you already have. Sending the form twice saves one bill. Open a bill to correct its dates or total with a reason, which is audited. Money received cannot be edited. Settled, disputed, promised and planned bills are locked. Changing a total first cancels any payment link the buyer has open. If the gateway does not confirm, nothing changes.
 - **Notifications and calendar (M44).** Worked out from live records, so a paid bill leaves by itself. Each bill appears once. Dates are for India. Marking as read sends nothing.
 - **Connections (M45).** **Settings → Connections** shows Simulated, Not verified, Working, Off or Needs attention. Working needs a recorded event from the provider. Keys, phone numbers and addresses are never sent to the dashboard.
 - **Registration and recovery (M46).** **Register a business** creates an empty account with a 6 to 8 digit PIN and a recovery code shown once. The code allows one PIN reset within 15 minutes, which signs out every other device and the whole team ([M49](#m49-members-and-roles)). Existing businesses can make a code under **Settings → Recovery code**. Registration is off on hosted servers unless `ALLOW_REGISTRATION=on`. The Udyam number is not checked against the government register.
-- **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Overview, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. The other pages, score reasons and error messages followed in [M67](#m67-languages-and-accessibility). A fluent speaker should review the Hindi and Gujarati before release.
+- **Languages (M47).** English, Hindi and Gujarati for sign-in, registration, navigation, Today, Bills and Buyers. Labels are in `apps/dashboard/lib/i18n.ts`, one row each. The other pages, score reasons and error messages followed in [M67](#m67-languages-and-accessibility). A fluent speaker should review the Hindi and Gujarati before release.
 
 Run `npm test -- search buyersAndBills agenda accounts dashboardLabels` for these modules.
 
@@ -531,7 +531,7 @@ Open **Insights → Cash cycle**. It answers one question: are you being paid so
 
 - **Before and since reminders.** Average days from bill to payment, days after the due date and the share paid on time. An answer needs 30 days since the first reminder and at least 10 paid bills on each side. In the first weeks only the quickest buyers have paid, which looks like an improvement and is not one. Bills that are late and still unpaid are shown next to the averages, because the averages leave them out.
 - **Only real reminders count.** Simulated and failed ones do not start the comparison. The demo business is the exception, and its page says the data is made up.
-- **What came before each payment.** Each payment of the last 30 days is counted once, against the last thing on that bill before it: an opened link, a promise, your follow-up, a reminder, or nothing recorded. The total equals **Received** on the Overview. Payments from the books have no time of day, so anything on the same day is not counted as coming first. Before does not mean because of.
+- **What came before each payment.** Each payment of the last 30 days is counted once, against the last thing on that bill before it: an opened link, a promise, your follow-up, a reminder, or nothing recorded. The total equals **Received** on the Today. Payments from the books have no time of day, so anything on the same day is not counted as coming first. Before does not mean because of.
 - **New buyers.** A buyer with nothing paid yet now shows as **New buyer** instead of **On track**, because there is nothing to predict from. The On track filter still includes them.
 
 Run `npm test -- cashStory` for the cases worked by hand.
@@ -602,7 +602,7 @@ Run `npm test -- invites.test.ts`.
 
 ## M52 Role home pages and tour
 
-**Overview** now opens on what each role works with. Restart the API for the M52 migration. A hosted database needs `npm run db:migrate`.
+**Today** now opens on what each role works with. Restart the API for the M52 migration. A hosted database needs `npm run db:migrate`.
 
 | Role | First on the page | Then |
 |---|---|---|
@@ -611,7 +611,7 @@ Run `npm test -- invites.test.ts`.
 | Collections | Calls, overdue, promises kept and missed | Promises, installments, call-backs and disputes up to 7 days ahead |
 | Viewer | Same as the owner | No buttons that change anything |
 
-- **Tour.** Each person gets five short steps for their role the first time they open Overview. It can be skipped with a button or Escape, moved through with the arrow keys, and shown again from the account menu. It is in English, Hindi and Gujarati.
+- **Tour.** Each person gets five short steps for their role the first time they open Today. It can be skipped with a button or Escape, moved through with the arrow keys, and shown again from the account menu. It is in English, Hindi and Gujarati.
 - **Remembered per person**, on the server, so another browser or phone does not repeat it. A new role brings its own tour.
 - **Empty business.** The owner's tour starts at the three setup steps instead of the figures.
 
@@ -719,11 +719,11 @@ The rules are in `packages/db/src/buyerAccess.ts` and the pages in `packages/api
 | PDF for the buyer | The same bills, payments and balances, and the unpaid bills | Everyone |
 | CSV for the accountant | The same rows for one buyer or all of them | Owner, Accountant, Viewer |
 
-- **It always adds up.** Opening balance + billed − received = closing balance. The screen, the PDF and the CSV print one calculation, to the paisa, with dates in India time. With today as the last date, the amount owed and overdue is the same as on Overview.
+- **It always adds up.** Opening balance + billed − received = closing balance. The screen, the PDF and the CSV print one calculation, to the paisa, with dates in India time. With today as the last date, the amount owed and overdue is the same as on Today.
 - **Money not used on a bill** lowers the closing balance and is shown separately.
 - **Estimates and promises are never counted as money received.** The buyer's PDF has no estimates, scores, notes or undone payments.
 - **Undone payments** are not counted. The screen and the CSV mention them with the reason, so that the accountant can find a difference.
-- **Pointed out to the business, not hidden:** money your books marked as received without a date (counted on the bill's date), bills dated after the period, and written-off bills, which are left out as on Overview.
+- **Pointed out to the business, not hidden:** money your books marked as received without a date (counted on the bill's date), bills dated after the period, and written-off bills, which are left out as on Today.
 - **Simulated payments and demo businesses are labelled** on the screen, in the PDF and in the CSV.
 - **Safe to open.** A name that a spreadsheet would run as a formula is made plain text. Amounts are plain numbers.
 - **Nothing is sent.** Downloading contacts nobody. You choose whether to send the file.
@@ -755,7 +755,7 @@ One source can be connected at a time. It can be paused or disconnected at any t
 
 "Will I know if reminders stop or a payment is still waiting for confirmation?" Migration `20261231000020`.
 
-**Owners** see a plain message on Overview when automatic reminders stop, briefings are late or a payment cannot be confirmed, with when it last worked and what is safe to do. **Settings → Connections** adds "What you can do". Work that was switched off on purpose is shown as off, not as a fault.
+**Owners** see a plain message on Today when automatic reminders stop, briefings are late or a payment cannot be confirmed, with when it last worked and what is safe to do. **Settings → Connections** adds "What you can do". Work that was switched off on purpose is shown as off, not as a fault.
 
 **The operator** (`ALERT_EMAIL`) gets one email when a problem starts and one when it ends. Repeats belong to the same incident. A short blip sends nothing, and a problem must stay away for 5 minutes before it counts as over. Alerts and logs never contain a customer, amount, key or link.
 
@@ -801,12 +801,12 @@ This is separate from the server's own spending limits in [M31](#m31-provider-co
 
 | Page | What it is for |
 |---|---|
-| `/welcome` | What Rinmukti does, shown on one sample bill, and what is real, needs setup or is practice only |
-| `/sample` | A made-up cloth business. See who may pay late and why, write a reminder, pay as the buyer, then find the receipt |
+| `/welcome` | One cash gap from start to finish: the short day, who will really pay, the buyer who can close it and how they pay. Then the reminder rules, and what is real, needs setup or is practice only |
+| `/sample` | The Today screen of a made-up business that will be ₹1,80,350 short. Choose who to ask, read the message, pay as the buyer, confirm the payment and watch the gap close |
 | `/help` | What to do about a rejected row in a file, a failed reminder, a missing payment or a sign-in problem |
 
 - **The sample cannot reach anyone.** It runs only in the visitor's browser. It makes no request, saves nothing and has no link to a real business. **Start again** or a reload clears it.
-- **The estimate and the message are not mock-ups.** They come from the same code that a real business uses, on made-up payment history.
+- **The forecast and the message are not mock-ups.** They come from the same code that a real business uses, on made-up bills.
 - **No results are claimed.** The pages have no success figures, because we have none measured with a real business yet.
 - **Help is where the problem is.** Rejected rows, failed or uncertain reminders and Payments received link to the right answer. Help is also in the account menu.
 - **Addresses.** `/` opens the introduction only for a visitor who is not signed in. `/login`, all other owner pages and the buyer links work as before.

@@ -64,7 +64,7 @@ describe("buyer payment page", () => {
     const res = await app.request(`/b/${b.token}`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("Tapi Demo Weaves");
+    expect(html).toContain("Sample Traders");
     expect(html).toContain("Pay all");
     expect((await app.request("/b/doesnotexist1")).status).toBe(404);
   });

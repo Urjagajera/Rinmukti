@@ -1,5 +1,5 @@
 /**
- * Synthetic sales register for one fictional MSME: a Surat textile maker selling to garment
+ * Synthetic sales register for one fictional MSME that sells on credit to other
  * businesses. Every buyer has a payment habit (persona) so the late-payment score has something
  * real to find. All businesses, people and numbers are fictional:
  * - phones are "+910" + 9 digits (not a valid Indian mobile), emails use example.com;
@@ -23,12 +23,12 @@ export interface DemoSeller {
 
 export const DEMO_SELLER: DemoSeller = {
   code: "TAPI",
-  legalName: "Tapi Demo Weaves (fictional)",
+  legalName: "Sample Traders (fictional)",
   udyamNumber: "UDYAM-DEMO-0000001",
   enterpriseSize: "SMALL",
   isTrader: false,
-  city: "Surat",
-  state: "Gujarat",
+  city: "Pune",
+  state: "Maharashtra",
 };
 
 export type Persona = "PUNCTUAL" | "SLIGHTLY_LATE" | "CHRONIC" | "WORSENING" | "NEW";
@@ -50,7 +50,7 @@ export interface InvoiceDataset {
 }
 
 const PREFIX = ["Shree", "Om", "Jay", "Krishna", "Ambica", "Maruti", "Navkar", "Laxmi", "Sai", "Ganesh", "Riddhi", "Siddhi"];
-const SUFFIX = ["Garments", "Fashion", "Creations", "Sarees", "Apparels", "Exports", "Dresses", "Kurtis"];
+const SUFFIX = ["Traders", "Stores", "Mart", "Supplies", "Agencies", "Exports", "Enterprises", "Distributors"];
 const CITIES: Array<{ city: string; lang: "gu" | "hi" | "mr" | "en" }> = [
   { city: "Surat", lang: "gu" },
   { city: "Ahmedabad", lang: "gu" },

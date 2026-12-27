@@ -62,7 +62,7 @@ npm run data -- check .backups/<file>
 
    It is all or nothing. A cut-off or changed file, a wrong passphrase or a lost connection leaves the database without records, and you can try again.
 4. Compare the bills, outstanding amount and receipts it prints with what you expect.
-5. Point `DATABASE_URL` at the new database and start the API. **Reminders, emails and calls stay paused**, and owners see why on Overview. Everyone signs in again, and open invites and buyer codes have ended.
+5. Point `DATABASE_URL` at the new database and start the API. **Reminders, emails and calls stay paused**, and owners see why on Today. Everyone signs in again, and open invites and buyer codes have ended.
 6. Find what happened after the backup. In the payment company's dashboard, look for payments since the recovery point: links made before it are asked about automatically, later ones are unknown to us and must be entered by hand. Ask owners to add what they recorded since.
 7. A PIN, a removed team member or a changed buyer address since the backup is back to the old value. Tell the owners to check Team, and to change the PIN if they had changed it because someone knew it.
 8. When the records are right:

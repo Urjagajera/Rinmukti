@@ -91,7 +91,7 @@ it("cuts off at midnight in India, and one period ends where the next begins", a
   expect(quiet).toMatchObject({ openingPaise: -985, billedPaise: 0, receivedPaise: 0, closingPaise: -985, entries: [] });
 });
 
-it("agrees with Overview for today", async () => {
+it("agrees with Today", async () => {
   const { body } = await call("TAPI", `/statements?from=2026-04-01&to=${TODAY}`);
   expect(body.demo).toBe(true);
   const sum = (key: string) => body.buyers.reduce((n: number, b: any) => n + b[key], 0);

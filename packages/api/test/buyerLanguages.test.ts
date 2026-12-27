@@ -12,7 +12,7 @@ const SCRIPT = { hi: /[\u0900-\u097F]/, gu: /[\u0A80-\u0AFF]/ };
 const get = async (path: string, cookie = "") => { const r = await app.request(path, { headers: { cookie } }); return { html: await r.text(), set: r.headers.get("set-cookie") ?? "" }; };
 /** What a reader sees or a screen reader says, without names and addresses that stay as they are. */
 const words = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, "").replace(/<nav class="langs"[\s\S]*?<\/nav>/, "").replace(/<[^>]+>/g, "\n")
-  .replace(/&[a-z#0-9]+;/g, " ").replace(/Mehta.*|Tapi.*|\b(Rinmukti|UPI|IST|INV\w*|STOP|WhatsApp|SMS|PDF|UTR)\b/gi, "");
+  .replace(/&[a-z#0-9]+;/g, " ").replace(/Mehta.*|Sample Traders.*|\b(Rinmukti|UPI|IST|INV\w*|STOP|WhatsApp|SMS|PDF|UTR)\b/gi, "");
 
 beforeAll(async () => {
   db = fromPglite(new PGlite());
