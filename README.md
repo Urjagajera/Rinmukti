@@ -52,15 +52,15 @@ A fresh copy runs entirely on your computer, with made-up data. It needs no acco
 | WhatsApp and SMS | Recorded and shown, not sent. The owner can open WhatsApp with the message already written and send it themselves | Automatic sending is not built. It needs an approved WhatsApp Business account, or registered SMS templates in India |
 | Ask Rinmukti | Fixed questions answered from the records | Groq, Gemini or OpenRouter can match a typed question to one of them. They never supply amounts |
 
-**How good is the prediction?** The picture above covers one demo business. This is a larger check, on 4,660 generated bills that were not used to choose the rule:
+**How good is the prediction?** The picture above covers one demo business. This is a larger check, on 4,654 generated bills that were not used to choose the rule:
 
 | | Rinmukti | Guess: same as last time |
 |---|---:|---:|
-| Late bills it warned about | 72% | 68% |
-| Warnings that were wrong | 10% | 9% |
-| Typical error in the payment date | 2 days | 3 days |
+| Late bills it warned about | 73% | 68% |
+| Warnings that were wrong | 11% | 10% |
+| Typical error in the payment date | 3 days | 3 days |
 
-These buyers were generated with built-in payment habits. The figures show that the method works, not how accurate it is for a real business. No real business has used Rinmukti yet, so we do not claim that it has shortened anyone's cash cycle.
+These buyers were generated with built-in payment habits. The figures show that the method works, not how accurate it is for a real business. You can [repeat the check](docs/prediction-report.md) with one command. No real business has used Rinmukti yet, so we do not claim that it has shortened anyone's cash cycle.
 
 ## Run it
 

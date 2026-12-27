@@ -486,11 +486,15 @@ Open **Insights → Prediction check**. It scores every past bill again as if it
 
 **What we found.** The first version of the score lost to the simple guess. It warned about 35% of late bills and the guess caught 69%. The points measure how badly a buyer pays, so a buyer who is always ten days late was shown as **On track** beside an expected date ten days late. A bill whose own expected date is past the grace days is now at least **Watch**. The score itself is unchanged. More bills will be on **Watch**, so their reminders follow the Watch schedule.
 
-| 4,660 generated bills, not used to choose the rule | Rinmukti | Same as last time |
+| 4,654 generated bills, not used to choose the rule | Rinmukti | Same as last time |
 |---|---:|---:|
-| Late bills it warned about | 72% | 68% |
-| Warnings that were wrong | 10% | 9% |
-| Typical error in the payment date | 2 days | 3 days |
+| Late bills it warned about | 73% | 68% |
+| Warnings that were wrong | 11% | 10% |
+| Typical error in the payment date | 3 days | 3 days |
+
+**The one-page report (M74)** is [prediction-report.md](prediction-report.md), with the counts behind each share. `npm run prediction:report` prints it again in a few seconds from a fixed set of made-up businesses. Every other method we try is judged on the same set.
+
+**A correction.** We first published 72% against 68%, 10% against 9% wrong, and 2 days against 3 days, on 4,660 bills. The seeds of that set were not written down, so it cannot be repeated. The new set gives nearly the same warnings, but the date is no better than the simple guess: 3 days for both. The lead is in the warnings only.
 
 **These are generated bills with built-in payment habits.** They show that the method works. They are not evidence of accuracy for a real business, and the lead over the simple guess is small. Bills from buyers with no paid bill yet cannot be predicted: about half of them were late. Do not quote these figures without saying the data is generated.
 
@@ -498,7 +502,7 @@ Open **Insights → Prediction check**. It scores every past bill again as if it
 - Late means past the due date by more than the grace days in Settings, the same rule the score uses. Bills still inside that period are left out.
 - To try real history, upload a sales register with paid dates to a private test business. Remove buyer names, phone numbers and GSTINs first, and keep the file out of Git.
 
-Run `npm test -- predictionCheck search` for the leak checks and a case worked by hand.
+Run `npm test -- predictionCheck predictionSet search` for the leak checks and a case worked by hand.
 
 ## M53 Reminder emails
 
