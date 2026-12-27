@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEMO_SELLER, generateInvoices, invoicesToCsv } from "@rinmukti/seed";
 import {
   dispatchReminders, fromPglite, getOwnerOverview, getOwnerTasks, getReceivables, ingestInvoiceCsv, makePromise, memoryOutbox,
-  migrate, scoreOpenInvoices, settlePromises, upsertSeller, verifyAuditLog, type Db,
+  migrate, promiseHistory, scoreOpenInvoices, settlePromises, upsertSeller, verifyAuditLog, type Db,
 } from "../src";
 
 const ASOF = "2026-12-17"; // a Thursday
@@ -121,5 +121,75 @@ describe("the date arrives", () => {
     await db.query("update invoices set amount_paid = 100 where id = $1", [ids[0]]);
     await db.transaction((tx) => settlePromises(tx, sellerId, "2026-12-21"));
     expect(await one("select status::text as status from invoices where id = $1", [ids[0]])).toEqual({ status: "part_paid" });
+  });
+});
+
+describe("M77: how many promised dates were kept", () => {
+  const TODAY = "2026-12-28";
+  const record = async (today = TODAY, buyer?: number) => (await promiseHistory(db, sellerId, today, buyer)).get(buyerId);
+  /** A promise as the settlement leaves it. Only one per bill may be active. */
+  const promise = (on: string, status: string, bill = ids[0]!) => db.query(
+    `insert into invoice_promises (seller_id, buyer_id, invoice_id, promised_on, status, made_at, decided_at)
+     values ($1, $2, $3, $4, $5, $6, $6)`, [sellerId, buyerId, bill, on, status, NOW]);
+  const pay = async (bill: number, on: string, rupees: number) => {
+    await db.query("insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on) values ($1, 'cash', $2, $3, $4)", [bill, `t:${bill}:${on}`, rupees, on]);
+    await db.query(
+      `update invoices set amount_paid = amount_paid + $2, status = case when amount_paid + $2 >= amount then 'paid'::invoice_status else 'part_paid' end,
+         paid_on = case when amount_paid + $2 >= amount then $3::date end where id = $1`, [bill, rupees, on]);
+  };
+  beforeEach(() => db.query("update invoices set amount = 1000, amount_paid = 0 where id = any($1::bigint[])", [ids]));
+
+  it("counts kept and missed dates only: 3 of 8, five missed", async () => {
+    for (const d of ["10-10", "10-20", "10-30"]) await promise(`2026-${d}`, "kept");
+    for (const d of ["11-05", "11-10", "11-15", "11-20", "11-25"]) await promise(`2026-${d}`, "broken");
+    await promise("2026-12-01", "replaced");
+    await promise("2026-12-02", "cancelled");
+    await promise("2026-12-30", "active");
+    expect(await record()).toEqual({ settled: 8, kept: 3, missed: 5, unpaid: 5, typicalDelay: null });
+  });
+
+  it("has nothing to say without a settled date, and forgets dates older than 90 days, as the score does", async () => {
+    expect(await record()).toBeUndefined();
+    await promise("2026-09-29", "broken"); // 90 days before
+    expect(await record()).toBeUndefined();
+    await promise("2026-09-30", "kept");
+    expect(await record()).toMatchObject({ settled: 1, kept: 1, missed: 0 });
+  });
+
+  it("counts one date once, however many bills it covers, and waits until all of them are settled", async () => {
+    await promise("2026-12-20", "kept", ids[0]);
+    await promise("2026-12-20", "active", ids[1]);
+    expect(await record()).toBeUndefined();
+    await db.query("update invoice_promises set status = 'broken' where status = 'active'");
+    expect(await record()).toMatchObject({ settled: 1, kept: 0, missed: 1 });
+  });
+
+  it("measures the delay only on missed dates paid in full later, and lists the unpaid ones apart", async () => {
+    await makePromise(db, TOKEN, [ids[0]!], "2026-12-19", NOW);
+    await makePromise(db, TOKEN, [ids[1]!], "2026-12-20", NOW);
+    await pay(ids[0]!, "2026-12-18", 400); // part of it in time is still a miss
+    // The settlement runs late, and more than once.
+    for (let i = 0; i < 3; i++) await db.transaction((tx) => settlePromises(tx, sellerId, "2026-12-23"));
+    expect(await record()).toEqual({ settled: 2, kept: 0, missed: 2, unpaid: 2, typicalDelay: null });
+    await pay(ids[0]!, "2026-12-24", 600);
+    expect(await record()).toEqual({ settled: 2, kept: 0, missed: 2, unpaid: 1, typicalDelay: 5 });
+  });
+
+  it("paid in time counts as kept even when the settlement runs days later", async () => {
+    await makePromise(db, TOKEN, ids, "2026-12-20", NOW);
+    for (const id of ids) await pay(id, "2026-12-20", 1000);
+    await db.transaction((tx) => settlePromises(tx, sellerId, "2026-12-27"));
+    expect(await record()).toEqual({ settled: 1, kept: 1, missed: 0, unpaid: 0, typicalDelay: null });
+  });
+
+  it("does not hold a dispute against the buyer, and never mixes in another business", async () => {
+    await makePromise(db, TOKEN, [ids[0]!], "2026-12-20", NOW);
+    await db.query("update invoices set status = 'disputed' where id = $1", [ids[0]]);
+    await db.transaction((tx) => settlePromises(tx, sellerId, "2026-12-23"));
+    expect(await record()).toBeUndefined();
+    await promise("2026-12-10", "broken");
+    expect((await promiseHistory(db, sellerId + 1, TODAY)).size).toBe(0);
+    expect((await promiseHistory(db, sellerId, TODAY, buyerId + 1)).size).toBe(0);
+    expect(await record(TODAY, buyerId)).toMatchObject({ settled: 1 });
   });
 });

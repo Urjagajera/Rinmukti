@@ -923,3 +923,19 @@ When the forecast runs short, **Insights, Cash forecast** ranks the buyers you c
 **Known limits.** It looks 30 days ahead and ranks one buyer at a time. A split of one bill over two dates is compared under **Installments** (M73). It relies on the balance and payments you entered. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
 
 The calculation is `rankCalls` and `decideCash` in `packages/core/src/cashScenario.ts`. Run `npm test -- cashScenario`.
+
+## M77 Does this buyer keep their dates?
+
+The buyer's page shows how many promised dates they kept in the last 90 days, for example **3 of 8**. A waiting request under **Installments** shows the same line, next to what the plan does to your cash. No migration.
+
+- **What counts.** A date counts once, however many bills it covers, and only when all of them are settled. It is kept when the bills were paid in full by that day. Part of the money is still a miss.
+- **Installment plans** count once each, not once per payment. A plan with a missed payment is one missed date.
+- **Left out.** Dates still running, dates the buyer replaced, and dates a dispute cancelled.
+- **After a miss.** The line says how many missed dates were paid later and how late that typically was, and how many are still unpaid. For a plan, late is measured to the day the missed payment was covered, not the whole bill.
+- **Few dates.** Below three settled dates it says there are too few to judge by. It shows counts, never a percentage.
+
+The missed dates are the same ones the risk score and the credit warnings already use. This line adds no points, changes no limit and refuses no plan. The buyer never sees it.
+
+**Known limits.** Dates agreed on the phone count only if they were recorded. If a books import later shows that a bill was paid in time, its date still counts as missed; a bank statement or a payment recorded by hand corrects it. A native speaker has not checked the Hindi and Gujarati.
+
+The query is `packages/db/src/promiseHistory.ts`. Run `npm test -- promises installments`.

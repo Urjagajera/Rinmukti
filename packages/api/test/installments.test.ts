@@ -13,6 +13,7 @@ import {
   runRemindersFor,
   memoryOutbox,
   makePromise,
+  promiseHistory,
   getCashView,
   getPlanCash,
   type Db,
@@ -233,4 +234,32 @@ it("explains why it cannot compare, and never shows another business's plan", as
   const other = await upsertSeller(db, { ...DEMO_SELLER, code: "OTHER", udyamNumber: null });
   await expect(getPlanCash(db, other, p.id, day)).rejects.toThrow("unavailable");
   expect((await app.request(`/api/owner/installments/${p.id}/cash`)).status).toBe(401);
+});
+
+it("M77: a plan counts once in the buyer's record, and only the owner sees that record", async () => {
+  const at = (d: string) => new Date(d + "T11:00:00+05:30");
+  const buyer = Number((await db.query<{ id: number }>("select buyer_id as id from invoices where id=$1", [invoice])).rows[0]!.id);
+  const record = async (today: string) => (await promiseHistory(db, seller, today, buyer)).get(buyer);
+  const pay = async (on: string, rupees: number) => {
+    await db.query("insert into invoice_payments (invoice_id,source,external_ref,amount,paid_on) values ($1,'cash',$2,$3,$4)", [invoice, "m77:" + on, rupees, on]);
+    await db.query("update invoices set amount_paid=amount_paid+$2 where id=$1", [invoice, rupees]);
+  };
+  await request();
+  await reviewPlan(db, seller, (await current()).id, true, "", now);
+  expect(await record(day)).toBeUndefined(); // still running
+
+  // The first of four payments is missed, then paid three days late. The rest is not due yet.
+  await runRemindersFor(db, seller, at("2026-12-19"), memoryOutbox(), "http://test");
+  await runRemindersFor(db, seller, at("2026-12-20"), memoryOutbox(), "http://test");
+  expect(await record("2026-12-20")).toEqual({ settled: 1, kept: 0, missed: 1, unpaid: 1, typicalDelay: null });
+  await pay("2026-12-21", 50000);
+  expect(await record("2026-12-21")).toEqual({ settled: 1, kept: 0, missed: 1, unpaid: 0, typicalDelay: 3 });
+
+  // The next request shows the record to the owner, and nothing of it to the buyer.
+  await request();
+  const plans = (await (await app.request("/api/owner/installments", { headers: { authorization: auth } })).json()) as Array<{ status: string; promises?: unknown }>;
+  expect(plans.map((p) => [p.status, p.promises])).toEqual([["pending", { settled: 1, kept: 0, missed: 1, unpaid: 0, typicalDelay: 3 }], ["missed", undefined]]);
+  const code = (await db.query<{ code: string }>("select buyer_code as code from buyers where id=$1", [buyer])).rows[0]!.code;
+  expect(await (await app.request("/api/owner/buyers/" + code, { headers: { authorization: auth } })).json()).toMatchObject({ promises: { settled: 1, missed: 1 } });
+  expect(await page()).not.toMatch(/dates kept|still unpaid|too few/i);
 });

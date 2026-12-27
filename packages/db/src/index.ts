@@ -12,6 +12,7 @@ export * from "./reminders";
 export * from "./email";
 export * from "./deliveries";
 export * from "./promises";
+export * from "./promiseHistory";
 export * from "./invoicePayments";
 export * from "./paymentCheck";
 export * from "./buyerAccess";

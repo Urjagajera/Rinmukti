@@ -6,7 +6,9 @@ import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { day } from "@/components/owner";
 import Link from "next/link";
 import { mayI } from "@/lib/me";
+import { promiseNotes } from "@/lib/promiseWords";
 import type { PlanCash } from "../../../../../packages/db/src/planCash";
+import type { PromiseHistory } from "../../../../../packages/db/src/promiseHistory";
 import { CashCheck } from "./CashCheck";
 
 type Plan = {
@@ -18,6 +20,8 @@ type Plan = {
   note: string | null;
   missed: string | null;
   schedule: { date: string; paise: number; remaining: number }[];
+  /** Only on requests waiting for an answer. */
+  promises?: PromiseHistory;
 };
 const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(n / 100);
 
@@ -101,6 +105,9 @@ export default async function Installments({
               </div>))}
             {p.missed && <p>{t("Missed on {missed}. Check Calls for unpaid balances.", { missed: day(p.missed, lang) })}</p>}
             {p.note && <p style={{ overflowWrap: "anywhere" }}>{t("Your reply · {note}", { note: p.note })}</p>}
+            {p.promises && <p>{p.promises.settled
+              ? <><strong>{t("Promised dates kept in the last 90 days: {kept} of {n}.", { kept: p.promises.kept, n: p.promises.settled })}</strong> {promiseNotes(p.promises, t)}</>
+              : t("No settled promises yet, so nothing shows whether this buyer keeps a date.")}</p>}
             {cash && p.id === checked?.id && <CashCheck id={p.id} d={cash} />}
             {p.status === "pending" && (<Only may="approve">
               {mayCash && p.id !== checked?.id && <p><Link href={`/installments?check=${p.id}#plan-${p.id}`}>{t("See what this does to your cash")}</Link></p>}

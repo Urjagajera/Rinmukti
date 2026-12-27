@@ -7,6 +7,7 @@ import { BandStatus, day, DueTag } from "@/components/owner";
 import { Icon, type SymbolName } from "@/components/Icon";
 import { inr } from "@/lib/format";
 import { mayI } from "@/lib/me";
+import { promiseNotes } from "@/lib/promiseWords";
 import { HistoryAccess, type MadeCode } from "./HistoryAccess";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
@@ -91,6 +92,8 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         {p.credit && <><div><dt>{t("Credit score")}</dt><dd><b>{p.credit.score ?? "—"}</b><span>{p.credit.score === null ? t("Limited history") : t("Out of 100")}</span></dd></div>
         <div><dt>{t("Credit limit")}</dt><dd><b>{p.credit.limit === null ? "—" : inr(p.credit.limit)}</b>
           <span><Link href={`/credit?buyer=${encodeURIComponent(b.code)}`}>{t("Review credit")}</Link></span></dd></div></>}
+        <div><dt>{t("Promised dates kept")}</dt><dd><b>{p.promises.settled ? t("{kept} of {n}", { kept: p.promises.kept, n: p.promises.settled }) : "—"}</b>
+          <span>{p.promises.settled ? `${t("Last 90 days.")} ${promiseNotes(p.promises, t)}` : t("No settled promises yet")}</span></dd></div>
       </dl>
 
       {p.credit && p.credit.warnings.length > 0 && <div className="banner warning">

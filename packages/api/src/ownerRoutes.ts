@@ -25,7 +25,7 @@ import {
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
-  getOrderCash, getPlanCash, listPlans, reviewPlan,
+  getOrderCash, getPlanCash, listPlans, NO_PROMISES, promiseHistory, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
@@ -516,7 +516,12 @@ export function registerOwnerRoutes(
     return c.json(await whatsappTurn(db, c.get("owner").sellerId, input, now(), actor(c.get("owner"))));
   });
 
-  o.get("/api/owner/installments", async c => c.json(await listPlans(db, c.get("owner").sellerId)));
+  /** Requests waiting for an answer also show how the buyer kept earlier dates (M77). The buyer's own page never does. */
+  o.get("/api/owner/installments", async c => {
+    const { sellerId } = c.get("owner");
+    const [plans, promises] = await Promise.all([listPlans(db, sellerId), promiseHistory(db, sellerId, today())]);
+    return c.json(plans.map((p) => (p.status === "pending" ? { ...p, promises: promises.get(p.buyer) ?? NO_PROMISES } : p)));
+  });
   /** What a requested plan does to the owner's cash. Needs both rights: to decide on plans, and to see cash. */
   o.get("/api/owner/installments/:id/cash", async (c) => {
     c.header("Cache-Control", "private, no-store");

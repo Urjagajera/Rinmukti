@@ -3,6 +3,7 @@ import { buyerCredit } from "./credit";
 import type { Db } from "./client";
 import { NotFoundError } from "./errors";
 import { getReceivables } from "./invoices";
+import { NO_PROMISES, promiseHistory } from "./promiseHistory";
 
 export type BuyerEventKind =
   | "bill" | "payment" | "reminder" | "call" | "whatsapp" | "task" | "promise" | "promise_result" | "plan" | "dispute" | "dispute_resolved";
@@ -89,6 +90,7 @@ export async function getBuyerProfile(db: Db, sellerId: number, code: string, to
     overdue: Math.round(items.filter((i) => i.daysToDue < 0).reduce((s, i) => s + i.outstanding, 0) * 100) / 100,
     bills: items,
     credit: { score: credit.score, warnings: credit.warnings, limit: credit.limit === null ? null : credit.limit / 100 },
+    promises: (await promiseHistory(db, sellerId, today, id)).get(id) ?? NO_PROMISES,
     events: events.slice(0, EVENTS_SHOWN).map((e) => ({ ...e, amount: e.amount === null ? null : Number(e.amount) })),
     moreEvents: events.length > EVENTS_SHOWN,
   };
