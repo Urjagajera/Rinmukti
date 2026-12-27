@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import { maxUploadMb } from "./lib/limits";
 
@@ -21,6 +22,8 @@ function dashboardOrigins() {
 
 const nextConfig: NextConfig = {
   env: dashboardOrigins(),
+  // For deploy/dashboard.Dockerfile: a small server with only the files it uses. The root holds the shared code.
+  ...(process.env.RINMUKTI_STANDALONE === "1" && { output: "standalone", outputFileTracingRoot: path.join(process.cwd(), "../..") }),
   // The dashboard talks only to the Rinmukti API (one process owns the database).
   poweredByHeader: false,
   // A visitor who is not signed in meets the introduction. Every other owner page still sends them to /login.
