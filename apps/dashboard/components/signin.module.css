@@ -14,10 +14,10 @@
 .fields>:global(.banner),.links { grid-column:1/-1; margin:0 }
 .hello { display:grid; gap:12px }
 .hello p { margin:0; font-size:20px; line-height:30px; color:var(--text-2) }
-.fields label { font-weight:600; line-height:24px }
-.fields input { width:100%; min-height:72px; margin-top:8px; padding:0 20px; font-size:20px; font-weight:600 }
-.fields input[name=code] { text-transform:uppercase }
-.fields input[name=pin] { font-size:32px; letter-spacing:.35em }
+.fields label { display:block; font-weight:600; line-height:24px }
+.login .fields input { width:100%; min-height:72px; margin-top:8px; padding:0 20px; font-size:20px; font-weight:600 }
+.login .fields input[name=code] { text-transform:uppercase }
+.login .fields input[name=pin] { font-size:32px; letter-spacing:.35em }
 .fields summary { width:max-content; max-width:100%; min-height:44px; display:flex; align-items:center; margin:0; cursor:pointer; color:var(--text-2) }
 .over { display:flex; justify-content:space-between; align-items:center; gap:16px; height:24px }
 .over a { display:flex; align-items:center; min-height:44px; color:var(--text-2) }
