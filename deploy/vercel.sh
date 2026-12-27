@@ -19,7 +19,7 @@ if [[ -z $mode ]]; then
   echo "Dry run only. --deploy publishes the site as $project."
   exit 0
 fi
-vercel project inspect "$project" >/dev/null 2>&1 || vercel project add "$project"
+vercel project inspect "$project" >/dev/null 2>&1 || vercel project create "$project"
 # The app sits in a folder of this repository. Vercel builds that folder with the shared code around it.
 vercel api "/v9/projects/$project" -X PATCH -F rootDirectory=apps/dashboard -F framework=nextjs >/dev/null
 vercel deploy --cwd "$source" --project "$project" --prod --yes \
