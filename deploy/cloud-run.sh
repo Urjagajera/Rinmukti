@@ -3,7 +3,8 @@
 #   bash deploy/cloud-run.sh             check settings and print the command
 #   bash deploy/cloud-run.sh --secrets   copy the secret settings into Secret Manager
 #   bash deploy/cloud-run.sh --deploy    publish
-# Set DASHBOARD_ORIGIN to the live dashboard address (HTTPS, no path) to turn Zoho Books on.
+# In .env, DASHBOARD_ORIGIN (the live dashboard address, HTTPS, no path) turns Zoho Books on, and LIVE_CALLS=on allows
+# real Twilio calls, only to TWILIO_ALLOWED_NUMBERS and within the TWILIO_*_USD limits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GCP_PROJECT:?Set GCP_PROJECT to the project ID}"
@@ -27,16 +28,25 @@ fi
 
 secrets=(SUPABASE_POOLER_URL AUTH_SECRET SCHEDULER_SECRET MONITOR_SECRET RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET
   GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY RESEND_API_KEY RESEND_WEBHOOK_SECRET)
-# Real calls stay off: no voice or Twilio setting is sent.
 plain=(RAZORPAY_KEY_ID REMINDERS_SCHEDULE REMINDERS_INTERVAL_MINUTES OWNER_TOKEN_TTL MAX_UPLOAD_MB ALLOW_REGISTRATION
   AI_PROVIDER AI_FALLBACK AI_MAX_OUTPUT_TOKENS ALLOW_PAID_PROVIDERS OPENROUTER_DAILY_USD OPENROUTER_TOTAL_USD
   EMAIL_PROVIDER EMAIL_FROM EMAIL_ALLOWED_RECIPIENTS EMAIL_DAILY_LIMIT ALERT_EMAIL)
 vars="PUBLIC_BASE_URL=$origin"
-if [[ -n ${DASHBOARD_ORIGIN:-} ]]; then
-  [[ $DASHBOARD_ORIGIN =~ ^https://[^/]+$ ]] || { echo "DASHBOARD_ORIGIN must be HTTPS without a path" >&2; exit 1; }
+dashboard=$(value DASHBOARD_ORIGIN)
+if [[ -n $dashboard ]]; then
+  [[ $dashboard =~ ^https://[^/]+$ ]] || { echo "DASHBOARD_ORIGIN must be HTTPS without a path" >&2; exit 1; }
   secrets+=(ZOHO_CLIENT_SECRET)
   plain+=(ZOHO_CLIENT_ID ZOHO_REGION)
-  vars+="|ZOHO_REDIRECT_URI=$DASHBOARD_ORIGIN/settings/books/zoho"
+  vars+="|ZOHO_REDIRECT_URI=$dashboard/settings/books/zoho"
+fi
+if [[ $(value LIVE_CALLS) == on ]]; then
+  secrets+=(TWILIO_AUTH_TOKEN)
+  plain+=(TWILIO_ACCOUNT_SID TWILIO_FROM_NUMBER TWILIO_ALLOWED_NUMBERS TWILIO_MAX_CALL_SECONDS TWILIO_SPEECH_PER_TURN_USD
+    TWILIO_RESERVE_PER_MINUTE_USD TWILIO_DAILY_USD TWILIO_TOTAL_USD)
+  # Spoken replies are still chosen call by call.
+  vars+="|VOICE_PROVIDER=twilio|TWILIO_SPEECH=on"
+  # The release check below is for rehearsals without calls, so the call settings are checked here.
+  PUBLIC_BASE_URL=$origin VOICE_PROVIDER=twilio TWILIO_SPEECH=on npm run -s providers:check
 fi
 for name in "${plain[@]}"; do
   v=$(value "$name")

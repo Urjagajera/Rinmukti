@@ -33,7 +33,7 @@ Before deployment, run `npm run release:check -- --hosted` from a trusted workst
 These steps create billable resources and publish an internet-accessible API. Review pricing and project permissions before deploying. Use a dedicated project and service. Set billing alerts. The instance limit does not cap all costs.
 
 1. Authenticate the Google Cloud CLI. Enable Cloud Run, Cloud Build, Artifact Registry and Secret Manager. Set `GCP_PROJECT` and `GCP_PROJECT_NUMBER` to the project ID and number. The script uses Mumbai (`asia-south1`) and refuses a database that is not in Mumbai. Set `GCP_REGION` only if the database is somewhere else.
-2. Create the runtime service account `rinmukti-api@PROJECT_ID.iam.gserviceaccount.com`. Then run `bash deploy/cloud-run.sh` to check the settings in the root `.env` and see the command. Settings that are empty are named and left out. Real calls are never switched on by this script.
+2. Create the runtime service account `rinmukti-api@PROJECT_ID.iam.gserviceaccount.com`. Then run `bash deploy/cloud-run.sh` to check the settings in the root `.env` and see the command. Settings that are empty are named and left out. Real calls stay off unless `.env` has `LIVE_CALLS=on`. They then go only to `TWILIO_ALLOWED_NUMBERS`, within the `TWILIO_*_USD` limits.
 3. Run `bash deploy/cloud-run.sh --secrets`. It copies each secret setting into Secret Manager in Mumbai as `rinmukti-<name>`, for example `rinmukti-auth-secret`, and lets only the runtime service account read it. Run it again after changing a secret, then deploy again. Keep secrets out of shell history, build arguments, images, Git and the dashboard.
 4. Review `gcloud meta list-files-for-upload` from the repository root. Confirm the Dockerfile, all workspace manifests, API/core/db sources and migrations are present and no local environment files or user data appear. Only `bash deploy/cloud-run.sh --deploy` publishes the service. Each deployment replaces all settings on the service with the ones in `.env`, so do not edit them in the console. [Cloud Run source deployment](https://cloud.google.com/run/docs/deploying-source-code) · [Service URLs](https://cloud.google.com/run/docs/triggering/https-request)
 5. Check `/health` for liveness and `/ready` for database access. An unauthenticated request to `/api/owner/overview` should return 401. A failed readiness check after deployment does not roll back traffic automatically. Use the Cloud Run Revisions tab to route traffic to the previous compatible revision.
@@ -46,7 +46,7 @@ Cloud Run disables the in-process reminder and briefing timers because CPU can b
 
 - Razorpay: add a webhook to `<API address>/webhooks/razorpay` with the same `RAZORPAY_WEBHOOK_SECRET`.
 - Resend: add a webhook to `<API address>/webhooks/resend`, put its secret in `RESEND_WEBHOOK_SECRET`, then run `--secrets` and `--deploy` again.
-- Zoho Books: add `<dashboard address>/settings/books/zoho` as a redirect address at Zoho, then run `--secrets` and `--deploy` again with `DASHBOARD_ORIGIN=<dashboard address>`. Without it, Zoho Books is off. Keep it set on every later deployment.
+- Zoho Books: add `<dashboard address>/settings/books/zoho` as a redirect address at Zoho, then run `--secrets` and `--deploy` again with `DASHBOARD_ORIGIN=<dashboard address>` in `.env`. Without it, Zoho Books is off.
 
 ## Cloud Run dashboard
 
