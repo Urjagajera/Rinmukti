@@ -11,6 +11,7 @@ export * from "./invoiceImport";
 export * from "./reminders";
 export * from "./email";
 export * from "./deliveries";
+export * from "./contactAdvice";
 export * from "./promises";
 export * from "./promiseHistory";
 export * from "./invoicePayments";

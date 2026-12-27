@@ -30,6 +30,7 @@ import { loadSellerSettings } from "./loadSettings";
 import { rulesApproved } from "./setup";
 import { appendAudit } from "./audit";
 import { emailAllowed } from "./plans";
+import { RECENT_CONTACTS, type ContactAdvice } from "./contactAdvice";
 import { canEmail, deliverEmails, emailsLeftToday, type EmailSender } from "./email";
 
 // ---------------------------------------------------------------------------------------------
@@ -249,12 +250,13 @@ export async function dispatchReminders(
       );
       const onHold = new Set(paused.rows.map(r => r.id));
       const current = steps.filter(s => !onHold.has(Number(s.invoice_id)));
-      // Another run may have sent these steps, or the buyer may have paid, since the due list was read.
+      // Another run may have sent these steps, or the buyer may have paid or given a date, since the due list was read.
       const fresh = new Map((await tx.query<{ id: number; status: string; outstanding: string }>(
         `select r.id::int, i.status::text as status, (i.amount - i.amount_paid)::text as outstanding
            from invoice_reminders r join invoices i on i.id = r.invoice_id
-          where r.id = any($1::bigint[]) and r.status = 'planned' and i.status not in ('paid', 'written_off')`,
-        [current.map((s) => s.id)],
+          where r.id = any($1::bigint[]) and r.status = 'planned' and i.status not in ('paid', 'written_off')
+            and not exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date)`,
+        [current.map((s) => s.id), today],
       )).rows.map((r) => [r.id, r]));
       const { sendable, held } = splitInvoicesForReminder(current.filter((s) => fresh.has(Number(s.id))).map((s) => ({ ...s, ...fresh.get(Number(s.id))! })));
       for (const h of held) {
@@ -263,9 +265,7 @@ export async function dispatchReminders(
       if (sendable.length === 0) return;
 
       const recent = await tx.query<{ sent_at: Date | string }>(
-        `select sent_at from reminder_messages where buyer_id = $1 and sent_at > $2 and delivery not in ('failed', 'cancelled')
-         union all select attempted_at from voice_calls v join invoices i on i.id=v.invoice_id
-           where i.buyer_id=$1 and v.delivery='twilio' and attempted_at>$2`,
+        `select at as sent_at from (${RECENT_CONTACTS}) c where buyer_id = $1 and at > $2`,
         [buyerId, new Date(now.getTime() - 7 * 86_400_000)],
       );
       const ctx = {
@@ -470,18 +470,20 @@ export async function getOwnerTasks(db: Db, sellerId: number, callsOnly = false)
 }
 
 /** Why the owner cannot message this buyer on WhatsApp, or the ready link. */
-export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" };
+export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" | "limit" | "unsure" };
 
 /**
  * wa.me links with the message already written, per buyer code, for buyers with an open owner task.
  * The owner sends it from their own WhatsApp, so nothing is recorded as sent here. Same limits as
- * automatic messages on consent, opt-out and disputed invoices.
+ * automatic messages on consent, opt-out and disputed invoices. With the advice (M79) also the same limit
+ * per buyer, no second message while the last one may have arrived, and friendly words for a loyal buyer's first delay.
  */
 export async function getTaskWhatsAppOffers(
   db: Db,
   sellerId: number,
   asOf: string,
   baseUrl: string,
+  advice: Map<string, ContactAdvice> = new Map(),
 ): Promise<Map<string, WhatsAppOffer>> {
   const rows = (await db.query<{
     buyer_id: number; buyer_code: string; name: string; contact_name: string | null; phone: string | null; preferred_language: string;
@@ -513,6 +515,9 @@ export async function getTaskWhatsAppOffers(
     if (!b.whatsapp_opt_in) { offers.set(code, { blocked: "no_consent" }); continue; }
     const invoices = list.filter((r) => r.invoice_number !== null);
     if (invoices.length === 0) { offers.set(code, { blocked: "nothing_overdue" }); continue; }
+    const a = advice.get(code);
+    if (a?.approach === "unsure") { offers.set(code, { blocked: "unsure" }); continue; }
+    if (a?.limitReached) { offers.set(code, { blocked: "limit" }); continue; }
 
     let token = b.pay_token;
     if (!token) {
@@ -525,7 +530,7 @@ export async function getTaskWhatsAppOffers(
     const pastStatutory = invoices.filter((r) => r.statutory_due_date !== null && r.statutory_due_date < asOf);
     const body = renderReminderMessage({
       language: b.preferred_language,
-      tone: pastStatutory.length ? "STATUTORY" : "FIRM",
+      tone: a?.approach === "gentle" ? "FRIENDLY" : pastStatutory.length ? "STATUTORY" : "FIRM",
       contactName: b.contact_name,
       buyerName: b.name,
       sellerName: b.legal_name,

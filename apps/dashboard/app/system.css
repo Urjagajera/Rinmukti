@@ -407,6 +407,10 @@ button.ghost.danger { color:var(--critical-text); border-color:var(--critical-te
 .deliveries > li { padding:16px 0; border-top:1px solid var(--grid) }
 .deliveries p { margin:4px 0 0 }
 .deliveries form { margin-top:8px }
+/* Advice before a contact (M79): set apart from the facts of the bill by a line, not another card. */
+.advice { margin:12px 0; padding-left:16px; border-left:2px solid var(--axis); max-width:70ch }
+.advice .status { white-space:normal }
+.advice p { margin:4px 0 0 }
 .deliveries details { margin-top:8px }
 .delivery-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px }
 .delivery-events { list-style:none; margin:8px 0; padding:0 0 0 12px; border-left:2px solid var(--grid); display:grid; gap:8px; font-size:14px }

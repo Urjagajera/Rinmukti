@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Advice } from "@/components/Advice";
 import { ist } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
 import { LOCALE, type Key } from "@/lib/i18n";
@@ -23,6 +24,7 @@ export async function Delivery({ d, retry }: { d: DeliveryRow; retry?: (fd: Form
     <p className="hint">{[CHANNEL[d.channel] ? t(CHANNEL[d.channel] as Key) : d.channel, d.kind === "planned" ? date(d.at).split(",")[0] : `${date(d.at)} IST`, d.tone && (TONE_LABEL[d.tone] ? t(TONE_LABEL[d.tone]!) : d.tone), d.language && (LANG_LABEL[d.language] ? t(LANG_LABEL[d.language]!) : d.language),
       d.bills.length > 3 ? t("{n} bills", { n: d.bills.length }) : d.bills.join(", ")].filter(Boolean).join(" · ")}</p>
     {s.next && <p className="next"><strong>{t("Next:")}</strong> {say(s.next)}{(s.group === "failed" || s.group === "unknown") && <> <Link href="/help#reminder">{t("Help with this")}</Link></>}</p>}
+    {d.advice && <Advice a={d.advice} code={d.buyerCode} bills={d.bills} from={d.at} />}
     {retry && d.canRetry && <form action={retry}><input type="hidden" name="id" value={d.id} /><button className="ghost" type="submit" aria-label={t("Plan the reminder to {name} again", { name: d.buyerName })}>{t("Plan it again")}</button></form>}
     {(d.events.length > 0 || d.body) && <details>
       <summary>{t("What happened")}</summary>

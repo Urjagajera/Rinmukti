@@ -93,7 +93,8 @@ deliberately invalid `UDYAM-DEMO-...`.
 On **Your tasks**, the owner can open WhatsApp with the message already written in the buyer's language: every overdue
 invoice, the total and the payment link. The owner presses send from their own number, so no Meta account is needed, and
 Rinmukti does not record the message as sent. The button appears only if the buyer agreed to WhatsApp and has not asked
-to stop; disputed invoices are left out.
+to stop; disputed invoices are left out. It also disappears when your limit of reminders for this buyer is used up, or while
+the last message may or may not have arrived ([M79](#m79-should-i-remind-them-again)).
 
 ## M16 Promise to pay
 A buyer who cannot pay today picks a date on the payment page, for the bills they choose.
@@ -939,3 +940,30 @@ The missed dates are the same ones the risk score and the credit warnings alread
 **Known limits.** Dates agreed on the phone count only if they were recorded. If a books import later shows that a bill was paid in time, its date still counts as missed; a bank statement or a payment recorded by hand corrects it. A native speaker has not checked the Hindi and Gujarati.
 
 The query is `packages/db/src/promiseHistory.ts`. Run `npm test -- promises installments`.
+
+## M79 Should I remind them again?
+
+One reminder too many can cost a good customer. **Calls** and the planned reminders under **Reminder history, Scheduled** now say how to approach each buyer, and which records say so. No migration.
+
+| Advice | When |
+|---|---|
+| Send nothing | They asked to stop reminders. |
+| Wait | Every bill in it is disputed, promised or in an installment plan. It names the bill and the day to look again. |
+| Check the last message first | The newest message or call in 7 days has an unclear result, so it may have arrived. |
+| Answer them first | In the last 14 days they said they paid, reported a problem, asked for a call or a person, or asked for installments, and nobody answered. |
+| Talk to them yourself | They missed two or more promised dates in 90 days ([M77](#m77-does-this-buyer-keep-their-dates)). |
+| Not enough history to advise | Fewer than three paid bills in a year. It gives no opinion of the buyer. |
+| Go gently | Five or more paid bills in a year, none more than 3 days late, and a first delay of up to 30 days. |
+| Follow up as usual | Nothing above applies. |
+
+The first line that fits is shown, with its dates, how often they were contacted in 7 days, and when your own rules allow the next one.
+
+- **It advises, your rules decide.** Opt-outs, disputes, promises, hours, working days and limits work as before, for the schedule and for **Send due reminders now**. The advice counts contacts with the same query as sending.
+- **The limit covers your own WhatsApp too.** When a buyer has had all the reminders your rules allow, on any channel, the ready-made WhatsApp message is not offered either. The same goes while the last message is unclear. You can still call.
+- **A gentle delay gets gentle words.** For a loyal buyer's first delay the WhatsApp message on **Calls** uses the friendly text. You read it before you send it. No automatic message changes.
+- **Checked again when sending.** A buyer who pays, disputes or stops while a run is under way is skipped. This now includes a buyer who gives a date during the run.
+- **Private.** No buyer sees this advice, and none of it is written into a message.
+
+**Known limits.** The numbers above are first guesses, not findings. No business owner has checked them yet; measure how often owners agree, repeat contacts, opt-outs and missed follow-ups before any of this changes automatic reminders. Messages you send from your own WhatsApp are not recorded, so they are not counted. A native speaker has not checked the Hindi and Gujarati.
+
+The rules are `packages/core/src/contactAdvice.ts`, the facts `packages/db/src/contactAdvice.ts`. Run `npm test -- contactAdvice reminders deliveries`.

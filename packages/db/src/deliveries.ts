@@ -2,6 +2,7 @@
 import { addDays, callState, DELIVERY_GROUPS, describeDelivery, istDate, type DeliveryBlocker, type DeliveryGroup, type DeliveryKind } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
+import { contactAdvice, type ContactAdvice } from "./contactAdvice";
 import { NotFoundError, RuleError } from "./errors";
 
 const HISTORY_DAYS = 90;
@@ -39,6 +40,8 @@ export interface DeliveryRow {
   retried: boolean;
   canRetry: boolean;
   body: string | null;
+  /** M79: only on planned reminders, before they go out. */
+  advice: ContactAdvice | null;
   events: Array<{ at: string; state: string; note: string | null; nextAt: string | null }>;
 }
 interface Light { kind: DeliveryKind; id: number; at: Date; state: string; reason: string | null }
@@ -72,7 +75,7 @@ export async function listDeliveries(db: Db, sellerId: number, now: Date, filter
   const page = shown.slice(0, SHOWN);
   const ids = (kind: DeliveryKind) => page.filter((r) => r.kind === kind).map((r) => r.id);
 
-  type Full = Omit<DeliveryRow, "at" | "nextAt" | "blocker" | "events"> & {
+  type Full = Omit<DeliveryRow, "at" | "nextAt" | "blocker" | "events" | "advice"> & {
     at: Date; nextAt: Date | null; reason: string | null; openedAt: Date | null;
     settled: boolean; disputed: boolean; promised: boolean; stopped: boolean;
     events: Array<{ at: string; state: string; note: string | null; nextAt: string | null }>;
@@ -108,6 +111,7 @@ export async function listDeliveries(db: Db, sellerId: number, now: Date, filter
          join buyers b on b.id = g.buyer_id where g.id = any($2::bigint[])`, [sellerId, ids("planned"), today])).rows,
   ];
   const byKey = new Map(rows.map((r) => [r.kind + r.id, r]));
+  const advice = await contactAdvice(db, sellerId, now, [...new Set(rows.filter((r) => r.kind === "planned").map((r) => r.buyerCode))]);
   const items = page.flatMap((p): DeliveryRow[] => {
     const r = byKey.get(p.kind + p.id);
     if (!r) return []; // changed between the two reads
@@ -116,6 +120,7 @@ export async function listDeliveries(db: Db, sellerId: number, now: Date, filter
     if (openedAt) events.push({ at: iso(openedAt)!, state: "opened", note: null, nextAt: null });
     return [{
       ...row, at: iso(r.at)!, nextAt: iso(r.nextAt), bills: r.bills ?? [], state: callState(r.state, reason), events,
+      advice: r.kind === "planned" ? advice.get(r.buyerCode) ?? null : null,
       blocker: settled ? "paid" : stopped ? "opted_out" : disputed ? "disputed" : promised ? "promised" : null,
     }];
   });

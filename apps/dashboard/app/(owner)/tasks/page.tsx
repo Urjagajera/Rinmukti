@@ -1,3 +1,4 @@
+import { Advice } from "@/components/Advice";
 import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -68,6 +69,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                         ? t("MSMED limit: {date}. Options: agree a date, offer part payment, or, once that date has passed, file a case on the MSME ODR portal; interest under s.16 runs from it.", { date: day(task.statutoryDueDate, lang) })
                         : t("Options: agree a date, offer part payment, or stop supplying on credit until it is paid.")}
                     </p>
+                    {task.advice && <Advice a={task.advice} code={task.buyerCode} bills={[task.invoiceNumber]} />}
                     <Only may="collect">{"url" in task.whatsapp ? (
                       <p style={{ marginTop: 10 }}>
                         <a className="button" href={task.whatsapp.url} target="_blank" rel="noreferrer">
@@ -82,8 +84,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                             ? t("This buyer asked to stop messages, so WhatsApp is not offered. A call is still possible.")
                             : task.whatsapp.blocked === "no_phone"
                               ? t("No WhatsApp button: this buyer has no phone number yet. Add it under Buyers.")
-                              : t("No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under Buyers.")}{" "}
-                          {task.whatsapp.blocked !== "opted_out" && <Link href="/buyers">{t("Buyers")}</Link>}
+                              : task.whatsapp.blocked === "limit"
+                                ? t("No WhatsApp button: your limit for this buyer is reached.")
+                                : task.whatsapp.blocked === "unsure"
+                                  ? t("No WhatsApp button until you know whether the last message arrived.")
+                                  : t("No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under Buyers.")}{" "}
+                          {(task.whatsapp.blocked === "no_phone" || task.whatsapp.blocked === "no_consent") && <Link href="/buyers">{t("Buyers")}</Link>}
                         </p>
                       )
                     )}</Only>

@@ -40,6 +40,7 @@ import {
   getOwnerBuyers,
   getOwnerOverview,
   getOwnerPayments,
+  contactAdvice,
   getOwnerTasks,
   getTaskWhatsAppOffers,
   getReceivables,
@@ -818,8 +819,9 @@ export function registerOwnerRoutes(
   o.get("/api/owner/tasks", async (c) => {
     const { sellerId } = c.get("owner");
     const tasks = await getOwnerTasks(db, sellerId);
-    const offers = await getTaskWhatsAppOffers(db, sellerId, today(), opts.publicBaseUrl);
-    return c.json({ tasks: tasks.map((t) => ({ ...t, whatsapp: offers.get(t.buyerCode) ?? { blocked: "nothing_overdue" } })) });
+    const advice = await contactAdvice(db, sellerId, now(), [...new Set(tasks.map((t) => t.buyerCode))]);
+    const offers = await getTaskWhatsAppOffers(db, sellerId, today(), opts.publicBaseUrl, advice);
+    return c.json({ tasks: tasks.map((t) => ({ ...t, advice: advice.get(t.buyerCode), whatsapp: offers.get(t.buyerCode) ?? { blocked: "nothing_overdue" } })) });
   });
 
   o.post("/api/owner/tasks/:id/done", async (c) => {

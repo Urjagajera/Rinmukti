@@ -17,6 +17,7 @@ export * from "./credit";
 export * from "./cashScenario";
 export * from "./planPreview";
 export * from "./orderCash";
+export * from "./contactAdvice";
 export * from "./ask";
 export * from "./scan";
 export * from "./predictionCheck";

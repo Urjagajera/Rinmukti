@@ -2,6 +2,8 @@ import type { ServiceNotice } from "../../../packages/api/src/monitor";
 import type { Permission, Role } from "../../../packages/core/src/roles";
 import type { Key } from "./i18n";
 import type { CashWindow } from "../../../packages/core/src/cashScenario";
+import type { ContactAdvice } from "../../../packages/db/src/contactAdvice";
+import type { WhatsAppOffer } from "../../../packages/db/src/reminders";
 
 /** Shapes returned by /api/owner/* (see packages/db/src/owner.ts). Amounts are in rupees. */
 
@@ -126,7 +128,8 @@ export interface OwnerTask {
   /** Date the buyer last promised and missed for this invoice. */
   missedPromise: string | null;
   /** Link that opens WhatsApp with the message written, or why it is not offered. */
-  whatsapp: { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" };
+  whatsapp: WhatsAppOffer;
+  advice?: ContactAdvice;
 }
 
 /** Where recorded money came from. */
