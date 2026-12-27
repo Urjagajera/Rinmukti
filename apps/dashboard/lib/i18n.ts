@@ -1767,6 +1767,26 @@ const ROWS = [
   ["15 days late is only an example. This buyer has not paid late recently.", "15 दिन की देर सिर्फ़ एक उदाहरण है। इस खरीदार ने हाल में देर से नहीं चुकाया।", "15 દિવસનું મોડું ફક્ત એક ઉદાહરણ છે. આ ખરીદદારે તાજેતરમાં મોડું ચૂકવ્યું નથી."],
   ["Counts {total} from bills already sent by {date}, {late} of it from buyers likely to pay late.", "{date} तक पहले से भेजे गए बिलों के {total} गिने गए हैं, जिनमें से {late} देर से चुकाने वाले खरीदारों से हैं।", "{date} સુધીમાં અગાઉ મોકલેલાં બિલના {total} ગણ્યા છે, જેમાંથી {late} મોડું ચૂકવે તેવા ખરીદદારો પાસેથી છે."],
   ["Counts {total} from bills already sent by {date}.", "{date} तक पहले से भेजे गए बिलों के {total} गिने गए हैं।", "{date} સુધીમાં અગાઉ મોકલેલાં બિલના {total} ગણ્યા છે."],
+  // M80 Which call changes the first shortage
+  ["Which call helps most?", "किस कॉल से सबसे ज़्यादा मदद मिलेगी?", "કયા કૉલથી સૌથી વધુ મદદ મળશે?"],
+  ["You run short on {date}. Each line shows what changes if only that buyer pays by {by}. Tick the ones you plan to ask.", "{date} को आपके पास पैसे कम पड़ेंगे। हर लाइन दिखाती है कि अगर सिर्फ़ वही खरीदार {by} तक चुका दे तो क्या बदलेगा। जिनसे आप माँगेंगे उन पर निशान लगाएँ।", "{date} ના રોજ તમારી પાસે પૈસા ઓછા પડશે. દરેક લાઇન બતાવે છે કે ફક્ત તે જ ખરીદદાર {by} સુધીમાં ચૂકવે તો શું બદલાશે. જેમની પાસે માગવાના છો તેમના પર નિશાન કરો."],
+  ["No shortage left", "अब कोई कमी नहीं", "હવે કોઈ અછત નહીં"],
+  ["Next short on {date}", "अगली कमी {date} को", "પછીની અછત {date} ના રોજ"],
+  ["Still {amount} short on {date}", "{date} को फिर भी {amount} कम", "{date} ના રોજ તોય {amount} ઓછા"],
+  ["With these payments", "इन भुगतानों के साथ", "આ ચુકવણીઓ સાથે"],
+  ["If {name} does not pay", "अगर {name} न चुकाए", "જો {name} ન ચૂકવે"],
+  ["First short day", "पहला दिन जब पैसे कम पड़ेंगे", "પૈસા ઓછા પડે તે પહેલો દિવસ"],
+  ["Most that is missing", "सबसे ज़्यादा कमी", "સૌથી વધુ અછત"],
+  ["Money coming in", "आने वाला पैसा", "આવનારા પૈસા"],
+  ["Balance on {date}", "{date} को बैलेंस", "{date} ના રોજ બેલેન્સ"],
+  ["Still owed to you then", "तब भी आपका बकाया", "ત્યારે પણ તમારી બાકી રકમ"],
+  ["They pay (₹)", "वे चुकाएँगे (₹)", "તેઓ ચૂકવશે (₹)"],
+  ["Enter up to {amount}, and a day from tomorrow.", "{amount} तक की रकम और कल या उसके बाद का दिन भरें।", "{amount} સુધીની રકમ અને આવતીકાલ કે પછીનો દિવસ ભરો."],
+  ["Show fewer", "कम दिखाएँ", "ઓછા બતાવો"],
+  ["Show all {n} buyers", "सभी {n} खरीदार दिखाएँ", "બધા {n} ખરીદદાર બતાવો"],
+  ["The next 30 days", "अगले 30 दिन", "આગામી 30 દિવસ"],
+  ["An estimate from the amounts and days you choose. Nothing is saved or sent.", "आपकी चुनी रकम और दिनों से निकला अनुमान। कुछ भी सेव या भेजा नहीं जाता।", "તમે પસંદ કરેલી રકમ અને દિવસો પરથી અંદાજ. કંઈ સેવ કે મોકલાતું નથી."],
+  ["The forecast leaves out {amount} that is late, disputed or from new buyers, because no day for it can be trusted.", "अनुमान में {amount} शामिल नहीं हैं, जो देर से चल रहे, विवादित या नए खरीदारों के हैं, क्योंकि उनके किसी दिन पर भरोसा नहीं किया जा सकता।", "અંદાજમાં {amount} સામેલ નથી, જે મોડા, વિવાદિત કે નવા ખરીદદારોના છે, કારણ કે તેના કોઈ દિવસ પર ભરોસો કરી શકાતો નથી."],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];

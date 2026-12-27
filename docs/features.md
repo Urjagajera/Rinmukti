@@ -904,3 +904,22 @@ A buyer who already owes you money wants another delivery. **Insights, Buyer cre
 **Known limits.** One cost, one advance and one later payment, all within 90 days. It relies on the balance and payments you entered. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
 
 The calculation is `packages/core/src/orderCash.ts`. Run `npm test -- orderCash credit`.
+
+## M80 Which call helps most?
+
+When the forecast runs short, **Insights, Cash forecast** ranks the buyers you can ask. Each line shows what changes if only that buyer pays the day before the shortage: no shortage left, a later one, or still short and by how much. No migration.
+
+**Example.** You have ₹70,000, pay ₹1,20,000 in salaries on Friday and want to keep ₹10,000. A buyer owes ₹2,00,000 and is late. If they pay ₹20,000 on Thursday you are still ₹40,000 short. If they pay ₹60,000 there is no shortage, although the total for the month is the same.
+
+1. Tick the buyers you plan to ask. Change the amount or the day if they agreed to something else.
+2. Compare the next 30 days: as forecast now, with these payments, and without the largest of them.
+3. **Reset** goes back to the forecast. **Open buyer** leads to their phone number and history.
+
+**Who is listed.** Buyers with a bill due by the first short day that is not disputed, not promised and not already counted by then. An amount smaller than the total goes to the oldest bill first. Every rupee is counted once: a payment you assume replaces the forecast for that money only.
+
+- **Assumptions, not results.** The page never says that a reminder worked or that money will come. Nothing is saved or sent.
+- **What is left out is shown.** Money that is late, disputed or from new buyers is not in the forecast, and the page says how much that is.
+
+**Known limits.** It looks 30 days ahead and ranks one buyer at a time. A split of one bill over two dates is compared under **Installments** (M73). It relies on the balance and payments you entered. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
+
+The calculation is `rankCalls` and `decideCash` in `packages/core/src/cashScenario.ts`. Run `npm test -- cashScenario`.

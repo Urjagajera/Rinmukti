@@ -1,0 +1,21 @@
+.box { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin:20px 0 }
+.box p { margin:0 }
+.calls { display:grid; margin:0; padding:0; list-style:none }
+.calls li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 16px; padding:4px 0; border-top:1px solid var(--grid) }
+.who { display:flex; align-items:center; gap:12px; min-height:56px; cursor:pointer }
+.who input { flex:none; width:24px; height:24px; margin:0 12px 0 0; accent-color:var(--brand) }
+.who b { display:block; font-weight:600; overflow-wrap:anywhere }
+.who small { font-size:14px; line-height:20px; color:var(--text-2) }
+.ask { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:4px 0 16px 48px }
+.ask label { display:grid; gap:4px; font-size:14px; font-weight:600 }
+.ask input { width:176px; min-height:44px; font-weight:400 }
+.ask [aria-invalid=true] { border-color:var(--late) }
+.ask p { flex-basis:100%; font-size:14px; color:var(--late) }
+.result { display:grid; gap:8px; min-width:0 }
+.top { display:flex; align-items:center; justify-content:space-between; gap:16px }
+.top h3 { margin:0 }
+.result th[scope=row] { text-align:left; font-weight:400; color:var(--text-2) }
+/* Ticking a buyer opens their line, and the answer lands under the list. */
+@keyframes open { from { opacity:0; translate:0 -8px } }
+@media(prefers-reduced-motion:no-preference) { .ask,.result { animation:open .4s var(--spring) backwards } }
+@media(max-width:560px) { .calls li { grid-template-columns:minmax(0,1fr); padding-bottom:12px } .calls li>:global(.status) { padding-left:48px; white-space:normal } .ask { padding-left:48px } }

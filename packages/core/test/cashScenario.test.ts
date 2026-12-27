@@ -1,5 +1,5 @@
-import { it, expect } from "vitest";
-import { buildCashWindow, compareCash, forecastCash, type OpenBill, type Outgoing } from "../src";
+import { describe, it, expect } from "vitest";
+import { askBuyer, buildCashWindow, compareCash, decideCash, forecastCash, rankCalls, type Decision, type OpenBill, type Outgoing } from "../src";
 const today = "2026-12-22";
 const bill: OpenBill = {
   invoiceId: 1,
@@ -64,4 +64,67 @@ it("matches M18 day by day for multiple installments on one invoice, recurring c
   expect(scenario.delayed.days.map((d) => d.balance)).toEqual(forecast.days.slice(0, 30).map((d) => d.careful));
   expect(forecast.weeks[0]?.comingIn).toBe(600.01);
   expect(forecast.weeks[1]?.comingIn).toBe(150.02);
+});
+
+// M80, on the shared example of docs/15-collections-roadmap.md. Monday 4 January 2027.
+describe("who to ask", () => {
+  const MON = "2027-01-04", THU = "2027-01-07", FRI = "2027-01-08", NEXT = "2027-01-11";
+  const rs = (n: number) => Math.round(n * 100);
+  const owed: OpenBill = { invoiceId: 118, invoiceNumber: "SF-118", buyerCode: "M", buyerName: "Mehta Garments", owed: 200000, dueDate: "2026-12-20", expectedOn: null, band: "HIGH", promised: false, disputed: false };
+  const payroll: Outgoing = { id: 1, name: "Payroll", amount: 120000, firstDue: FRI, repeats: "once", paidThrough: null };
+  const window = (bills: OpenBill[] = [owed], outgoings = [payroll]) => buildCashWindow(MON, 70000, 10000, bills, outgoings);
+  const key = window().open[0]!.key;
+  const pay = (first: number): Decision[] => [{ key, on: THU, paise: rs(first) }, { key, on: NEXT, paise: rs(200000 - first) }];
+
+  it("reproduces every row of the shared example", () => {
+    const w = window(), at = (d: Decision[]) => decideCash(w, d);
+    expect(at([])).toMatchObject({ shortOn: FRI, gap: rs(60000), received: 0, outstanding: rs(200000), end: rs(-50000) });
+    expect(at(pay(20000))).toMatchObject({ shortOn: FRI, gap: rs(40000), belowZero: rs(30000), received: rs(200000), outstanding: 0, end: rs(150000) });
+    expect(at(pay(60000))).toMatchObject({ shortOn: null, gap: 0, received: rs(200000), end: rs(150000) }); // same total, better Friday
+    expect(at([{ key, on: NEXT, paise: rs(200000) }])).toMatchObject({ gap: rs(60000), belowZero: rs(50000), end: rs(150000) });
+  });
+
+  it("changes nothing without a decision, and nothing in the window itself", () => {
+    const other: OpenBill = { ...owed, invoiceId: 2, buyerCode: "S", owed: 15000.5, expectedOn: THU, dueDate: THU };
+    const w = window([owed, other]), before = JSON.stringify(w);
+    const same = decideCash(w, []), forecast = compareCash(w, 0, { kind: "all" }).expected;
+    expect(same.days.map((d) => d.balance)).toEqual(forecast.days.map((d) => d.balance));
+    expect(same.received).toBe(rs(forecast.total));
+    decideCash(w, [{ key, on: THU, paise: rs(100) }]);
+    expect(JSON.stringify(w)).toBe(before);
+  });
+
+  it("moves money instead of counting it twice, and leaves the rest of a part payment on its own day", () => {
+    const dated = { ...owed, expectedOn: "2027-01-20" };
+    const w = window([dated]), k = w.open[0]!.key;
+    expect(decideCash(w, [{ key: k, on: THU, paise: rs(60000) }])).toMatchObject({ received: rs(200000), end: rs(150000), gap: 0 });
+    expect(decideCash(w, [{ key: k, on: null, paise: rs(200000) }])).toMatchObject({ received: 0, outstanding: rs(200000) });
+    expect(decideCash(w, [{ key: k, on: "2027-02-10", paise: rs(50000) }])).toMatchObject({ received: rs(150000), beyond: rs(50000), outstanding: rs(50000) });
+    expect(() => decideCash(w, [{ key: k, on: THU, paise: rs(150000) }, { key: k, on: NEXT, paise: rs(50000.01) }])).toThrow();
+    expect(() => decideCash(w, [{ key: "nothing", on: THU, paise: 1 }])).toThrow();
+  });
+
+  it("says what is left out: disputed bills and bills without a date that can be trusted", () => {
+    const w = window([owed, { ...owed, invoiceId: 3, owed: 500, disputed: true }, { ...owed, invoiceId: 4, owed: 70.07, expectedOn: "2027-03-01" }]);
+    expect(decideCash(w, [])).toMatchObject({ undated: rs(200500), beyond: rs(70.07), outstanding: rs(200570.07) });
+    expect(decideCash(w, pay(20000)).undated).toBe(rs(500));
+  });
+
+  it("ranks the calls by what each one does to the first shortage", () => {
+    const small = { ...owed, invoiceId: 5, buyerCode: "S", buyerName: "Small", owed: 30000 };
+    const both = [{ ...owed, invoiceId: 6, buyerCode: "T", buyerName: "Two bills", owed: 40000 }, { ...owed, invoiceId: 7, buyerCode: "T", buyerName: "Two bills", owed: 20000, dueDate: "2026-12-01" }];
+    const no = [{ ...owed, invoiceId: 8, buyerCode: "D", disputed: true }, { ...owed, invoiceId: 9, buyerCode: "P", promised: true, expectedOn: NEXT }, { ...owed, invoiceId: 10, buyerCode: "L", dueDate: NEXT }];
+    const w = window([small, ...both, owed, ...no], [payroll, { ...payroll, id: 2, name: "Rent", amount: 210000, firstDue: "2027-01-15" }]);
+    const calls = rankCalls(w);
+    expect(calls.map((c) => [c.code, c.paise, c.bills, c.on])).toEqual([["M", rs(200000), 1, THU], ["T", rs(60000), 2, THU], ["S", rs(30000), 1, THU]]);
+    // Mehta's money covers Friday and the rent; the two bills cover Friday only; the small one covers neither.
+    expect(calls.map((c) => c.result.shortOn)).toEqual([null, "2027-01-15", FRI]);
+    // A part of what a buyer owes goes to the oldest bill first.
+    expect(askBuyer(w, "T", rs(25000), THU)).toEqual([{ key: expect.stringContaining("7"), on: THU, paise: rs(20000) }, { key: expect.stringContaining("6"), on: THU, paise: rs(5000) }]);
+    expect(rankCalls(window([small], []))).toEqual([]);
+  });
+
+  it("asks for tomorrow at the earliest", () => {
+    expect(rankCalls(window([owed], [{ ...payroll, firstDue: MON }]))[0]).toMatchObject({ on: "2027-01-05", result: { shortOn: MON } });
+  });
 });

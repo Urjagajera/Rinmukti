@@ -1,6 +1,7 @@
 import { getLabels } from "@/lib/lang";
 import { rich } from "@/lib/rich";
 import { Only } from "@/components/Only";
+import Decide from "./Decide";
 import Scenario from "./Scenario";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -60,6 +61,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       {f && f.level === "ok" && v.outgoings.length > 0 && <CashOk f={f} lang={lang} />}
       {f && v.outgoings.length === 0 && (<div className="banner warning">{t("Add what you have to pay below. Until then we cannot tell whether your cash is enough.")}</div>)}
 
+      {v.comparison && <Decide data={v.comparison} />}
       {v.comparison && <Scenario data={v.comparison} />}
 
       {f?.call && (<section className="card" style={{ marginBottom: 16 }}>
