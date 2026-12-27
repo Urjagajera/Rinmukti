@@ -6,7 +6,7 @@
  * buyer will pay as late as last time". A score that cannot beat that guess is not worth much.
  */
 import type { RiskBand } from "./common";
-import { scoreLatePayment, type LatePayConfig, type PaidInvoice } from "./invoices";
+import { scoreLatePayment, type LatePayConfig, type LatePayInput, type PaidInvoice } from "./invoices";
 
 /** A week before the due date: still time to act, and when the first reminder goes to a risky buyer. */
 export const CHECK_DAYS = 7;
@@ -63,8 +63,8 @@ function perBuyer<T extends { buyerId: number }>(items: T[]): Map<number, T[]> {
   return out;
 }
 
-/** What the score and the simple guess would have said about one bill, from what was known before `day`. */
-function predict(bill: PastBill, day: string, sameBuyer: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings) {
+/** What was known about one bill before `day`: the facts for the score, and the simple guess. */
+function factsBefore(bill: PastBill, day: string, sameBuyer: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings): { input: LatePayInput; lastTimeDaysLate: number | null } {
   const settled = sameBuyer
     .filter((b) => b.id !== bill.id && b.paidOn !== null && b.paidOn < day)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id);
@@ -77,7 +77,7 @@ function predict(bill: PastBill, day: string, sameBuyer: PastBill[], reminders: 
   const ignored = reminders.filter((r) =>
     r.sentOn > add(day, -lookbackDays) && r.sentOn < add(day, -responseDays) && (r.openedOn === null || r.openedOn >= day) &&
     !r.billIds.some((id) => paymentsOf.get(id)?.some((p) => p.on <= add(r.sentOn, responseDays))));
-  const result = scoreLatePayment({
+  const input: LatePayInput = {
     invoiceAmount: bill.amount - bill.payments.filter((p) => p.on < day).reduce((sum, p) => sum + p.amount, 0),
     dueDate: bill.dueDate,
     asOf: day,
@@ -86,21 +86,24 @@ function predict(bill: PastBill, day: string, sameBuyer: PastBill[], reminders: 
       b.id !== bill.id && b.status !== "written_off" && b.invoiceDate < day && b.dueDate < day && (b.paidOn === null || b.paidOn >= day)).length,
     ignoredReminders: ignored.length,
     brokenPromises: new Set(missed.filter((m) => m.promisedOn < add(day, -1) && m.promisedOn > add(day, -lookbackDays)).map((m) => m.promisedOn)).size,
-  }, s.latePay);
+  };
   const last = [...settled].sort((a, b) => a.paidOn!.localeCompare(b.paidOn!) || a.id - b.id).at(-1);
-  return { result, lastTimeDaysLate: last ? Math.max(0, between(last.dueDate, last.paidOn!)) : null };
+  return { input, lastTimeDaysLate: last ? Math.max(0, between(last.dueDate, last.paidOn!)) : null };
 }
+
+/** One bill as it stood on the day of the check, with what happened later. */
+export interface BillFacts { bill: PastBill; day: string; input: LatePayInput; lastTimeDaysLate: number | null; late: boolean; actualDaysLate: number | null }
 
 /**
  * Only bills whose outcome is certain on `today` are checked: the due date and the grace days have passed.
  * Counting quick payers of newer bills while leaving out the ones still open would flatter the result.
  */
-export function replayPredictions(bills: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings, today: string) {
+export function replayFacts(bills: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings, today: string) {
   const grace = s.latePay.graceDays;
   const byBuyer = perBuyer(bills);
   const remindersOf = perBuyer(reminders);
   const missedOf = perBuyer(missed);
-  const checked: CheckedBill[] = [];
+  const facts: BillFacts[] = [];
   const left = { paidBeforeCheck: 0, disputedOrWrittenOff: 0 };
   for (const b of bills) {
     if (add(b.dueDate, grace) >= today) continue;
@@ -108,14 +111,20 @@ export function replayPredictions(bills: PastBill[], reminders: PastReminder[], 
     // A bill with short terms is checked the day after it was issued.
     const day = [add(b.dueDate, -CHECK_DAYS), add(b.invoiceDate, 1)].sort()[1]!;
     if (b.paidOn !== null && b.paidOn < day) { left.paidBeforeCheck++; continue; }
-    const { result, lastTimeDaysLate } = predict(b, day, byBuyer.get(b.buyerId)!, remindersOf.get(b.buyerId) ?? [], missedOf.get(b.buyerId) ?? [], s);
+    const known = factsBefore(b, day, byBuyer.get(b.buyerId)!, remindersOf.get(b.buyerId) ?? [], missedOf.get(b.buyerId) ?? [], s);
     const actualDaysLate = b.paidOn === null ? null : between(b.dueDate, b.paidOn);
-    checked.push({
-      id: b.id, number: b.number, buyerName: b.buyerName, dueDate: b.dueDate, checkedOn: day,
-      band: result.band, score: result.score, expectedDaysLate: result.expectedDaysLate, lastTimeDaysLate,
-      late: actualDaysLate === null || actualDaysLate > grace, actualDaysLate,
-    });
+    facts.push({ bill: b, day, ...known, late: actualDaysLate === null || actualDaysLate > grace, actualDaysLate });
   }
+  return { facts, left };
+}
+
+/** The same bills with what the score would have said about each. */
+export function replayPredictions(bills: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings, today: string) {
+  const { facts, left } = replayFacts(bills, reminders, missed, s, today);
+  const checked = facts.map(({ bill: b, day, input, lastTimeDaysLate, late, actualDaysLate }): CheckedBill => {
+    const { band, score, expectedDaysLate } = scoreLatePayment(input, s.latePay);
+    return { id: b.id, number: b.number, buyerName: b.buyerName, dueDate: b.dueDate, checkedOn: day, band, score, expectedDaysLate, lastTimeDaysLate, late, actualDaysLate };
+  });
   return { checked, left };
 }
 

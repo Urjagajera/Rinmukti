@@ -4,7 +4,7 @@
  * It was fixed before any result on it was seen. Do not change it to get better numbers: a rule or model is chosen
  * on other bills, and measured here once.
  */
-import { DEFAULT_SELLER_SETTINGS, replayPredictions, type PastBill } from "@rinmukti/core";
+import { DEFAULT_SELLER_SETTINGS, replayFacts, replayPredictions, type PastBill } from "@rinmukti/core";
 import { generateInvoices, type InvoiceCsvRow } from "./invoices";
 
 export const EVALUATION = { asOf: "2026-12-25", businesses: 20, buyersEach: 40, firstSeed: 1001 } as const;
@@ -21,10 +21,11 @@ export const pastBills = (rows: InvoiceCsvRow[]): PastBill[] => rows.map((r, i) 
 }));
 
 /** One entry per made-up business. Buyers of different businesses never share a history. */
-export function evaluationSet() {
-  const { asOf, businesses, buyersEach, firstSeed } = EVALUATION;
-  return Array.from({ length: businesses }, (_, k) => {
-    const bills = pastBills(generateInvoices(buyersEach, firstSeed + k, asOf).rows);
-    return { seed: firstSeed + k, bills, ...replayPredictions(bills, [], [], REPLAY_SETTINGS, asOf) };
-  });
-}
+const businesses = (firstSeed: number) => Array.from({ length: EVALUATION.businesses }, (_, k) => {
+  const seed = firstSeed + k;
+  return { seed, bills: pastBills(generateInvoices(EVALUATION.buyersEach, seed, EVALUATION.asOf).rows) };
+});
+export const evaluationSet = () => businesses(EVALUATION.firstSeed).map((b) => ({ ...b, ...replayPredictions(b.bills, [], [], REPLAY_SETTINGS, EVALUATION.asOf) }));
+/** M81: the same bills as facts, for a method other than the score. Other seeds give other businesses, to learn from. */
+export const evaluationFacts = (firstSeed: number = EVALUATION.firstSeed) =>
+  businesses(firstSeed).map((b) => ({ ...b, ...replayFacts(b.bills, [], [], REPLAY_SETTINGS, EVALUATION.asOf) }));

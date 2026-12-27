@@ -132,6 +132,7 @@ npm run test:amplify                        # production build of the dashboard
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)
 - [Three-minute demo script](docs/demo-script.md) and [prediction report](docs/prediction-report.md)
+- [Why the warnings use rules and not a trained model](docs/model-decision.md)
 - [Hosting guide](deploy/README.md)
 - [Incident runbook](docs/13-incident-runbook.md) and [records runbook](docs/14-records-runbook.md)
 - Round 1: [deck](docs/submission/Rinmukti_Round1_Deck.pdf) and [project document](docs/submission/Rinmukti_Round1_Project_Document.pdf)

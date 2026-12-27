@@ -25,6 +25,7 @@
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
     "prediction:report": "tsx packages/seed/src/prediction-cli.ts",
+    "prediction:compare": "tsx packages/seed/src/model-cli.ts",
     "invoices:intake": "tsx packages/db/src/cli/invoice-intake.ts",
     "invoices:queue": "tsx packages/db/src/cli/receivables.ts",
     "invoices:remind": "tsx packages/db/src/cli/reminders.ts",
