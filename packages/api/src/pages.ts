@@ -40,6 +40,9 @@ const save=()=>{try{s.setItem(k,JSON.stringify([f().map(e=>e.type=="checkbox"?e.
 try{const v=JSON.parse(s.getItem(k)||"null");s.removeItem(k);const e=f(),o=d();if(v&&v[0].length==e.length&&v[1].length==o.length&&(/[?&]lang=/.test(location.search)||document.querySelector("[role=alert]"))){e.forEach((x,i)=>x.type=="checkbox"?x.checked=v[0][i]:x.value=v[0][i]);o.forEach((x,i)=>x.open=v[1][i])}}catch{}
 document.querySelectorAll("form").forEach(x=>x.addEventListener("submit",save));document.querySelectorAll(".langs a").forEach(x=>x.addEventListener("click",save))})()</script>`;
 
+/** The bridge: with its gap while money is due, whole once it is paid. Decoration; the words say the same. */
+const bridge = (name: "gap" | "whole") => `<img class="bridge" src="/art/${name}.webp" width="880" height="300" alt="">`;
+
 /** `title` and `body` are HTML: text in them is already escaped. */
 function page(w: Reader, title: string, body: string) {
   const { t } = wordsFor(w);
@@ -48,32 +51,32 @@ function page(w: Reader, title: string, body: string) {
   return `<!doctype html><html lang="${w.lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>
-  /* Light theme for buyer-facing pages (payment page, receipts, checkout), whatever the phone's dark-mode setting. */
-  :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--text:#15171c;--muted:#5a5f6b;--line:#dfe2e7;--brand:#15171c;--late:#ff6b57;--come:#1a9fdb;--focus:#0b63a5;--ok:#17703a;--warn:#8a5a00}
+  /* Light theme for buyer-facing pages (payment page, receipts, checkout), whatever the phone's dark-mode setting.
+     The same ink, cream and one red as the seller's app: red is only for what is late, missing or wrong. */
+  :root{color-scheme:light;--bg:#fcecd0;--card:#fff7e6;--text:#0b2583;--muted:#3d4f8c;--line:#123cc826;--edge:#123cc880;--brand:#123cc8;--soft:#f6dfb4;--red:#bf300c}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-  main{max-width:440px;margin:0 auto;padding:24px 16px}
-  .card{background:var(--card);border-radius:14px;padding:20px;margin-bottom:16px}
-  h1,.card h2{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}.muted{color:var(--muted);font-size:14px}
-  .amount{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:14px 0 6px}
-  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:10px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
+  main{max-width:440px;margin:0 auto;padding:16px 16px 24px}
+  .card{background:var(--card);border-radius:16px;padding:20px;margin-bottom:16px;overflow-wrap:anywhere}
+  .bridge{display:block;width:calc(100% + 40px);height:auto;margin:-20px -20px 16px;border-radius:16px 16px 0 0}
+  h1,.card h2{font-size:20px;line-height:28px;margin:0 0 4px}.muted{color:var(--muted);font-size:14px}
+  .amount{font:400 40px/48px Georgia,"Noto Serif",serif;letter-spacing:-.02em;margin:12px 0 4px}
+  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:12px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
-  .err{color:#b03a2e}
-  textarea,input[type=number],select,input[type=date]{width:100%;padding:12px;border:1px solid var(--muted);border-radius:8px;font:inherit;background:#fff;color:var(--text);margin-top:4px}
+  .err,.warn{color:var(--red)}.ok{color:var(--brand)}
+  textarea,input[type=number],input[type=text],select,input[type=date]{width:100%;min-height:48px;padding:12px;border:1px solid var(--edge);border-radius:12px;font:inherit;background:#fffdf7;color:var(--text);margin-top:4px}
+  input[type=text]{font-size:18px;letter-spacing:.08em;text-transform:uppercase}
   .field{display:block;margin-top:12px}
-  dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right;word-break:break-all}
-  button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
-  button.secondary{background:transparent;color:var(--brand);border:1px solid var(--brand)}
-  .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;border:1px solid}
-  .late{background:#ffe1dc;color:#7a1d10;border-radius:5px;padding:1px 7px;white-space:nowrap}
-  a{color:inherit}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}input[type=checkbox]{width:18px;height:18px;margin:3px 0 0;accent-color:var(--brand);flex:none}
-  .by{display:flex;align-items:center;gap:7px;justify-content:center;color:var(--muted);font-size:13px;margin-top:20px}
-  .mark{display:inline-flex;gap:2px;align-items:flex-end}.mark i{width:5px;height:8px;border-radius:1.5px;background:var(--late)}.mark i:nth-child(2){width:1.5px;height:16px;border-radius:0;background:var(--text)}.mark i:nth-child(3){height:13px;background:var(--come)}
-  main>h2{font-size:17px;margin:24px 4px 10px}summary{cursor:pointer;padding:4px 0}.go{display:block;text-align:center;padding:13px;border:1px solid var(--brand);border-radius:8px;font-weight:600;text-decoration:none;margin-top:10px}
-  input[type=text]{width:100%;padding:12px;border:1px solid var(--muted);border-radius:8px;font:inherit;font-size:18px;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
-  .langs{display:flex;gap:6px;margin-bottom:14px}.langs a{flex:1;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card);text-decoration:none;font-size:14px}.langs a[aria-current]{border:2px solid var(--brand);font-weight:700}
-  .ok{color:var(--ok)}.warn{color:var(--warn)}
-  pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:8px}
-</style></head><body><main>${langs}${body}<div class="by"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>${t("Powered by Rinmukti")}</div></main>${KEEP}</body></html>`;
+  dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right}
+  button,.go{display:block;width:100%;min-height:48px;padding:12px;border:1px solid var(--brand);border-radius:12px;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer;margin-top:12px}
+  button{background:var(--brand);color:#fff7e6}button.secondary,.go{background:transparent;color:var(--brand)}
+  .badge{display:inline-block;padding:4px 12px;border-radius:12px;font-size:14px;font-weight:700;border:1px solid}
+  .late{background:#ffe6d3;color:var(--red);border-radius:4px;padding:0 8px;white-space:nowrap}
+  a{color:inherit}:focus-visible{outline:3px solid var(--text);outline-offset:2px}input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--brand);flex:none}
+  .by{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:14px;margin-top:20px}
+  main>h2{font-size:20px;line-height:28px;margin:24px 4px 12px}summary{cursor:pointer;padding:12px 0;margin:-12px 0}
+  .langs{display:flex;gap:4px;margin-bottom:12px}.langs a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:12px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:600}.langs a[aria-current]{background:var(--soft);color:var(--text)}
+  pre{white-space:pre-wrap;font-size:14px;background:var(--bg);padding:12px;border-radius:8px}
+</style></head><body><main>${langs}${body}<div class="by"><svg width="24" height="18" viewBox="0 0 32 24" aria-hidden="true"><path fill="#123cc8" d="M0 2h32v22h-6v-4a10 10 0 0 0-20 0v4H0z"/><path fill="#bf300c" d="M13 2h6l-1.5 8.2a10 10 0 0 0-3 0z"/></svg>${t("Powered by Rinmukti")}</div></main>${KEEP}</body></html>`;
 }
 
 export function mockCheckoutPage(w: Reader, p: { linkId: string; amountPaise: number; status: string; message?: string }) {
@@ -141,6 +144,8 @@ export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: str
   const next = payable.find((i) => i.dueDate >= today); // soonest first
   const held = v.invoices.filter((i) => i.status === "disputed");
   const sum = (list: typeof v.invoices) => rupees(list.reduce((s, i) => s + i.outstandingPaise, 0));
+  // Paying comes first. But after an unconfirmed payment, the warning about it does.
+  const payAll = v.totalPayablePaise >= 100 && `<button name="all" value="1">${t("Pay all {amount} by UPI", { amount: rupees(v.totalPayablePaise) })}</button>`;
   const dispute = disputeCards(w, token, v);
   const plan = installmentCards(w, token, v, today);
   const promise = promisable.length ? `<details class="card"${promised.length ? "" : " open"}><summary><b>${promised.length ? t("Change the date") : t("Can't pay today?")}</b></summary>
@@ -159,12 +164,14 @@ export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: str
   return page(w,
     t("Pay {seller}", { seller }),
     `<div class="card">
+      ${bridge(v.invoices.length ? "gap" : "whole")}
       <div class="muted">${t("Payment request from")}</div>
       <h1>${esc(seller)}</h1>
       <div class="muted">${t("for {name}", { name: v.contactName ? `${v.contactName}, ${v.buyerName}` : v.buyerName })}</div>
       ${v.invoices.length === 0 ? `<p class="ok"><b>${t("Nothing is due. Thank you!")}</b></p>` : `
       <div class="amount">${rupees(v.totalPayablePaise)}</div>
       <div class="muted">${t(payable.length === 1 ? "to pay on {n} bill" : "to pay on {n} bills", { n: payable.length })}</div>
+      ${payAll && !v.started ? `<form method="post" action="/b/${esc(token)}/pay">${payAll}</form>` : ""}
       <dl>
         ${late.length ? `<dt>${t("Overdue now")}</dt><dd><b>${sum(late)}</b></dd>` : ""}
         ${next ? `<dt>${t("Next due")}</dt><dd>${esc(day(next.dueDate))} · <span style="white-space:nowrap">${rupees(next.outstandingPaise)}</span></dd>` : ""}
@@ -180,8 +187,7 @@ export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: str
         { amount: rupees(promised.reduce((s, i) => s + i.outstandingPaise, 0)), date: day(lastDate!) })}</div></div>` : ""}
     ${v.invoices.length ? `<form method="post" action="/b/${esc(token)}/pay" class="card">
       <table>${rows}</table>
-      ${v.totalPayablePaise >= 100 ? `<button name="all" value="1">${t("Pay all {amount} by UPI", { amount: rupees(v.totalPayablePaise) })}</button>
-      <button class="secondary">${t("Pay selected invoices")}</button>` : ""}
+      ${payAll ? `${v.started ? payAll : ""}<button class="secondary">${t("Pay selected invoices")}</button>` : ""}
       <p class="muted">${t("You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.")}</p>
     </form>` : ""}
     ${dispute.cards}
@@ -200,6 +206,7 @@ export function invoiceReceiptPage(w: Reader, r: InvoiceReceiptView) {
   return page(w,
     t("Receipt {no}", { no: r.receiptNo }),
     `<div class="card">
+      ${bridge("whole")}
       <span class="badge ok">${t("PAYMENT CONFIRMED")}</span>
       <h1 style="margin-top:12px">${t("Payment receipt")}</h1>
       <div class="muted">${t("Confirmed by the payment gateway")}</div>

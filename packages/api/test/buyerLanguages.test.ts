@@ -6,7 +6,7 @@ import { createApp } from "../src";
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
-let bill: string;
+let bill: string, seller: number;
 const SCRIPT = { hi: /[\u0900-\u097F]/, gu: /[\u0A80-\u0AFF]/ };
 
 const get = async (path: string, cookie = "") => { const r = await app.request(path, { headers: { cookie } }); return { html: await r.text(), set: r.headers.get("set-cookie") ?? "" }; };
@@ -20,6 +20,7 @@ beforeAll(async () => {
   app = createApp({ db, authSecret: new TextEncoder().encode("x".repeat(32)), gateway: mockGateway({ publicBaseUrl: "http://test" }), now: () => new Date("2026-12-24T11:00:00+05:30") });
   const id = await upsertSeller(db, { ...DEMO_SELLER, code: "TAPI", udyamNumber: null });
   await setOwnerPin(db, id, "2468", "First Owner");
+  seller = id;
   await ingestInvoiceCsv(db, id, "x.csv", ["invoice_number,buyer_code,buyer_name,buyer_phone,buyer_language,buyer_city,invoice_date,due_date,amount,amount_paid,paid_on",
     "INV1,B1,Mehta <b>Sons</b>,+919876543210,hi,Surat,2026-11-20,2026-12-20,123456,0,", "INV2,B1,Mehta <b>Sons</b>,+919876543210,hi,Surat,2026-12-01,2026-12-30,500,0,"].join("\n"), "2026-12-24");
   await db.query("update buyers set pay_token = 'mehta-link-token'");
@@ -56,4 +57,36 @@ it.each(["hi", "gu"] as const)("says what went wrong in the same language, and a
   const alert = /<[^>]+role="alert"[^>]*>([\s\S]*?)<\//.exec(await r.text())?.[1] ?? "";
   expect(SCRIPT[lang].test(alert)).toBe(true);
   expect(alert).not.toMatch(/[A-Za-z]{3,}/);
+});
+
+it("shows the bridge with its gap while money is due, and whole when nothing is", async () => {
+  const due = (await get("/b/mehta-link-token")).html;
+  expect(due).toContain('src="/art/gap.webp"');
+  // The way to pay comes before the list of bills, and there is only one of it.
+  expect(due.indexOf('name="all"')).toBeLessThan(due.indexOf("<table>"));
+  expect(due.match(/name="all"/g)).toHaveLength(1);
+  await ingestInvoiceCsv(db, seller, "y.csv", ["invoice_number,buyer_code,buyer_name,buyer_phone,buyer_language,buyer_city,invoice_date,due_date,amount,amount_paid,paid_on",
+    "INV3,B2,Paid Up Stores,+919876543211,en,Surat,2026-11-20,2026-12-20,900,900,2026-12-19"].join("\n"), "2026-12-24");
+  await db.query("update buyers set pay_token = 'paid-up-token' where buyer_code = 'B2'");
+  const settled = (await get("/b/paid-up-token")).html;
+  expect(settled).toContain("Nothing is due");
+  expect(settled).toContain('src="/art/whole.webp"');
+  expect(settled).not.toContain('name="all"');
+});
+
+it("asks about a payment that is not confirmed yet before it offers to pay again", async () => {
+  await app.request("/b/mehta-link-token/pay", { method: "POST", body: new URLSearchParams({ all: "1" }) });
+  const { html } = await get("/b/mehta-link-token", "rmk_buyer_lang=en");
+  expect(html).toContain("Payment not confirmed yet");
+  expect(html.indexOf("Payment not confirmed yet")).toBeLessThan(html.indexOf('name="all"'));
+});
+
+it("serves the two pictures and nothing else from that folder", async () => {
+  for (const name of ["gap.webp", "whole.webp"]) {
+    const r = await app.request(`/art/${name}`);
+    expect([name, r.status, r.headers.get("content-type")]).toEqual([name, 200, "image/webp"]);
+    expect(r.headers.get("cache-control")).toContain("max-age=");
+    expect((await r.arrayBuffer()).byteLength).toBeLessThanOrEqual(40 * 1024);
+  }
+  for (const name of ["back.webp", "..%2Fpages.ts", "%2e%2e/app.ts"]) expect([name, (await app.request(`/art/${name}`)).status]).toEqual([name, 404]);
 });

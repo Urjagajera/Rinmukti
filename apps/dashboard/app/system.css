@@ -146,6 +146,12 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px 12px; margin-bottom:20px }
 .filters label { display:grid; gap:4px; font-size:14px; font-weight:600; flex:0 1 auto; min-width:0 }
 .filters label.wide { flex:1 1 220px }
+.filters summary { min-height:44px; display:flex; align-items:center; padding:0 12px; margin:0; font-size:14px; font-weight:600; cursor:pointer }
+.filters details>div { display:flex; flex-wrap:wrap; gap:12px }
+.filters details[open] { order:1; flex:1 0 100% }
+.bands { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px }
+/* Threads, as in the cash picture: the longer, the later. */
+.how-late { display:block; height:16px; max-width:160px; margin-top:8px; border-right:8px solid var(--late); background:repeating-linear-gradient(0deg,var(--late) 0 2px,transparent 2px 4px) }
 .filters :is(input,select) { width:100%; font-weight:400 }
 .metrics,.overview-grid,.overview-lower { display:grid; gap:20px; margin-bottom:20px }
 .metrics { grid-template-columns:repeat(4,minmax(0,1fr)) }

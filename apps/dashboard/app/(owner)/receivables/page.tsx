@@ -38,6 +38,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
   const { items, summary, matched } = await ownerGet<{ items: Receivable[]; summary: ReceivablesSummary; matched: { bills: number; outstanding: number } }>(
     `/api/owner/receivables${q.size ? `?${q}` : ""}`,
   );
+  const latest = Math.max(1, ...items.map((i) => -i.daysToDue)); // the longest bar
   const without = (...drop: string[]) => {
     const p = new URLSearchParams([...q].filter(([k]) => !drop.includes(k)));
     return `/receivables${p.size ? `?${p}` : ""}`;
@@ -64,8 +65,8 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <div>
           <h1>{t("Bills")}</h1>
           <p className="sub">
-            {t("Unpaid bills, most likely to be late first")} · {matched.bills === 1 ? t("1 bill") : t("{n} bills", { n: matched.bills })}, {t("{amount} of {total} owed", { amount: inr(matched.outstanding), total: inr(summary.outstanding) })}
-            {matched.bills > items.length && ` · ${t("first {n} listed", { n: items.length })}`}
+            <b>{matched.bills === 1 ? t("1 bill") : t("{n} bills", { n: matched.bills })}, {t("{amount} of {total} owed", { amount: inr(matched.outstanding), total: inr(summary.outstanding) })}</b>
+            <br/>{t("Unpaid bills, most likely to be late first")}{matched.bills > items.length && `, ${t("first {n} listed", { n: items.length })}`}
             {buyer && (
               <>
                 {" "}
@@ -74,14 +75,14 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
             )}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {tab("All", undefined)}
-          {tab("Likely late", "HIGH")}
-          {tab("Watch", "MEDIUM")}
-          {tab("On track", "LOW")}
-          <Only may="bills"><Link className="button" href="/receivables/new">{t("Add bill")}</Link></Only>
-        </div>
+        <Only may="bills"><Link className="button" href="/receivables/new">{t("Add bill")}</Link></Only>
       </div>
+      <nav className="bands" aria-label={t("Will they pay late?")}>
+        {tab("All", undefined)}
+        {tab("Likely late", "HIGH")}
+        {tab("Watch", "MEDIUM")}
+        {tab("On track", "LOW")}
+      </nav>
 
       <form className="filters" action="/receivables" role="search" aria-label={t("Filter bills")}>
         {band && <input type="hidden" name="band" value={band} />}
@@ -89,6 +90,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <label className="wide">{t("Bill or buyer")}
           <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder={t("Bill number, name or code")} />
         </label>
+        <details open={active.some(([k]) => k !== "q")}><summary>{t("More filters")}</summary><div>
         <label>{t("Due")}
           <select name="due" key={filters.due} defaultValue={filters.due}>
             <option value="">{t("Any time")}</option><option value="overdue">{t("Overdue")}</option><option value="week">{t("In the next 7 days")}</option>
@@ -102,6 +104,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </label>
         <label>{t("Due from")}<input type="date" name="from" key={filters.from} defaultValue={filters.from} /></label>
         <label>{t("Due to")}<input type="date" name="to" key={filters.to} defaultValue={filters.to} /></label>
+        </div></details>
         <button type="submit">{t("Apply")}</button>
         {active.length > 0 && <Link className="button ghost" href={without(...FILTERS)}>{t("Clear")}</Link>}
       </form>
@@ -134,6 +137,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 <td data-label={t("Due")} style={{ whiteSpace: "nowrap" }}>
                   {day(i.dueDate, lang)}
                   <div><DueTag daysToDue={i.daysToDue} lang={lang} /></div>
+                  {i.daysToDue < 0 && <i className="how-late" aria-hidden style={{ width: `${Math.max(12, Math.round((-i.daysToDue / latest) * 100))}%` }} />}
                 </td>
                 <td data-label={t("Payment risk")}>
                   <BandStatus band={i.band} isNew={i.newBuyer} lang={lang} />

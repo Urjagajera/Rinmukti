@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { registerMonitor, type createMonitor } from "./monitor";
 import { schedulerHealthy, registerScheduler, type createScheduler } from "./scheduler";
 import { registerBooks, type ZohoBooks } from "./books";
@@ -122,6 +123,12 @@ export function createApp(opts: ApiOptions) {
     });
     return c.json({ outcome: r.outcome }, r.httpStatus);
   });
+
+  // The two pictures on the buyer's pages. Read once: they are small and never change while the server runs.
+  for (const name of ["gap", "whole"]) {
+    const picture = readFileSync(new URL(`./art/${name}.webp`, import.meta.url));
+    app.get(`/art/${name}.webp`, (c) => c.body(picture, 200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=2592000" }));
+  }
 
   // ---------- invoice payments: the page behind every reminder link ----------
   // The address is the key to the page, so it is not passed on to a payment site, kept in a shared cache or indexed.
