@@ -98,6 +98,12 @@ export function threadWords(today: string, lang: Lang): ThreadWords {
   };
 }
 
+/** The headings and totals in the picture. */
+export function threadLabels(lang: Lang) {
+  const t = cashWords(lang);
+  return { sources: t("Money you’ll have"), bills: t("What you must pay"), helpers: t("Who could pay"), missing: t("still missing"), left: t("left over") };
+}
+
 export interface CashStory { title: string; text: string; /** A later day is worse than the first short one. */ more: string | null }
 
 /** The state of the cash in two sentences. `who`: the buyer being considered; one who can no longer help is ignored. `closed`: it was short a moment ago. */

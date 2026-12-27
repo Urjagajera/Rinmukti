@@ -1,0 +1,24 @@
+.wrap { max-width:1360px; margin:auto; padding:12px clamp(16px,3vw,40px) 0; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; min-height:44px }
+.bar p { margin:0; font-size:14px; line-height:20px; color:var(--text-2) }
+.bar b { color:var(--text) }
+.scene { height:clamp(300px,37vw,560px); margin-top:24px }
+.dialog { width:min(640px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:24px; border:0; border-radius:24px; background:var(--surface); color:var(--text) }
+.dialog::backdrop { background:#07164fb3 }
+.dialog h2 { margin:0 }
+.dialog p { margin:8px 0 0 }
+.choices { display:flex; flex-wrap:wrap; gap:16px; margin-top:16px }
+.choices label { display:grid; gap:4px; font-size:14px; font-weight:600 }
+.dialog .message { margin:16px 0; padding:16px; border-radius:12px; background:var(--page); white-space:pre-line; overflow-wrap:anywhere }
+.buttons { display:flex; flex-wrap:wrap; gap:8px }
+.after { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px 64px; padding-block:40px 64px }
+.after h2 { max-width:22ch; font-size:32px; line-height:1.2 }
+.after p { max-width:56ch; margin:12px 0 24px; color:var(--text-2) }
+.receipt { align-self:start; padding:24px; border-radius:16px; background:var(--surface) }
+.receipt h3 { margin:0 0 8px }
+.receipt dl { margin:0 }
+.receipt dl div { display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-top:1px solid var(--grid) }
+.receipt dt { color:var(--text-2) }
+.receipt dd { margin:0; font-weight:600; text-align:right }
+.receipt p { margin:8px 0 0; font-size:14px }
+@media(max-width:860px) { .scene { height:320px } .after { grid-template-columns:minmax(0,1fr); padding-block:32px 48px } }

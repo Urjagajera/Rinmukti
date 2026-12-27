@@ -1,0 +1,13 @@
+/* Sized for the place CashThreads keeps free: 264 by 456. */
+.phone { display:flex; flex-direction:column; gap:8px; width:264px; height:456px; padding:20px; overflow:hidden; border-radius:32px; background:var(--surface); box-shadow:0 0 0 2px var(--axis); font-size:16px; line-height:24px; color:var(--text); text-align:left }
+.phone p { margin:0 }
+.scene { flex:none; height:96px; margin:-20px -20px 4px; --w:560px; --shift:-62% }
+.langs { display:flex; gap:4px; margin:0 -8px }
+.langs button { min-height:44px; padding:0 8px; border:0; border-radius:12px; background:none; font-size:14px; font-weight:600; color:var(--text-2) }
+.langs button[aria-pressed=true] { background:var(--soft); color:var(--text) }
+.from { font-size:14px; line-height:20px; color:var(--text-2) }
+.from b { display:block; font-size:16px; line-height:24px; font-weight:600; color:var(--text) }
+.amount { font:400 32px/40px var(--display); letter-spacing:-.02em }
+.late { font-weight:600; color:var(--late) }
+.small { font-size:14px; line-height:20px; color:var(--text-2) }
+.go { width:100%; min-height:48px; margin-top:auto; justify-content:center }

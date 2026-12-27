@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLabels } from "@/components/LabelsProvider";
 import { CROSSED, Scene, WAITS } from "@/components/scene/Scene";
 import { CashThreads } from "@/components/threads/CashThreads";
-import { cashStory, cashWords, threadWords } from "@/lib/cashWords";
+import { cashStory, cashWords, threadLabels, threadWords } from "@/lib/cashWords";
 import { inr } from "@/lib/format";
 import type { CashForecast, CashView, OwnerTask } from "@/lib/ownerTypes";
 import { toThreads } from "@/lib/threads";
@@ -30,7 +30,6 @@ export function TodayCash({ f, contacts, mayCollect, numbers }: { f: CashForecas
   const buyer = s?.canHelp.find((b) => b.buyerCode === picked) ?? null;
   const who = buyer?.buyerCode ?? null;
   const input = useMemo(() => s && toThreads(s, f.startBalance, f.keepAtLeast, threadWords(f.today, lang)), [s, f, lang]);
-  const labels = { sources: c("Money you’ll have"), bills: c("What you must pay"), helpers: c("Who could pay"), missing: c("still missing"), left: c("left over") };
 
   // While there is a gap, watch for the payment that closes it. The page is loaded again only when a figure has changed.
   const seen = useRef("");
@@ -54,7 +53,7 @@ export function TodayCash({ f, contacts, mayCollect, numbers }: { f: CashForecas
   return <section className={css.today} data-tour="cash">
     <CashHead {...cashStory(f, { who, closed: startedShort }, lang)}/>
     {s && input && <>
-      <CashThreads input={input} look={{ moment: "ask", who, joined: who !== null }} labels={labels} height={STAGE} onPick={(id) => setPicked((now) => (now === id ? null : id))}/>
+      <CashThreads input={input} look={{ moment: "ask", who, joined: who !== null }} labels={threadLabels(lang)} height={STAGE} onPick={(id) => setPicked((now) => (now === id ? null : id))}/>
       {first && <div className={css.actions}>
         {buyer ? <>
           <p><b>{buyer.buyerName}</b><small>{inr(buyer.amount)}, {threadWords(f.today, lang).late(buyer.oldestDue)}, {buyer.bills === 1 ? t("1 bill") : t("{n} bills", { n: buyer.bills })}</small>

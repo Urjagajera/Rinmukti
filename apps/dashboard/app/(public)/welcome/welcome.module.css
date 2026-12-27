@@ -1,0 +1,61 @@
+.page { --side:max(clamp(16px,5vw,72px),calc((100vw - 1360px)/2)); overflow-x:clip }
+.words { display:grid; gap:20px; padding-inline:var(--side) }
+.ways { display:flex; flex-wrap:wrap; gap:12px }
+.ways :global(.button) { min-height:48px; padding:0 24px; font-size:16px }
+.page h1,.page h2 { max-width:22ch; font-size:clamp(32px,3.6vw,52px); line-height:1.1; letter-spacing:-.035em }
+/* Named one by one: the labels inside the picture are paragraphs too. */
+.words p,.steps p,.file p { font-size:20px; line-height:30px; color:var(--text-2) }
+.page :is(h1,h2):lang(hi),.page :is(h1,h2):lang(gu) { line-height:1.3; letter-spacing:0 }
+
+/* The sky of the drawing is the space for the words. */
+.hero { display:flex; flex-direction:column; min-height:max(600px,calc(100svh - 73px)) }
+.hero .words { position:relative; z-index:1; padding-block:clamp(24px,5vh,56px) }
+.page .hero h1 { max-width:none; font-size:clamp(36px,4.3vw,60px); line-height:1.12 }
+.hero h1 span { display:block; color:var(--b1) }
+.hero p { max-width:31em; margin:0 }
+.bridge { flex:1 1 560px; --u:200px; margin-top:-288px; pointer-events:none }
+.call { position:absolute; left:65%; bottom:67.5%; margin:0; padding:0 0 clamp(72px,11vw,176px) 16px; border-left:2px solid; font-size:16px; line-height:24px; font-weight:600; color:var(--late); white-space:nowrap; animation:call .5s 1.2s both }
+.call b { display:block; font:400 clamp(28px,3.4vw,48px)/1.1 var(--display); letter-spacing:-.02em }
+@keyframes call { from { opacity:0 } }
+
+.story { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:0 48px; padding-inline:var(--side) }
+.pin { --picture:clamp(440px,calc(100vh - 96px),680px); position:sticky; top:0; grid-column:2; grid-row:1; height:100vh; display:grid; align-items:center }
+.steps { grid-column:1; grid-row:1 }
+.steps article { min-height:100vh; display:flex; flex-direction:column; justify-content:center; gap:20px; padding-bottom:64px }
+.steps p { max-width:30em; margin:0 }
+
+.part { padding:clamp(64px,7vw,96px) var(--side) 0 }
+.part dl { margin:clamp(24px,3vw,48px) 0 0 }
+.part dl>div { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:4px 48px; padding-block:20px; border-top:1px solid var(--grid) }
+.part dt { font-size:20px; line-height:28px; font-weight:600 }
+.part dd { max-width:62ch; margin:0; font-size:18px; line-height:28px; color:var(--text-2) }
+.note { margin:16px 0 0; font-size:14px; line-height:20px; color:var(--text-2) }
+.file { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px 48px; align-items:center }
+.file p { max-width:32em; margin:20px 0 0 }
+.file .map { margin:0 }
+.file .map>div { grid-template-columns:minmax(0,3fr) minmax(0,7fr); align-items:center; gap:16px; padding-block:16px }
+.map dt { font:500 16px/24px var(--font-mono),monospace }
+.map dd { display:grid; grid-template-columns:minmax(0,1fr) minmax(112px,auto); align-items:center; gap:16px }
+.map span { overflow:hidden; border-right:8px solid var(--brand); font:500 14px/20px var(--font-mono),monospace; white-space:pre }
+.map b { font-size:18px; font-weight:600; color:var(--text) }
+
+.end { margin-top:clamp(64px,7vw,96px); padding-top:clamp(64px,7vw,96px); background:var(--panel); color:var(--panel-text) }
+.end .words p { margin:0; color:var(--panel-text-2) }
+.end :global(.button) { background:var(--panel-text); border-color:var(--panel-text); color:#0b2583 }
+.end :global(.button.ghost) { background:none; border-color:currentColor; color:inherit }
+.end :focus-visible { outline-color:var(--panel-text) }
+.whole { height:clamp(280px,37vw,620px); margin-top:16px }
+
+@media(max-width:860px) {
+  .words p,.steps p,.file p { font-size:18px; line-height:28px }
+  .hero .words { padding-bottom:144px }
+  .bridge { flex-basis:460px }
+  .call { padding-bottom:96px }
+  .story { display:block }
+  /* Above the texts, which slide away under it. */
+  .pin { --picture:clamp(344px,50vh,440px); height:auto; margin-inline:calc(-1*var(--side)); padding:16px var(--side) 8px; background:var(--page); z-index:2 }
+  .steps article { min-height:62vh; justify-content:flex-start; gap:12px; padding:28px 0 40px }
+  .part dl>div,.file { grid-template-columns:minmax(0,1fr) }
+  .file .map>div { grid-template-columns:minmax(0,1fr); gap:4px }
+}
+@media(prefers-reduced-motion:reduce) { .call { animation:none } }

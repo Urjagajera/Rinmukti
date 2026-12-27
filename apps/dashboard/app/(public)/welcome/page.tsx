@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SampleBillCard } from "@/components/SampleBillCard";
+import { CROSSED, Scene } from "@/components/scene/Scene";
 import { API_URL } from "@/lib/api";
-import { istToday } from "@/lib/format";
+import { inr, istToday } from "@/lib/format";
 import type { PublicKey } from "@/lib/i18nPublic";
 import { getPublicLabels } from "@/lib/lang";
-import { sampleBills } from "@/lib/sample";
+import { SAMPLE_BUYERS, SAMPLE_NUMBERS, sampleDueOn, sampleForecast } from "@/lib/sample";
+import { Story } from "./Story";
+import css from "./welcome.module.css";
 
-export const metadata: Metadata = { title: "Rinmukti: know which bills may be paid late" };
+export const metadata: Metadata = { title: "Rinmukti: see the day your cash falls short, and who can fix it" };
 
-const QUESTIONS: Array<[PublicKey, PublicKey]> = [
-  ["Who might pay late?", "Rinmukti looks at how this buyer paid earlier bills. It gives its reasons, so you can disagree. It is an estimate, not a promise."],
-  ["Who needs a reminder today?", "One message for all of a buyer’s bills, in their language and within the hours you set. A disputed bill is left out."],
-  ["How can the buyer settle it?", "They open a link on their phone. They can pay all or part, choose a date, ask for installments or report a problem."],
-  ["Am I being paid sooner?", "Rinmukti compares your own bills before and after reminders began. With too few paid bills it says so, instead of showing a number."],
+const RULES: Array<[PublicKey, PublicKey]> = [
+  ["Only in working hours", "10 in the morning to 7 in the evening, Monday to Saturday. You can change this."],
+  ["One message a day, three a week", "That’s the most any buyer gets, however many bills they owe."],
+  ["A promise is respected", "When a buyer picks a date to pay, reminders wait until that date."],
+  ["Stop means stop", "If a buyer asks for no more messages, none are sent."],
 ];
 const HONEST: Array<[PublicKey, PublicKey]> = [
   ["With your own bills", "Files from Tally, Zoho Books or Excel, late-payment estimates, cash forecast, bank statement matching, buyer statements and team sign-ins."],
@@ -22,32 +24,48 @@ const HONEST: Array<[PublicKey, PublicKey]> = [
 ];
 
 export default async function WelcomePage() {
-  const { t, date } = await getPublicLabels();
-  const bill = sampleBills(istToday())[0]!;
+  const { lang, t, date } = await getPublicLabels();
+  const today = istToday();
+  const missing = inr(sampleForecast(today, []).shortfall!.missing);
   const open = await fetch(`${API_URL}/api/owner/register`, { cache: "no-store", signal: AbortSignal.timeout(3000) })
     .then(async (r) => r.ok && ((await r.json()) as { open: boolean }).open).catch(() => false);
-  return <>
-    <section className="intro">
-      <div>
-        <h1>{t("Know which bills may be paid late, and what to do today.")}</h1>
-        <p>{t("For small businesses that sell on credit. Rinmukti shows who owes you, writes a polite reminder and gives your buyer an easy way to pay.")}</p>
-        <div className="intro-actions">
-          <Link className="button" href="/sample">{t("Try a sample business")}</Link>
-          {open && <Link className="button quiet" href="/register">{t("Register a business")}</Link>}
-        </div>
-        <p className="small">{t("No account needed. Nobody is contacted.")}</p>
+  // Headings as Tally writes them in its list of unpaid bills. The import knows all four.
+  const columns: Array<[string, string[], PublicKey]> = [
+    ["Party's Name", SAMPLE_BUYERS.map((b) => b.name), "Buyer"], ["Ref. No.", SAMPLE_BUYERS.map((b) => b.bill), "Bill number"],
+    ["Pending Amount", SAMPLE_BUYERS.map((b) => inr(b.amount)), "Still to pay"], ["Due on", SAMPLE_BUYERS.map((b) => date(sampleDueOn(today, b.id))), "Due date"],
+  ];
+  const ways = <div className={css.ways}>
+    <Link className="button" href="/sample">{t("Try a sample business")}</Link>
+    {open ? <Link className="button ghost" href="/register">{t("Register a business")}</Link> : <Link className="button ghost" href="/login">{t("Sign in")}</Link>}
+  </div>;
+  return <div className={css.page}>
+    <section className={css.hero}>
+      <div className={css.words}>
+        <h1>{t("Your buyers owe you.")}<span>{t("Your bills won’t wait.")}</span></h1>
+        <p>{t("Rinmukti finds the day your cash will fall short, and the buyer who can fix it, while there’s still time to ask.")}</p>
+        {ways}
       </div>
-      <SampleBillCard bill={bill} due={date(bill.dueOn)} t={t}/>
+      <Scene className={css.bridge} gone={[6]} numbers={SAMPLE_NUMBERS} priority>
+        <p className={css.call}><b>{missing}</b>{t("missing")}</p>
+      </Scene>
     </section>
-    <section className="public-section">
-      <h2>{t("One bill, four questions")}</h2>
-      <dl className="questions">{QUESTIONS.map(([q, a]) => <div key={q}><dt>{t(q)}</dt><dd>{t(a)}</dd></div>)}</dl>
-      <Link className="button" href="/sample">{t("Follow this bill yourself")}</Link>
+    <Story key={lang} lang={lang} date={today}/>
+    <section className={css.part}>
+      <h2>{t("It follows up for you, and never hounds anyone.")}</h2>
+      <dl>{RULES.map(([q, a]) => <div key={q}><dt>{t(q)}</dt><dd>{t(a)}</dd></div>)}</dl>
     </section>
-    <section className="public-section">
+    <section className={`${css.part} ${css.file}`}>
+      <div><h2>{t("Bring the file you already have.")}</h2><p>{t("Export from Tally or upload your Excel sheet. Rinmukti matches the columns, and you check them before anything is saved.")}</p></div>
+      <dl className={css.map}>{columns.map(([theirs, values, ours]) => <div key={ours}><dt>{theirs}</dt><dd><span>{values.join("  ")}</span><b>{t(ours)}</b></dd></div>)}</dl>
+    </section>
+    <section className={css.part}>
       <h2>{t("What works today")}</h2>
-      <dl className="questions plain">{HONEST.map(([q, a]) => <div key={q}><dt>{t(q)}</dt><dd>{t(a)}</dd></div>)}</dl>
-      <p className="hint">{t("All names and amounts on this page are made up.")}</p>
+      <dl>{HONEST.map(([q, a]) => <div key={q}><dt>{t(q)}</dt><dd>{t(a)}</dd></div>)}</dl>
+      <p className={css.note}>{t("All names and amounts on this page are made up.")}</p>
     </section>
-  </>;
+    <section className={css.end}>
+      <div className={css.words}><h2>{t("See what next Saturday looks like.")}</h2><p>{t("No account needed. Nobody is contacted.")}</p>{ways}</div>
+      <Scene className={css.whole} gone={[6]} filled={1} at={CROSSED} numbers={SAMPLE_NUMBERS}/>
+    </section>
+  </div>;
 }
