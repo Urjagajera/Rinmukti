@@ -3,20 +3,20 @@
   grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr);
   gap: 20px;
   align-items: start;
-  margin-top: 22px;
+  margin-top: 24px;
 }
 .stack,
 .side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .side {
   position: sticky;
   top: 76px;
-  gap: 10px;
+  gap: 12px;
 }
 .list {
   overflow: auto;
@@ -26,7 +26,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 4px;
   width: 100%;
   background: var(--surface);
   color: var(--text);
@@ -44,7 +44,7 @@
   color: var(--come-ink);
 }
 .list span {
-  font-size: 0.9rem;
+  font-size:14px;
   font-weight: 400;
 }
 .grid input,
@@ -55,22 +55,22 @@
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--axis);
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .stack input {
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .stack form .row {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .row,
 .factor {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
 }
@@ -78,7 +78,7 @@
   display: grid;
   grid-template-columns: 1fr auto;
   border-bottom: 1px solid var(--grid);
-  padding: 6px 0;
+  padding: 8px 0;
 }
 .score,
 .stats strong {
@@ -90,13 +90,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
   gap: 12px;
-  font-size: 0.93rem;
+  font-size:14px;
   color: var(--text-2);
 }
 .notice,
 .result {
-  padding: 14px;
-  border-radius: 10px;
+  padding: 16px;
+  border-radius: 12px;
   background: var(--hover);
 }
 .notice {

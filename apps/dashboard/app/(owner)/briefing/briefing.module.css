@@ -1,7 +1,7 @@
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 20px;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
@@ -11,12 +11,12 @@
   margin: 0;
 }
 .stack h3 {
-  font-size: 17px;
+  font-size: 16px;
 }
 .controls,
 .focus {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   align-content: start;
 }
 .controls form,
@@ -25,11 +25,11 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 22px;
+  gap: 12px 24px;
 }
 .controls label {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
 }
 .controls input[type="checkbox"] {
@@ -45,12 +45,12 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .tiles > * {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 4px;
   background: var(--hover);
   border-radius: 12px;
   padding: 16px;
@@ -80,7 +80,7 @@
 }
 .chart {
   display: grid;
-  gap: 13px;
+  gap: 12px;
   list-style: none;
   padding: 0;
   margin: 20px 0 0;
@@ -113,10 +113,10 @@
 .history details {
   border-top: 1px solid var(--grid);
   padding: 12px 0;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .history summary {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text);
   font-weight: 600;
   margin: 0 0 12px;

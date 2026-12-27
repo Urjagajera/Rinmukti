@@ -1,6 +1,6 @@
 // M66: the only thing kept on the device is the "no connection" page below. Never add a page, an answer from the API or
 // a receipt to this cache: a shared phone would show them after signing out, and old balances would look current.
-const CACHE = "rinmukti-offline-1", OFFLINE = "/offline.html";
+const CACHE = "rinmukti-offline-2", OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

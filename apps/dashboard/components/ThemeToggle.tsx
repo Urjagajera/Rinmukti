@@ -15,9 +15,13 @@ export function ThemeToggle({ initial }: { initial: "light" | "dark" }) {
       type="button"
       className="icon-btn"
       aria-label={next === "dark" ? t("Switch to dark theme") : t("Switch to light theme")}
-      onClick={() => {
-        document.documentElement.dataset.theme = next;
+      onClick={(e) => {
+        const root = document.documentElement, b = e.currentTarget.getBoundingClientRect();
+        const change = () => { root.dataset.theme = next; };
         document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+        // The circle in system.css starts here. A browser without view transitions just switches.
+        root.style.setProperty("--at", `${b.x + b.width / 2}px ${b.y + b.height / 2}px`);
+        if (document.startViewTransition) document.startViewTransition(change); else change();
         setTheme(next);
       }}
     >

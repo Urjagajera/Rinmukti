@@ -112,7 +112,7 @@ export function AmountBars({
             title={`${r.name}: ${formatExact(r.amount)}${r.count !== undefined ? ` across ${r.count} ${countLabel ?? ""}` : ""}`}
             style={{ display: "grid", gridTemplateColumns: "120px 1fr", alignItems: "center", gap: 10 }}
           >
-            <span style={{ fontSize: 13, color: "var(--text-2)" }}>{r.name}</span>
+            <span style={{ fontSize: 14, color: "var(--text-2)" }}>{r.name}</span>
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <div
                 style={{
@@ -124,7 +124,7 @@ export function AmountBars({
                   flex: "none",
                 }}
               />
-              <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 14, whiteSpace: "nowrap" }}>
                 {format(r.amount)}
                 {r.count !== undefined && <span style={{ color: "var(--muted)" }}> · {r.count}</span>}
               </span>

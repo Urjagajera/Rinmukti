@@ -44,7 +44,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const v = await ownerGet<CashView>("/api/owner/cash");
   const f = v.forecast;
-  const small = { padding: "2px 8px", fontSize: 12 };
+  const small = { padding: "4px 12px", fontSize: 14 };
   return (
     <Only may="cashWrite" locked>
       <div className="topbar">

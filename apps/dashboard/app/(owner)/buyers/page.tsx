@@ -28,7 +28,7 @@ function Toggle({ code, field, on, onLabel, offLabel }: { code: string; field: s
       <input type="hidden" name="code" value={code} />
       <input type="hidden" name="field" value={field} />
       <input type="hidden" name="value" value={String(!on)} />
-      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 13 }}>
+      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 14 }}>
         {on ? onLabel : offLabel}
       </button>
     </form>
@@ -82,7 +82,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                         name="phone" type="tel" required maxLength={20} defaultValue={b.phone ?? ""} placeholder={t("10-digit number")}
                         aria-label={t("Phone number of {name}", { name: b.name })} style={{ width: 150, padding: "4px 8px" }}
                       />
-                      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 13 }}>{t("Save")}</button>
+                      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 14 }}>{t("Save")}</button>
                     </form>
                   </details>
                 </td>

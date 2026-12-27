@@ -213,7 +213,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label={t("Messages per buyer per week")} name="perWeek" value={s.contact.capsPerBuyer.perWeek} def={d.contact.capsPerBuyer.perWeek} min={1} max={20} />
           </div>
           <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
-            <legend style={{ fontSize: 13, color: "var(--text-2)", marginBottom: 6 }}>{t("Working days")}</legend>
+            <legend style={{ fontSize: 14, color: "var(--text-2)", marginBottom: 6 }}>{t("Working days")}</legend>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               {WEEKDAYS.map((name, i) => (<label key={name} style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   <input type="checkbox" name="day" value={i} defaultChecked={s.contact.workingDays.includes(i)} />

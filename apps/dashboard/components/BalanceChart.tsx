@@ -51,7 +51,7 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
   return (
     <div style={{ position: "relative" }}>
       {!same && (
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13, color: "var(--text-2)", marginBottom: 6 }}>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14, color: "var(--text-2)", marginBottom: 6 }}>
           {shown.map((s) => (
             <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span aria-hidden style={{ width: 16, height: 2, background: s.color }} />
@@ -103,7 +103,7 @@ export function BalanceChart({ days, keepAtLeast, comparisonLabel }: { compariso
           role="status"
           style={{
             position: "absolute", top: 30, pointerEvents: "none", background: "var(--surface)", border: "1px solid var(--axis)", borderRadius: 8,
-            padding: "6px 10px", fontSize: 13, ...(at! > days.length / 2 ? { left: `${(L / W) * 100 + 1}%` } : { right: 8 }),
+            padding: "6px 10px", fontSize: 14, ...(at! > days.length / 2 ? { left: `${(L / W) * 100 + 1}%` } : { right: 8 }),
           }}
         >
           <div style={{ color: "var(--text-2)" }}>{t("{day}, end of day", { day: at === 0 ? t("Today") : dayMonth(d.date) })}</div>
