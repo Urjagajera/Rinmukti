@@ -19,7 +19,7 @@ export default async function ChangePinPage({ searchParams }: { searchParams: Pr
   const { t } = await getLabels();
   const pin = { type: "password", inputMode: "numeric", required: true, maxLength: 8, pattern: "[0-9]{6,8}", autoComplete: "new-password" } as const;
   return <SignInShell><form action={save} className="account-form">
-    <div><h2>{t("Choose a new PIN")}</h2><p className="sub">{t("Your PIN was chosen by an owner. Pick one only you know.")}</p></div>
+    <div><h1>{t("Choose a new PIN")}</h1><p className="sub">{t("Your PIN was chosen by an owner. Pick one only you know.")}</p></div>
     {error && <div role="alert" className="banner critical">{error === "different" ? t("The two PINs are different.") : error}</div>}
     <label>{t("The PIN you were given")}<input name="current" type="password" inputMode="numeric" required maxLength={8} autoComplete="current-password"/></label>
     <label>{t("PIN, 6 to 8 digits")}<input name="pin" {...pin}/></label>

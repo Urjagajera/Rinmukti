@@ -10,7 +10,7 @@ export default async function RegisterPage() {
     .then(async (r) => r.ok && ((await r.json()) as { open: boolean }).open).catch(() => false);
   return <SignInShell>
     {open ? <RegisterForm lang={lang}/> : <div className="account-form">
-      <h2>{t("Register a business")}</h2>
+      <h1>{t("Register a business")}</h1>
       <p>{t("New registrations are closed on this server.")}</p>
       <p className="signin-links"><Link href="/login">{t("Back to sign in")}</Link></p>
     </div>}

@@ -1,17 +1,16 @@
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { Logo } from "@/components/Logo";
+import { Scene } from "@/components/scene/Scene";
 import { getLabels } from "@/lib/lang";
+import { SAMPLE_NUMBERS } from "@/lib/sample";
+import Link from "next/link";
+import css from "./signin.module.css";
 
-/** The two-column frame around sign-in, registration and PIN recovery. */
-export async function SignInShell({ children }: { children: React.ReactNode }) {
+/** The frame around sign-in, registration and PIN recovery. `bare`: the page brings its own layout and bridge. */
+export async function SignInShell({ children, bare }: { children: React.ReactNode; bare?: boolean }) {
   const { t } = await getLabels();
-  return <main className="login">
-    <section className="welcome">
-      <Logo/>
-      <div><h1>{t("Stay ahead of every payment.")}</h1>
-      <p>{t("See what’s overdue, plan your cash flow and know who to call today.")}</p></div>
-      <div className="login-art" aria-hidden>{[16,25,21,34,28,40,53,41,54,70,57,77,95].map((n,i)=><i key={i} style={{height:n+"%"}}/>)}</div>
-    </section>
-    <div className="signin"><div className="signin-box"><LanguagePicker/>{children}</div></div>
-  </main>;
+  return <div className={css.frame}>
+    <header className="public-bar"><Link href="/welcome" className="home" aria-label={`Rinmukti, ${t("See how it works")}`}><Logo/></Link><LanguagePicker/></header>
+    {bare ? children : <><main className={css.box}>{children}</main><Scene className={css.scene} gone={[6]} numbers={SAMPLE_NUMBERS}/></>}
+  </div>;
 }

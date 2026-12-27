@@ -33,7 +33,7 @@ export function RegisterForm({ lang }: { lang: Lang }) {
   const v = state.values ?? {};
   if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang} next="/setup"/>;
   return <form action={submit} className="account-form" key={JSON.stringify(v)}>
-    <div><h2>{t("Register a business")}</h2><p className="sub">{t("It starts empty. Only you can see what you add.")}</p></div>
+    <div><h1>{t("Register a business")}</h1><p className="sub">{t("It starts empty. Only you can see what you add.")}</p></div>
     {state.error && <div role="alert" className="banner critical">{state.error}</div>}
     <label>{t("Business name")}<input name="legalName" required minLength={2} maxLength={120} autoComplete="organization" defaultValue={v.legalName}/></label>
     <label>{t("Your name")}<input name="ownerName" required minLength={2} maxLength={80} autoComplete="name" defaultValue={v.ownerName}/></label>
@@ -59,7 +59,7 @@ export function RecoverForm({ lang }: { lang: Lang }) {
   const [state, submit, busy] = useActionState(recover, {});
   if (state.recoveryCode) return <RecoveryCode code={state.recoveryCode} lang={lang} next={state.reviewTeam ? "/team?done=recovered" : "/"}/>;
   return <form action={submit} className="account-form" key={state.reset ? "pin" : "code"}>
-    <div><h2>{state.reset ? t("Choose a new PIN") : t("Reset your PIN")}</h2>
+    <div><h1>{state.reset ? t("Choose a new PIN") : t("Reset your PIN")}</h1>
       <p className="sub">{state.reset ? t("This works once, for 15 minutes. Other devices are signed out.") : t("Use the recovery code you wrote down when you registered.")}</p></div>
     {state.error && <div role="alert" className="banner critical">{state.error}</div>}
     {state.reset ? <NewPin lang={lang}/> : <>
@@ -87,7 +87,7 @@ export function JoinForm({ lang }: { lang: Lang }) {
   }, []);
   const v: Record<string, string | undefined> = state.values ?? link;
   return <form action={submit} className="account-form" key={JSON.stringify(v)}>
-    <div><h2>{t("Join your team")}</h2><p className="sub">{t("Use the invite an owner sent you. You choose your own PIN.")}</p></div>
+    <div><h1>{t("Join your team")}</h1><p className="sub">{t("Use the invite an owner sent you. You choose your own PIN.")}</p></div>
     {state.error && <div role="alert" className="banner critical">{state.error}</div>}
     <div className="pair">
       <label>{t("Business code")}<input name="code" required minLength={2} maxLength={20} autoComplete="off" style={{ textTransform: "uppercase" }} defaultValue={v.code}/></label>
