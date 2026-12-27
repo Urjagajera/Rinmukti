@@ -1,6 +1,6 @@
 # Rinmukti hosting guide
 
-M32 prepares a **demo deployment with synthetic records**. The dashboard and the API run on Cloud Run (Amplify Gen 3 also works for the dashboard) and only the API connects to Supabase Postgres. **Keep everything in Mumbai:** Supabase `ap-south-1`, Cloud Run `asia-south1` and, if used, Amplify `ap-south-1`. A page makes up to 34 database calls one after another, so with the database in Tokyo and the API in Mumbai the overview was measured at 3.2 seconds instead of 0.07 (simulated, 130 ms per call). Mock checkout can mark a test invoice paid. Do not connect this demo to real customer records.
+M32 prepares a **demo deployment with synthetic records**. The dashboard runs on Vercel and the API on Cloud Run (the dashboard can also run on Cloud Run or Amplify Gen 3) and only the API connects to Supabase Postgres. **Keep everything in Mumbai:** Supabase `ap-south-1`, Cloud Run `asia-south1`, Vercel `bom1` and, if used, Amplify `ap-south-1`. A page makes up to 34 database calls one after another, so with the database in Tokyo and the API in Mumbai the overview was measured at 3.2 seconds instead of 0.07 (simulated, 130 ms per call). Mock checkout can mark a test invoice paid. Do not connect this demo to real customer records.
 
 ## Reproduce the local checks
 
@@ -48,7 +48,17 @@ Cloud Run disables the in-process reminder and briefing timers because CPU can b
 - Resend: add a webhook to `<API address>/webhooks/resend`, put its secret in `RESEND_WEBHOOK_SECRET`, then run `--secrets` and `--deploy` again.
 - Zoho Books: add `<dashboard address>/settings/books/zoho` as a redirect address at Zoho, then run `--secrets` and `--deploy` again with `DASHBOARD_ORIGIN=<dashboard address>` in `.env`. Without it, Zoho Books is off.
 
-## Cloud Run dashboard
+## Vercel dashboard
+
+Deploy the API first. Vercel's free plan is for personal or non-commercial use only. A business needs a paid plan or one of the alternatives below.
+
+1. Install the tool with `npm i -g vercel` and sign in with `vercel login`.
+2. Commit your changes. Only committed files are sent, so no settings file can leave this computer.
+3. Run `RINMUKTI_API_URL=<API address> bash deploy/vercel.sh` to list the files. Add `--deploy` to publish. The first run creates the project `rinmukti`. Set `VERCEL_PROJECT` for another name.
+
+`apps/dashboard/vercel.json` keeps the pages in Mumbai. Never add database, signing, payment or provider keys to Vercel. Pushing to GitHub does not publish: run the script again after changing pages. For rollback, use `vercel rollback`.
+
+## Cloud Run dashboard (alternative)
 
 Deploy the API first. Use the same `GCP_PROJECT` and `GCP_PROJECT_NUMBER`.
 
