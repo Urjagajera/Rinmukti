@@ -41,8 +41,8 @@
     main a:not([class]):hover { text-underline-offset:6px }
   }
   .cta:focus-visible svg { animation:drive .9s var(--ease) }
-  .next { animation:next 2.2s 1.4s 4 }
-  .next:is(:hover,:active) { animation:none }
+  .button.next { animation:next 2.2s 1.4s 4 }
+  .button.next:is(:hover,:active) { animation:none }
 
   /* A page settles in from the top down. */
   .main>* { animation:enter .45s var(--ease) backwards }
