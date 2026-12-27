@@ -126,6 +126,7 @@ npm run test:amplify                        # production build of the dashboard
 
 ## Read more
 
+- [M72–M81 roadmap and team tracker](docs/15-collections-roadmap.md#team-tracker), including installment decisions, order acceptance and buyer relationship protection
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)
 - [Hosting guide](deploy/README.md)
