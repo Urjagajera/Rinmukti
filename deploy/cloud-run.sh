@@ -71,6 +71,10 @@ if [[ $mode == --secrets ]]; then
     id=$(secret_name "$name")
     gcloud secrets describe "$id" --project="$GCP_PROJECT" >/dev/null 2>&1 ||
       gcloud secrets create "$id" --project="$GCP_PROJECT" --replication-policy=user-managed --locations="$region"
+    if [[ "$(gcloud secrets versions access latest --secret="$id" --project="$GCP_PROJECT" 2>/dev/null)" == "$(value "$name")" ]]; then
+      echo "Unchanged $id"
+      continue
+    fi
     # Through standard input, so the value is never in a command line.
     value "$name" | gcloud secrets versions add "$id" --project="$GCP_PROJECT" --data-file=- >/dev/null
     gcloud secrets add-iam-policy-binding "$id" --project="$GCP_PROJECT" \
