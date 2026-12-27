@@ -21,6 +21,7 @@
     "data": "tsx packages/api/src/data.ts",
     "providers:check": "tsx packages/api/src/checkProviders.ts",
     "api": "tsx packages/api/src/server.ts",
+    "demo": "tsx packages/api/src/demo.ts",
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
     "prediction:report": "tsx packages/seed/src/prediction-cli.ts",

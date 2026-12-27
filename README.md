@@ -75,6 +75,8 @@ npm run dashboard                             # second terminal, http://localhos
 
 Open <http://localhost:3000/login> and sign in with code `TAPI` and PIN `2468`. These work only on the demo data you just made.
 
+**For a short story instead,** run `npm run demo` in place of the second and third commands and sign in with code `SAMPLE`. A shop is ₹60,000 short on pay day, and one buyer has made an offer. The [demo script](docs/demo-script.md) shows it in three minutes. Nothing is saved.
+
 1. **Bills** ranks what is unpaid by risk, with the reasons.
 2. **Payments & reminders** shows the messages buyers received. Open a payment link to see the buyer's side.
 3. Pay there with the practice checkout. The bill is marked paid only after the signed confirmation arrives.
@@ -129,6 +131,7 @@ npm run test:amplify                        # production build of the dashboard
 - [M72–M81 roadmap and team tracker](docs/15-collections-roadmap.md#team-tracker), including installment decisions, order acceptance and buyer relationship protection
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)
+- [Three-minute demo script](docs/demo-script.md) and [prediction report](docs/prediction-report.md)
 - [Hosting guide](deploy/README.md)
 - [Incident runbook](docs/13-incident-runbook.md) and [records runbook](docs/14-records-runbook.md)
 - Round 1: [deck](docs/submission/Rinmukti_Round1_Deck.pdf) and [project document](docs/submission/Rinmukti_Round1_Project_Document.pdf)
