@@ -422,6 +422,8 @@ export interface CashCycle {
   minComparable: number;
   /** The seller settings these figures used, so the page can say what they mean. */
   dsoPeriodDays: number;
+  /** Billed in the last dsoPeriodDays, in rupees. */
+  periodSales: number;
   beforeWindowDays: number;
   graceDays: number;
 }
@@ -444,6 +446,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
   const { trendMonths, dsoPeriodDays, beforeWindowDays, minComparable } = settings.collections.cashView;
   const graceDays = settings.latePay.graceDays;
   const dsoByMonth: CashCycle["dsoByMonth"] = [];
+  let periodSales = 0; // of the last month end, which is today
   for (const d of monthEnds(asOf, trendMonths)) {
     // What was owed at the end of day d: invoiced by then, minus every payment recorded on or before d.
     // Part payments from the books come without a date (amount_paid above the dated payments): they
@@ -457,7 +460,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
          from invoices i where i.seller_id = $1 and i.invoice_date <= $2::date`,
       [sellerId, d, dsoPeriodDays],
     )).rows[0]!;
-    const sales = Number(r.sales90);
+    const sales = periodSales = Number(r.sales90);
     const outstanding = Math.max(0, Number(r.outstanding));
     dsoByMonth.push({ asOf: d, outstanding, dso: sales > 0 ? Math.round((outstanding / sales) * dsoPeriodDays * 10) / 10 : 0 });
   }
@@ -510,6 +513,7 @@ export async function getCashCycle(db: Db, sellerId: number, asOf: string): Prom
     viaReminderLink: { payments: link.n, amount: Number(link.amount) / 100 },
     minComparable,
     dsoPeriodDays,
+    periodSales,
     beforeWindowDays,
     graceDays,
   };

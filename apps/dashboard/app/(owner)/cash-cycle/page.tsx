@@ -7,6 +7,7 @@ import { inr, pct } from "@/lib/format";
 import { ownerGet } from "@/lib/ownerApi";
 import { SOURCE_LABEL, type CashCycle } from "@/lib/ownerTypes";
 import type { BeforePayment, CashStory } from "../../../../../packages/db/src/cashStory";
+import { Sooner } from "./Sooner";
 
 const monthName = (iso: string, lang: Lang) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[lang], { month: "short", year: "2-digit", timeZone: "UTC" });
@@ -100,6 +101,9 @@ export default async function CashCyclePage() {
         </div>
         <p className="hint">{t("Payments that were not made online have a date but no time, so anything on the same day is not counted as coming first.")}</p>
       </>}
+
+      {/* An estimate, so it comes after everything that was measured. */}
+      <Sooner sales={Math.round((cc.periodSales * 365) / cc.dsoPeriodDays / 1000) * 1000} days={Math.round(cc.dsoByMonth.at(-1)?.dso ?? 0)} basis={cc.dsoPeriodDays} />
     </>
   );
 }

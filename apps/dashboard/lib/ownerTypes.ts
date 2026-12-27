@@ -221,6 +221,7 @@ export interface CashCycle {
   viaReminderLink: { payments: number; amount: number };
   minComparable: number;
   dsoPeriodDays: number;
+  periodSales: number;
   beforeWindowDays: number;
   graceDays: number;
 }

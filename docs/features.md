@@ -967,3 +967,19 @@ The first line that fits is shown, with its dates, how often they were contacted
 **Known limits.** The numbers above are first guesses, not findings. No business owner has checked them yet; measure how often owners agree, repeat contacts, opt-outs and missed follow-ups before any of this changes automatic reminders. Messages you send from your own WhatsApp are not recorded, so they are not counted. A native speaker has not checked the Hindi and Gujarati.
 
 The rules are `packages/core/src/contactAdvice.ts`, the facts `packages/db/src/contactAdvice.ts`. Run `npm test -- contactAdvice reminders deliveries`.
+
+## M76 What would being paid sooner be worth?
+
+At the end of **Insights, Cash cycle**, below everything that was measured, you can try out what faster payment would mean. Move the slider and read the amount. Nothing is saved.
+
+**Example.** ₹1 crore of credit sales in a year, paid 10 days sooner: about **₹2,73,973** is in your bank instead of with your buyers. That is sales × days ÷ 365.
+
+- **Your numbers.** Sales and days start from your own books: the bills of the period used for days to collect (90 days unless you changed it), stretched to a year. You can change both.
+- **It is not profit.** It is your own money, earlier, once.
+- **Interest** is counted only if you enter the rate of a loan this money would replace.
+- **Cost** is shown for a year and taken off the interest, never off the released money. Without a rate the two are not compared.
+- **Hours** stay hours. They are not turned into rupees.
+
+**Known limits.** A quiet or busy season makes the stretched year wrong, so check it. This is a sum, not a promise: nothing here says Rinmukti will bring payments forward. A native speaker has not checked the Hindi and Gujarati.
+
+The calculation is `packages/core/src/paidSooner.ts`. Run `npm test -- paidSooner`.
