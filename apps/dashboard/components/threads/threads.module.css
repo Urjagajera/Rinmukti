@@ -1,0 +1,22 @@
+/* Before the script has measured the box, the labels are a plain two-column list that can already be read and pressed. */
+.stage { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 32px; align-content:start; min-height:var(--h) }
+.stage canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.ready { display:block }
+.l { margin:0; font-size:16px; line-height:20px; text-align:left; color:var(--text) }
+.ready .l { position:absolute; left:0; top:0; overflow:hidden; transition:opacity .35s }
+.ready .off { opacity:0; visibility:hidden }
+.l b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.l span { display:block; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.head { font-weight:600; line-height:24px; white-space:nowrap }
+.ready .row { display:flex; flex-direction:column; justify-content:center }
+.big b { font:400 clamp(20px,2.1vw,32px)/1.2 var(--display); letter-spacing:-.02em }
+.big.last b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.gap b,.gap span { color:var(--late) }
+.gap span { font-weight:600 }
+.stage button.help { min-height:44px; justify-content:center; align-items:flex-start; gap:0; padding:0; border:0; border-radius:4px; background:none; color:var(--text); font-weight:400; cursor:pointer; touch-action:pan-y; scale:none }
+.help b { max-width:100%; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px }
+.help:hover b,.help[aria-pressed=true] b { color:var(--late) }
+.phone { overflow:visible!important; transform-origin:0 0 }
+@media(max-width:860px) { .stage { gap:8px 16px } .l { font-size:14px } .l i { display:none } .big b { font-size:20px } }
+.l i { font-style:normal }
+@media(prefers-reduced-motion:reduce) { .ready .l { transition:none } }

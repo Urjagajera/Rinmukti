@@ -1,0 +1,16 @@
+/* The bridge. Its art keeps the same cream and cobalt in both themes: at night only the sky above it is dark. */
+.scene { position:relative; overflow:hidden; container-type:size; --u:0px }
+/* --u leaves empty sky at the top for words; --w is the narrowest the drawing may get before its sides are cut off. */
+.in { position:absolute; top:var(--u); left:50%; width:max(100cqw,calc(267cqh - 2.67*var(--u)),var(--w,1040px)); aspect-ratio:2400/900; transform:translateX(var(--shift,-50%)) }
+.in img { position:absolute; display:block; max-width:none }
+.in .full { inset:0; width:100%; height:100% }
+.in .front { left:0; bottom:0; width:100% }
+.water { position:absolute; left:0; top:60%; width:100%; height:37% }
+.in .truck { width:13.75%; top:13.8%; transition:left 1.8s cubic-bezier(.3,.05,.2,1) }
+.bridge { position:absolute; inset:27.8% 0 auto; display:grid; grid-template-columns:repeat(10,minmax(0,1fr)) }
+.bridge i { aspect-ratio:288/400; margin-right:-1px; background:url(/art/span.webp) 0 0/100% 100% }
+.bridge .gone { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 288 400' preserveAspectRatio='none'%3E%3Cpath d='M4 62H284V212H256A112 103 0 0 0 32 212H4Z' fill='%23fcecd0' stroke='%23bf300c' stroke-width='8' stroke-dasharray='18 11'/%3E%3C/svg%3E"),url(/art/stump.webp) }
+.bridge .back { background-image:url(/art/stump.webp),url(/art/span-new.webp); clip-path:inset(-40px 0 20.6% 0); animation:drop .5s cubic-bezier(.3,1.4,.5,1) }
+@keyframes drop { from { opacity:0; transform:translateY(-32px) } }
+@media(max-width:860px) { .in { transform:translateX(var(--shift,-66%)) } }
+@media(prefers-reduced-motion:reduce) { .in .truck { transition:none } .bridge .back { animation:none } }
