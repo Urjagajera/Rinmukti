@@ -153,7 +153,7 @@ async function All({ data, csv, open }: { data: Shared & { buyers: Summary[] }; 
       <a className="button" href={csv} download>{t("CSV for the accountant")}</a></div>
     <Demo on={data.demo} />
     <Balance s={total} />
-    <p>{rich(t("{owed} is still owed on bills, {overduePaise} of it overdue.{lower}{link}"), { owed: rupees(owed), overduePaise: rupees(sum((b) => b.overduePaise)), lower: (advance > 0 && ` ${t("{advance} was received but is not used on these bills, so the closing balance is lower.", { advance: rupees(advance) })}`) || "", link: data.to === data.today && <>{" "}{rich(t("{link} shows the same amount owed, plus any bills dated after today."), { link: <Link href="/">{t("Overview")}</Link> })}</> })}</p>
+    <p>{rich(t("{owed} is still owed on bills, {overduePaise} of it overdue.{lower}{link}"), { owed: rupees(owed), overduePaise: rupees(sum((b) => b.overduePaise)), lower: (advance > 0 && ` ${t("{advance} was received but is not used on these bills, so the closing balance is lower.", { advance: rupees(advance) })}`) || "", link: data.to === data.today && <>{" "}{rich(t("{link} shows the same amount owed, plus any bills dated after today."), { link: <Link href="/">{t("Today")}</Link> })}</> })}</p>
     <Notes undatedPaise={sum((b) => b.undatedPaise)} to={data.to} notes={{
       laterBills: sum((b) => b.notes.laterBills), laterPaise: sum((b) => b.notes.laterPaise), writtenOffBills: sum((b) => b.notes.writtenOffBills), writtenOffPaise: sum((b) => b.notes.writtenOffPaise), undone: [],
     }} />

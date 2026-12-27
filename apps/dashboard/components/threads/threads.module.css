@@ -7,8 +7,8 @@
 .ready .off { opacity:0; visibility:hidden }
 .l b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .l span { display:block; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.head { font-weight:600; line-height:24px; white-space:nowrap }
-.ready .row { display:flex; flex-direction:column; justify-content:center }
+.head { grid-column:1/-1; font-weight:600; line-height:24px; white-space:nowrap }
+.row { display:flex; flex-direction:column; justify-content:center }
 .big b { font:400 clamp(20px,2.1vw,32px)/1.2 var(--display); letter-spacing:-.02em }
 .big.last b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
 .gap b,.gap span { color:var(--late) }

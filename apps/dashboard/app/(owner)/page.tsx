@@ -1,6 +1,10 @@
 import { Icon, type SymbolName } from "@/components/Icon";
 import Link from "next/link";
-import { CashPanel, contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
+import { Suspense } from "react";
+import { contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
+import { AskBalance, TodayCash, type Contact } from "@/components/today/TodayCash";
+import { TodaySkeleton } from "@/components/today/TodaySkeleton";
+import today from "@/components/today/today.module.css";
 import { TodayLine } from "@/components/TodayLine";
 import { inr, ist, istDay, pct } from "@/lib/format";
 import { LOCALE, localize, type Translate } from "@/lib/i18n";
@@ -12,7 +16,7 @@ import { AGENDA } from "@/components/agenda";
 import { Tour } from "@/components/Tour";
 import type { Key } from "@/lib/i18n";
 import { ownerPost } from "@/lib/ownerApi";
-import type { CashView, OwnerOverview, OwnerTask, PaymentRow, Receivable, SettingsResponse } from "@/lib/ownerTypes";
+import type { BuyerRow, CashView, OwnerOverview, OwnerTask, PaymentRow, Receivable, SettingsResponse } from "@/lib/ownerTypes";
 import type { Notices } from "../../../../packages/db/src/agenda";
 
 /** What Collections has agreed with buyers, from the same list as Notifications. Plain due dates are left out. */
@@ -42,7 +46,21 @@ function receivedChange({ last30Days, previous30Days }: OwnerOverview["received"
   return t(change > 0 ? "Last 30 days · {amount} more than the 30 before" : "Last 30 days · {amount} less than the 30 before", { amount });
 }
 
-export default async function OwnerOverviewPage({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string }> }) {
+/** Shown in place at once, with its shape, while the figures load. Not a loading.tsx: that would also cover every other page. */
+export default function TodayPage({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string }> }) {
+  return <Suspense fallback={<TodaySkeleton/>}><Today searchParams={searchParams}/></Suspense>;
+}
+
+/** How to reach the buyers who could close the gap. */
+async function contactsFor(cash: CashView | null, tasks: OwnerTask[]): Promise<Record<string, Contact>> {
+  const codes = new Set(cash?.forecast?.shortfall?.canHelp.map((b) => b.buyerCode));
+  if (codes.size === 0) return {};
+  const { buyers } = await ownerGet<{ buyers: BuyerRow[] }>("/api/owner/buyers");
+  return Object.fromEntries(buyers.filter((b) => codes.has(b.buyerCode))
+    .map((b) => [b.buyerCode, { phone: b.phone, whatsapp: tasks.find((task) => task.buyerCode === b.buyerCode)?.whatsapp }]));
+}
+
+async function Today({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string }> }) {
   const { setup, tour } = await searchParams;
   const { may, role, tourDone } = await getMe();
   const collections = role === "COLLECTIONS";
@@ -61,6 +79,10 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
   const s = o.summary;
   const r = o.reminders;
   const f = cash?.forecast;
+  const contacts = may.includes("collect") ? await contactsFor(cash, tasks) : {};
+  const leads = cash !== null && o.hasBills;
+  // The owner's own bills, for the numbers in the water.
+  const numbers = [...(f?.shortfall ? [...f.shortfall.coming, ...f.shortfall.canHelp].map((b) => b.amount) : []), ...top.items.map((i) => i.outstanding)].slice(0, 24);
   const overdueBills = o.ageing.slice(1).reduce((n, b) => n + b.invoices, 0);
   const daysLate = (due: string) => daysBetween(due, o.asOf);
 
@@ -196,20 +218,6 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
         </p>
       </div>
   );
-  const cashLines = <>
-    {f && f.level !== "ok" && <CashPanel f={f} href="/cash" lang={lang} />}
-    {f?.level === "ok" && <div className="banner good"><Link href="/cash">{t("Cash stays above {keep} until {date}", { keep: inr(f.keepAtLeast), date: day(f.until, lang) })}</Link>{t(", even if likely-late buyers do not pay.")}</div>}
-    {cash && !f && o.hasBills && may.includes("cashWrite") && (
-      <p style={{ margin: "20px 0" }}>
-        {t("Want a warning before cash runs short?")} <Link href="/cash">{t("Enter your bank balance and payments")}</Link>
-      </p>
-    )}
-    {cash?.balance?.askAgain && may.includes("cashWrite") && (
-      <p style={{ margin: "20px 0" }}>
-        {t("Your bank balance is {n} days old.", { n: cash.balance.age })} <Link href="/cash">{t("Update it")}</Link>
-      </p>
-    )}
-  </>;
   const list = (id: string, title: string, href: string, empty: string, rows: Array<{ key: string; name: string; note: string; late?: boolean; amount: number; href?: string }>) => (
     <section className="card priorities" data-tour={id}>
       <div className="section-title"><h2>{title}</h2><Link href={href}>{t("View all")} <Icon name="arrow" size={15}/></Link></div>
@@ -229,8 +237,8 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
   return (
     <>
       {(tour || !tourDone) && <Tour role={role} hasBills={o.hasBills} lang={lang} replay={!!tour} finish={finishTour}/>}
-      <div className="page-intro">
-        <div><h1>{t("Overview")}</h1><p className="sub">{date}</p></div>
+      <div className={leads ? today.bar : "page-intro"}>
+        {leads ? <span>{date}</span> : <div><h1>{t("Today")}</h1><p className="sub">{date}</p></div>}
         <div className="quick">
           {accountant && <Link className="button ghost" href="/receivables/new"><Icon name="bill"/>{t("Add bill")}</Link>}
           {may.includes("bills") && <Link data-tour="upload" className={accountant ? "button" : "button ghost"} href="/upload"><Icon name="upload"/>{t("Upload bills")}</Link>}
@@ -256,9 +264,9 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
         </ol>
       </section>}
       {!o.hasBills && !may.includes("bills") && <p className="banner">{t("No bills yet. They appear here after an owner or accountant adds them.")}</p>}
-      {!accountant && <div data-tour="cash">
-        {cashLines}
-      </div>}
+      {leads && (f ? <TodayCash f={f} contacts={contacts} mayCollect={may.includes("collect")} numbers={numbers}/> : <AskBalance mayWrite={may.includes("cashWrite")} numbers={numbers}/>)}
+      {f && cash?.outgoings.length === 0 && <p className="banner">{t("No salaries, rent or other payments are recorded, so a shortage may be missed.")} <Link href="/cash">{t("Add them")}</Link></p>}
+      {cash?.balance?.askAgain && may.includes("cashWrite") && <p className="banner">{t("Your bank balance is {n} days old.", { n: cash.balance.age })} <Link href="/cash">{t("Update it")}</Link></p>}
       <div className="metrics" data-tour="metrics">
         {collections ? <>
           {metric(t("Calls for today"), String(tasks.length), t("Reminders were not enough"), "phone", "/tasks")}
@@ -293,7 +301,6 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             key: `${p.invoiceNumber}-${n}`, name: p.buyerName, note: `${p.invoiceNumber} · ${day(p.paidOn, lang)}`, amount: p.amount,
           })))}
         </div>
-        {cashLines}
       </> : <>
         <div className="overview-grid"><TodayLine o={o} lang={lang} />{calls}</div>
         <section className="grid two overview-lower">{flagged}{reminders}</section>

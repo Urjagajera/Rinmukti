@@ -43,7 +43,7 @@ export function TodayLine({ o, lang }: { o: OwnerOverview; lang: Lang }) {
     })),
     ...coming.map((w, i) => ({
       kind: "come" as const,
-      label: i === 0 ? t("This week") : day(w.weekStart, lang),
+      label: day(w.weekStart, lang),
       full: i === 0 ? t("Expected this week") : t("Expected in the week from {date}", { date: day(w.weekStart, lang) }),
       amount: w.amount,
       note: "",

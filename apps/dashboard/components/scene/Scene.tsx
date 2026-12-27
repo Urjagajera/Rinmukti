@@ -20,7 +20,7 @@ export function Scene({ gone, filled = 0, at = WAITS, numbers, priority, classNa
   useEffect(() => (amounts ? flow(water.current!, amounts.split(",").map((n) => inr(+n))) : undefined), [amounts]);
   const load = priority ? { loading: "eager", fetchPriority: "high" } as const : { loading: "lazy" } as const;
   return <div className={`${css.scene} ${className}`} aria-hidden>
-    <div className={css.in}>
+    <div className={`${css.in} ${at === CROSSED ? css.crossed : ""}`}>
       {/* eslint-disable @next/next/no-img-element -- already sized and compressed; the layers must share one box */}
       <img className={css.full} src="/art/back.webp" alt="" {...load}/>
       <canvas ref={water} className={css.water} style={{ fontFamily: "var(--font-mono), monospace" }}/>

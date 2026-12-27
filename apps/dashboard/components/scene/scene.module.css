@@ -12,5 +12,6 @@
 .bridge .gone { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 288 400' preserveAspectRatio='none'%3E%3Cpath d='M4 62H284V212H256A112 103 0 0 0 32 212H4Z' fill='%23fcecd0' stroke='%23bf300c' stroke-width='8' stroke-dasharray='18 11'/%3E%3C/svg%3E"),url(/art/stump.webp) }
 .bridge .back { background-image:url(/art/stump.webp),url(/art/span-new.webp); clip-path:inset(-40px 0 20.6% 0); animation:drop .5s cubic-bezier(.3,1.4,.5,1) }
 @keyframes drop { from { opacity:0; transform:translateY(-32px) } }
-@media(max-width:860px) { .in { transform:translateX(var(--shift,-66%)) } }
-@media(prefers-reduced-motion:reduce) { .in .truck { transition:none } .bridge .back { animation:none } }
+/* A phone sees only a part, so it follows the truck across. */
+@media(max-width:860px) { .in { transform:translateX(var(--shift,-66%)); transition:transform 1.8s cubic-bezier(.3,.05,.2,1) } .in.crossed { transform:translateX(var(--shift,-76%)) } }
+@media(prefers-reduced-motion:reduce) { .in,.in .truck { transition:none } .bridge .back { animation:none } }

@@ -3,8 +3,9 @@ import { translator, TRANSLATIONS } from "../../../apps/dashboard/lib/i18n";
 import { BUYER_TRANSLATIONS } from "../../api/src/buyerWords";
 import { MESSAGES, type Row } from "../src";
 import { PUBLIC_TRANSLATIONS } from "../../../apps/dashboard/lib/i18nPublic";
+import { CASH_TRANSLATIONS } from "../../../apps/dashboard/lib/cashWords";
 
-it.each([["dashboard", TRANSLATIONS], ["public", PUBLIC_TRANSLATIONS], ["buyer page", BUYER_TRANSLATIONS], ["message", MESSAGES]] as Array<[string, ReadonlyArray<Row>]>)("every %s label has Hindi and Gujarati text with the same placeholders", (_, rows) => {
+it.each([["dashboard", TRANSLATIONS], ["public", PUBLIC_TRANSLATIONS], ["cash picture", CASH_TRANSLATIONS], ["buyer page", BUYER_TRANSLATIONS], ["message", MESSAGES]] as Array<[string, ReadonlyArray<Row>]>)("every %s label has Hindi and Gujarati text with the same placeholders", (_, rows) => {
   const slots = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
   for (const [en, hi, gu] of rows) {
     expect([en, slots(hi)]).toEqual([en, slots(en)]);

@@ -31,11 +31,11 @@ export function tourSteps(role: Role, hasBills: boolean): TourStep[] {
     { title: "Safe to explore", text: "Look around freely. You cannot change the books or contact a buyer by mistake.", at: [] },
     find,
   ];
+  const cash: TourStep = { title: "Cash and risk", text: "Enter your bank balance and Rinmukti warns you before money runs short. It also marks the bills likely to be paid late.", at: [spot("cash"), ...menu("/cash")] };
+  const owed: TourStep = { title: "What you are owed", text: "What is owed, what is late and what came in. Choose a number to see the bills behind it.", at: [spot("metrics")] };
+  const start: TourStep = { title: "Start here", text: "These steps fill this page. Until then the numbers stay at zero.", at: [spot("start")] };
   return [
-    hasBills
-      ? { title: "What you are owed", text: "What is owed, what is late and what came in. Choose a number to see the bills behind it.", at: [spot("metrics")] }
-      : { title: "Start here", text: "These steps fill this page. Until then the numbers stay at zero.", at: [spot("start")] },
-    { title: "Cash and risk", text: "Enter your bank balance and Rinmukti warns you before money runs short. It also marks the bills likely to be paid late.", at: menu("/cash") },
+    ...(hasBills ? [cash, owed] : [start, cash]),
     { title: "Who to call today", text: "When reminders are not enough, the buyer appears here with the amount and phone number.", at: [spot("calls")] },
     { title: "You set the rules", text: "No reminder goes to a buyer before you approve your rules. Change the hours, days and tone in Settings.", at: menu("/settings") },
     { title: "Bring in your team", text: "Invite an accountant, someone for calls or a viewer. Each has their own sign-in and sees what their role allows.", at: menu("/team") },

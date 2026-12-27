@@ -9,6 +9,6 @@ export default async function NoAccessPage() {
   return <>
     <h1>{t("Not part of your role")}</h1>
     <p>{t("You are signed in as {label}. Ask an owner of {legalName} if you need this page.", { label: say(ROLES[me.role].label), legalName: me.legalName })}</p>
-    <p><Link className="button" href="/">{t("Go to Overview")}</Link></p>
+    <p><Link className="button" href="/">{t("Go to Today")}</Link></p>
   </>;
 }

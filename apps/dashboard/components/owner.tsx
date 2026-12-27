@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Status } from "@/components/charts";
 import { inr, inrWords } from "@/lib/format";
 import { LOCALE, translator, type Lang } from "@/lib/i18n";
@@ -21,7 +20,7 @@ export function day(iso: string | null, lang: Lang = "en") {
 }
 
 /** The cash warning and the calls that would fix it. */
-export function CashPanel({ f, href, lang = "en" }: { f: CashForecast; href?: string; lang?: Lang }) {
+export function CashPanel({ f, lang = "en" }: { f: CashForecast; lang?: Lang }) {
   const t = translator(lang);
   const short = f.level === "short";
   const c = short ? f.expected : f.careful;
@@ -43,7 +42,6 @@ export function CashPanel({ f, href, lang = "en" }: { f: CashForecast; href?: st
             : t(f.call!.enough ? "Calling {names} can cover it: {amount} is due." : "Start with {names}: {amount} is due, but it will not be enough.", { names, amount: money(f.call!.total) })}
         </p>
       </div>
-      {href && <Link className="button" href={href}>{t("See who to call")}</Link>}
     </section>
   );
 }

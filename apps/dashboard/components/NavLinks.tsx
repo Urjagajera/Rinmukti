@@ -12,7 +12,7 @@ import type { OwnerSearch } from "@/lib/ownerTypes";
 
 const groups: [Key, [string, Key, SymbolName][]][] = [
   ["Workspace", [
-    ["/", "Overview", "home"], ["/notifications", "Notifications", "bell"], ["/briefing", "Daily briefing", "file"], ["/ask", "Ask Rinmukti", "spark"],
+    ["/", "Today", "home"], ["/notifications", "Notifications", "bell"], ["/briefing", "Daily briefing", "file"], ["/ask", "Ask Rinmukti", "spark"],
   ]],
   ["Collections", [
     ["/receivables", "Bills", "bill"], ["/buyers", "Buyers", "people"], ["/tasks", "Calls", "phone"],
