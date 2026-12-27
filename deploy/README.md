@@ -1,6 +1,6 @@
 # Rinmukti hosting guide
 
-M32 prepares a **demo deployment with synthetic records**. The dashboard runs on Amplify Gen 3, the API runs on Cloud Run and only the API connects to Supabase Postgres. **Keep all three in Mumbai:** Supabase `ap-south-1`, Cloud Run `asia-south1`, Amplify `ap-south-1`. A page makes up to 34 database calls one after another, so with the database in Tokyo and the API in Mumbai the overview was measured at 3.2 seconds instead of 0.07 (simulated, 130 ms per call). Mock checkout can mark a test invoice paid. Do not connect this demo to real customer records.
+M32 prepares a **demo deployment with synthetic records**. The dashboard and the API run on Cloud Run (Amplify Gen 3 also works for the dashboard) and only the API connects to Supabase Postgres. **Keep everything in Mumbai:** Supabase `ap-south-1`, Cloud Run `asia-south1` and, if used, Amplify `ap-south-1`. A page makes up to 34 database calls one after another, so with the database in Tokyo and the API in Mumbai the overview was measured at 3.2 seconds instead of 0.07 (simulated, 130 ms per call). Mock checkout can mark a test invoice paid. Do not connect this demo to real customer records.
 
 ## Reproduce the local checks
 
@@ -48,7 +48,17 @@ Cloud Run disables the in-process reminder and briefing timers because CPU can b
 - Resend: add a webhook to `<API address>/webhooks/resend`, put its secret in `RESEND_WEBHOOK_SECRET`, then run `--secrets` and `--deploy` again.
 - Zoho Books: add `<dashboard address>/settings/books/zoho` as a redirect address at Zoho, then run `--secrets` and `--deploy` again with `DASHBOARD_ORIGIN=<dashboard address>`. Without it, Zoho Books is off. Keep it set on every later deployment.
 
-## AWS Amplify dashboard
+## Cloud Run dashboard
+
+Deploy the API first. Use the same `GCP_PROJECT` and `GCP_PROJECT_NUMBER`.
+
+1. Commit your changes. Only committed files are sent, so no settings file can leave this computer.
+2. Run `bash deploy/dashboard.sh` to see the command. `--build` builds the image on this computer with Docker.
+3. Run `bash deploy/dashboard.sh --deploy` to publish. The address is `https://rinmukti-PROJECT_NUMBER.asia-south1.run.app`.
+
+The dashboard only knows the API's address. It runs as its own service account without any role, so it cannot read the API's keys. After changing pages, commit and deploy again. For rollback, use the Revisions tab of the `rinmukti` service.
+
+## AWS Amplify dashboard (alternative)
 
 Connect this repository to an **Amplify Gen 3** app in **Mumbai (ap-south-1)**. Select the branch containing M32 and the app root `apps/dashboard`. Keep the full repository checkout available. The build installs from the root lockfile and uses modules in `packages/core`. The Gen 3 Next.js adapter and output directory are configured in `apps/dashboard/amplify.jsonc`. Use Node 22+ during the build. [Next.js adapter](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html)
 
