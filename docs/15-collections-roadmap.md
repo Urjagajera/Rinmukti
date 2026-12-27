@@ -12,7 +12,7 @@ Claim a row by replacing **Open** with your handle and branch or draft PR. Chang
 
 | ID | Deliverable | Priority | Start or dependency | Estimate | Owner / PR | Status |
 |---|---|---|---|---|---|---|
-| [M72](#m72) | Owner interviews and usability tests | P0 | Start now with the example below | 4–6 h | Open | Planned |
+| [M72](#m72) | Owner interviews and usability tests | P0 | Start now with the example below | 4–6 h | Script: Heet / `new-look`. Interviews: open | Script in review, [0 interviews done](owner-interviews.md) |
 | [M73](#m73) | Cash preview before approving installments | P0 | M18, M21, M25. Test wording with M72 | 14–22 h | dhrumil246 / `feat/m73-cash-preview` | In review |
 | [M74](#m74) | Prediction quality and baseline report | P0 | M54. Start with generated history | 3–5 h | Heet / `new-look` | In review |
 | [M75](#m75) | Three-minute demo and release rehearsal | P0 | Script now. Use verified M73 and M74 results | 2–3 h | Heet / `new-look` | In review |

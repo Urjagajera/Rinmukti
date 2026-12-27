@@ -131,6 +131,7 @@ npm run test:amplify                        # production build of the dashboard
 - [M72–M81 roadmap and team tracker](docs/15-collections-roadmap.md#team-tracker), including installment decisions, order acceptance and buyer relationship protection
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)
+- [Owner interviews](docs/owner-interviews.md): the script. None done yet
 - [Three-minute demo script](docs/demo-script.md) and [prediction report](docs/prediction-report.md)
 - [Why the warnings use rules and not a trained model](docs/model-decision.md)
 - [Hosting guide](deploy/README.md)
