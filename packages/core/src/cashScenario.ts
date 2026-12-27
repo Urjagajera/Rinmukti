@@ -24,9 +24,10 @@ export function buildCashWindow(
   keepAtLeast: number,
   bills: OpenBill[],
   outgoings: Outgoing[],
+  days = 30,
 ): CashWindow {
-  const until = addDays(today, 29);
-  const out = Array<number>(30).fill(0);
+  const until = addDays(today, days - 1);
+  const out = Array<number>(days).fill(0);
   for (const o of outgoings)
     for (const date of outgoingDates(o, today, until)) {
       const index = (Date.parse(date) - Date.parse(today)) / 86400000;

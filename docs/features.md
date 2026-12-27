@@ -4,7 +4,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 
 - **Predict who pays late:** [MSME invoice collections](#m8-msme-invoice-collections-intake-late-payment-score-receivables-queue), [Prediction check](#m54-prediction-check), [Buyer credit intelligence](#m24-buyer-credit-intelligence)
 - **Follow up:** [Automated follow-ups](#m9-automated-follow-ups), [Send on WhatsApp](#m15-send-on-whatsapp), [Promise to pay](#m16-promise-to-pay), [Voice agent](#m20-voice-agent), [WhatsApp agent](#m22-whatsapp-agent), [Twilio voice reminders](#m34-twilio-voice-reminders), [Conversational voice reminders](#m35-conversational-voice-reminders), [Reminder emails](#m53-reminder-emails), [Reminder history](#m57-reminder-history)
-- **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
+- **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Can I wait for this money?](#m73-can-i-wait-for-this-money), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [The Today line](#m19-the-today-line-our-own-design)
 - **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
 - **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
@@ -864,3 +864,23 @@ Rinmukti can sit on the home screen of a phone or computer and open like an app.
 **Known limits.** No native speaker has checked the Hindi and Gujarati, and nobody who uses a screen reader has tried the app. Both are needed before claiming full support.
 
 Run `npm test -- words dashboardLabels publicPages buyerLanguages`.
+
+## M73 Can I wait for this money?
+
+"Can I give my buyer more time and still pay my staff on Friday?" When a buyer asks to pay a bill in two parts, **Collections, Installments** shows an owner what those dates do to their cash, before they approve. No migration.
+
+**Example.** You have ₹70,000, pay ₹1,20,000 in salaries on Friday and want to keep ₹10,000. A buyer who owes ₹2,00,000 offers ₹20,000 on Thursday and the rest on Monday. The page says you would be ₹30,000 short of paying everything, and ₹40,000 short of also keeping your ₹10,000. It suggests asking for ₹60,000 on Thursday. It also shows what happens if Thursday's money comes only on Monday.
+
+1. Enter your bank balance, and salaries, rent and other payments, under **Cash ahead**.
+2. Open **Installments**. The first two-payment request is compared. **See what this does to your cash** opens another one.
+3. **Try another split** compares your own amount and dates.
+4. **Decline and ask for this** sends the buyer a message in their language. You can change it first. The buyer sends a new plan from their payment page, and you approve that one.
+
+**How the suggestion is worked out.** This bill is taken out of the normal cash forecast. The largest amount missing between the two payments is the first payment to ask for. If you run short before the buyer's first date, the day before the shortage is suggested. The suggestion is shown only if it keeps your reserve on every day compared. If no split of this bill can do that, the page says why.
+
+- **Nothing changes by looking.** Your forecast, reminders and the request stay as they were. Approval still checks the balance, buyer and dates again.
+- **Your cash stays private.** The comparison is only for someone who may approve plans and see cash, which today is the owner. The buyer's message has only the bill, amounts and dates.
+
+**Known limits.** Two payments only, with the second within 90 days. Three or four payments are checked by hand. It relies on the balance and payments you entered, and says so when the balance is old or no payments are recorded. Other buyers are counted on the dates we expect them to pay, and the page says how much of that is from buyers likely to pay late. Balances are at the end of the day, so it warns when money and a payment fall on the same day. No business owner has tried it yet, and a native speaker has not checked the Hindi and Gujarati.
+
+The calculation is `packages/core/src/planPreview.ts`. Run `npm test -- planPreview installments`.

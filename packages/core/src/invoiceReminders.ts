@@ -222,6 +222,7 @@ const TEXT: Record<MessageLanguage, {
   stop: string;
   stopLink: (url: string) => string;
   subject: (seller: string, overdue: boolean) => string;
+  revise: (bill: string, first: string, firstDate: string, second: string, secondDate: string) => string;
 }> = {
   en: {
     date: (iso) => {
@@ -243,6 +244,7 @@ const TEXT: Record<MessageLanguage, {
     stop: "Reply STOP to stop reminders.",
     stopLink: (u) => `Stop reminders: ${u}`,
     subject: (s, late) => (late ? `Payment overdue: ${s}` : `Payment reminder from ${s}`),
+    revise: (bill, a, on, b, by) => `Could you pay ₹${a} by ${on} and ₹${b} by ${by} for ${bill}? If that works, please send the new plan through your payment link.`,
   },
   hi: {
     date: (iso) => iso.split("-").reverse().join("-"),
@@ -261,6 +263,7 @@ const TEXT: Record<MessageLanguage, {
     stop: "अनुस्मारक बंद करने के लिए STOP लिखें।",
     stopLink: (u) => `अनुस्मारक बंद करें: ${u}`,
     subject: (s, late) => (late ? `भुगतान बकाया: ${s}` : `${s} की ओर से भुगतान अनुस्मारक`),
+    revise: (bill, a, on, b, by) => `क्या आप ${bill} के लिए ${on} तक ₹${a} और ${by} तक ₹${b} चुका सकते हैं? अगर यह ठीक है, तो कृपया अपने भुगतान लिंक से नई योजना भेजें।`,
   },
   gu: {
     date: (iso) => iso.split("-").reverse().join("-"),
@@ -279,11 +282,18 @@ const TEXT: Record<MessageLanguage, {
     stop: "રિમાઇન્ડર બંધ કરવા STOP લખો.",
     stopLink: (u) => `રિમાઇન્ડર બંધ કરો: ${u}`,
     subject: (s, late) => (late ? `ચુકવણી બાકી: ${s}` : `${s} તરફથી ચુકવણીનું રિમાઇન્ડર`),
+    revise: (bill, a, on, b, by) => `શું તમે ${bill} માટે ${on} સુધીમાં ₹${a} અને ${by} સુધીમાં ₹${b} ચૂકવી શકો? જો આ બરાબર હોય, તો કૃપા કરીને તમારી ચુકવણી લિંકથી નવી યોજના મોકલો.`,
   },
 };
 
 export function messageLanguage(preferred: string): MessageLanguage {
   return preferred === "hi" || preferred === "gu" ? preferred : "en";
+}
+
+/** Asks a buyer to send their installment request again with other amounts or dates. */
+export function renderPlanRequest(m: { language: MessageLanguage; bill: string; split: readonly [{ date: string; paise: number }, { date: string; paise: number }] }): string {
+  const t = TEXT[m.language], [a, b] = m.split.map((p) => [(p.paise / 100).toLocaleString("en-IN", { minimumFractionDigits: p.paise % 100 ? 2 : 0 }), t.date(p.date)]) as [[string, string], [string, string]];
+  return t.revise(m.bill, ...a, ...b);
 }
 
 export function renderReminderSubject(m: Pick<ReminderMessageInput, "language" | "tone" | "sellerName">): string {

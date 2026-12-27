@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { day } from "@/components/owner";
+import Link from "next/link";
+import { mayI } from "@/lib/me";
+import type { PlanCash } from "../../../../../packages/db/src/planCash";
+import { CashCheck } from "./CashCheck";
 
 type Plan = {
   id: number;
@@ -32,12 +36,24 @@ async function review(form: FormData) {
 export default async function Installments({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; check?: string; first?: string; date1?: string; date2?: string }>;
 }) {
   const { lang, t, say } = await getLabels();
   const plans = await ownerGet<Plan[]>("/api/owner/installments");
-  const { saved, error } = await searchParams;
-  const pending = plans.filter((p) => p.status === "pending").length;
+  const sp = await searchParams;
+  const { saved } = sp;
+  const waiting = plans.filter((p) => p.status === "pending");
+  const pending = waiting.length;
+  // One plan is compared at a time: the one asked for, or the first that can be.
+  const mayCash = (await mayI("approve")) && (await mayI("cashRead"));
+  const checked = mayCash ? waiting.find((p) => String(p.id) === sp.check) ?? waiting.find((p) => p.schedule.length === 2) ?? waiting[0] : undefined;
+  const compare = (own: string) => ownerGet<PlanCash | { refused: string }>(`/api/owner/installments/${checked!.id}/cash${own}`, (refused) => ({ refused }));
+  const own = checked && String(checked.id) === sp.check && sp.first && sp.date1 && sp.date2 ? `?${new URLSearchParams({ first: sp.first, date1: sp.date1, date2: sp.date2 })}` : "";
+  let result = checked && (await compare(own));
+  const error = sp.error ?? (own && result && "refused" in result ? result.refused : undefined);
+  if (own && result && "refused" in result) result = await compare("");
+  const cash = result && !("refused" in result) ? result : null;
+  const ask = cash?.ready ? cash.request : null;
   return (
     <>
       <div className="topbar">
@@ -62,7 +78,7 @@ export default async function Installments({
           alignItems: "start",
         }}
       >
-        {plans.map((p) => (<section key={p.id} className="card">
+        {plans.map((p) => (<section key={p.id} id={`plan-${p.id}`} className="card" style={cash && p.id === checked?.id ? { gridColumn: "1 / -1" } : undefined}>
             <div className="sub">
               #{p.id} · {p.bill} · <strong>{say(p.status)}</strong>
             </div>
@@ -85,7 +101,16 @@ export default async function Installments({
               </div>))}
             {p.missed && <p>{t("Missed on {missed}. Check Calls for unpaid balances.", { missed: day(p.missed, lang) })}</p>}
             {p.note && <p style={{ overflowWrap: "anywhere" }}>{t("Your reply · {note}", { note: p.note })}</p>}
-            {p.status === "pending" && (<Only may="approve"><form action={review}>
+            {cash && p.id === checked?.id && <CashCheck id={p.id} d={cash} />}
+            {p.status === "pending" && (<Only may="approve">
+              {mayCash && p.id !== checked?.id && <p><Link href={`/installments?check=${p.id}#plan-${p.id}`}>{t("See what this does to your cash")}</Link></p>}
+              {p.id === checked?.id && ask && <form action={review} className="plan-ask">
+                <input type="hidden" name="id" value={p.id} />
+                <label>{t("Message to the buyer, in their language")}<textarea name="note" rows={4} maxLength={300} required defaultValue={ask} key={ask} /></label>
+                <p className="hint">{t("This declines the request. The buyer reads your message on their payment page, sends a new plan, and you approve it then.")}</p>
+                <button name="decision" value="decline">{t("Decline and ask for this")}</button>
+              </form>}
+              <form action={review}>
                 <input type="hidden" name="id" value={p.id} />
                 <p className="sub">{t("Approval pauses reminders until a payment is missed. The invoice due date stays the same.")}</p>
                 <label>{t("Reply to buyer (optional)")}<input
@@ -96,7 +121,7 @@ export default async function Installments({
                   />
                 </label>
                 <div style={{ display: "flex", gap: 10 }}>
-                  <button name="decision" value="approve">{t("Approve plan")}</button>
+                  <button className={p.id === checked?.id && ask ? "ghost" : undefined} name="decision" value="approve">{t("Approve plan")}</button>
                   <button className="ghost" name="decision" value="decline">{t("Decline")}</button>
                 </div>
               </form></Only>)}

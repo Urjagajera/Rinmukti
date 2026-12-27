@@ -15,6 +15,7 @@ export { predictContact } from "./contactIntent";
 export * from "./whatsapp";
 export * from "./credit";
 export * from "./cashScenario";
+export * from "./planPreview";
 export * from "./ask";
 export * from "./scan";
 export * from "./predictionCheck";

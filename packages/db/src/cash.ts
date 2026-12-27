@@ -66,25 +66,38 @@ export async function getCashView(db: Db, sellerId: number, today: string): Prom
   });
 }
 
+/** What every cash projection starts from. Without a typed balance the start is 0 and means nothing. */
+export async function readCashFacts(db: Db, sellerId: number, today: string) {
+  const { cashWarning } = (await loadSellerSettings(db, sellerId)).collections;
+  const [b, outgoings] = [await loadBalance(db, sellerId), await loadOutgoings(db, sellerId)];
+  const age = b ? Math.round((Date.parse(today) - Date.parse(b.asOf)) / 86_400_000) : 0;
+  return {
+    balance: b && { amount: b.amount, asOf: b.asOf, age, askAgain: age >= cashWarning.askBalanceAfterDays },
+    cash: {
+      outgoings, keepAtLeast: cashWarning.keepAtLeast,
+      bills: b ? await loadCashBills(db, sellerId, today) : [],
+      startBalance: b ? await balanceToday(db, sellerId, b, outgoings, today) : 0,
+    },
+  };
+}
+
 export async function readCashView(db: Db, sellerId: number, today: string): Promise<CashView> {
   const { cashWarning } = (await loadSellerSettings(db, sellerId)).collections;
-  const [balance, all] = [await loadBalance(db, sellerId), await loadOutgoings(db, sellerId)];
+  const { balance, cash } = await readCashFacts(db, sellerId, today);
+  const { outgoings: all, bills, startBalance } = cash;
   const outgoings = all
     .map((o) => ({ id: o.id, name: o.name, amount: o.amount, repeats: o.repeats, nextDue: nextDue(o, today) }))
     .filter((o): o is typeof o & { nextDue: string } => o.nextDue !== null)
     .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
   if (!balance) return { balance: null, outgoings, forecast: null };
 
-  const bills = await loadCashBills(db, sellerId, today);
-  const startBalance = await balanceToday(db, sellerId, balance, all, today);
   const received = await db.query<{total: string}>(
     `select coalesce(sum(p.amount),0)::text as total from invoice_payments p join invoices i on i.id=p.invoice_id
      where i.seller_id=$1 and p.paid_on > $2::date - 30 and p.paid_on <= $2::date`,
     [sellerId, today],
   );
-  const age = Math.round((Date.parse(today) - Date.parse(balance.asOf)) / 86_400_000);
   return {
-    balance: { amount: balance.amount, asOf: balance.asOf, age, askAgain: age >= cashWarning.askBalanceAfterDays },
+    balance,
     outgoings,
     comparison: {
       ...buildCashWindow(today, startBalance, cashWarning.keepAtLeast, bills, all),

@@ -32,6 +32,7 @@ export * from "./setup";
 export * from "./cash";
 export * from "./voice";
 export * from "./installments";
+export * from "./planCash";
 export * from "./whatsapp";
 export * from "./disputes";
 export * from "./credit";

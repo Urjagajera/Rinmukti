@@ -13,8 +13,11 @@ import {
   runRemindersFor,
   memoryOutbox,
   makePromise,
+  getCashView,
+  getPlanCash,
   type Db,
 } from "@rinmukti/db";
+import { DEFAULT_SELLER_SETTINGS } from "@rinmukti/core";
 import { DEMO_SELLER, generateInvoices, invoicesToCsv } from "@rinmukti/seed";
 import { createApp } from "../src";
 
@@ -159,4 +162,75 @@ it("does not erase a missed installment when a late payment arrives before the s
   });
   expect((await late.request(checkout + "/pay", { method: "POST" })).status).toBe(303);
   expect(await current()).toMatchObject({ status: "missed", missed: "2026-12-18", paid: 5000000 });
+});
+
+const cash = async (id: number, query = "", as = auth) => {
+  const r = await app.request(`/api/owner/installments/${id}/cash${query}`, { headers: { authorization: as } });
+  return { status: r.status, body: (await r.json()) as any };
+};
+const facts = async (payrollOn = "2026-12-19") => {
+  // Only this bill and one payment, so the figures can be worked out by hand.
+  await db.query("update invoices set status = 'disputed' where id <> $1 and status not in ('paid', 'written_off')", [invoice]);
+  await db.query("insert into cash_balances (seller_id, balance, as_of) values ($1, 70000, $2)", [seller, day]);
+  await db.query("insert into cash_outgoings (seller_id, name, amount, first_due, repeats) values ($1, 'Staff pay', 120000, $2, 'once')", [seller, payrollOn]);
+  await db.query("insert into seller_settings (seller_id, key, value, updated_by) values ($1, 'collections_settings', $2, 'test')", [seller, JSON.stringify({ ...DEFAULT_SELLER_SETTINGS.collections, cashWarning: { ...DEFAULT_SELLER_SETTINGS.collections.cashWarning, keepAtLeast: 10000 } })]);
+};
+const two = { invoice: "", date1: "2026-12-18", amount1: "20000", date2: "2026-12-22", amount2: "180000" };
+
+it("previews a two-payment plan against the owner's cash and changes nothing", async () => {
+  await facts();
+  await request({ ...two, invoice } as any);
+  const p = await current();
+  const count = async () => JSON.stringify((await db.query(`select (select count(*) from audit_log) a, (select count(*) from invoice_promises) p, (select count(*) from invoice_reminders where status = 'planned') r,
+    (select status from installment_plans) s, (select status::text || amount_paid from invoices where id = $1) i`, [invoice])).rows);
+  const [before, forecast] = [await count(), JSON.stringify(await getCashView(db, seller, day))];
+  const { status, body } = await cash(p.id);
+  expect(status).toBe(200);
+  expect(body).toMatchObject({ ready: true, verdict: "ask", need: 6000000, oldBalance: null, noOutgoings: false,
+    offer: { shortOn: "2026-12-19", paying: ["Staff pay"], belowZero: 3000000, gap: 4000000 }, revised: { suggested: true, result: { gap: 0 } }, late: { gap: 6000000 } });
+  // What the buyer would read says nothing about the owner's cash.
+  expect(body.request).toContain("₹60,000");
+  expect(body.request).not.toMatch(/Staff|₹(70|10|30|40),000|1,20,000/);
+  expect((await cash(p.id, "?first=%E2%82%B930,000&date1=2026-12-18&date2=2026-12-22")).body).toMatchObject({ verdict: "more", revised: { suggested: false }, request: null });
+  for (const bad of ["first=abc&date1=2026-12-18&date2=2026-12-22", "first=200000&date1=2026-12-18&date2=2026-12-22", "first=10&date1=2026-12-17&date2=2026-12-22", "first=10&date1=2026-12-18&date2=2027-06-22"])
+    expect([bad, (await cash(p.id, "?" + bad)).status]).toEqual([bad, 409]);
+  expect(await count()).toBe(before);
+  expect(JSON.stringify(await getCashView(db, seller, day))).toBe(forecast);
+  expect(await page()).not.toContain("Staff pay");
+  expect(JSON.stringify(await listPlans(db, seller))).not.toContain("Staff pay");
+});
+
+it("sends the request back to the buyer, who still has to offer the new plan", async () => {
+  await facts();
+  await request({ ...two, invoice } as any);
+  const first = await current();
+  const text = (await cash(first.id)).body.request as string;
+  await reviewPlan(db, seller, first.id, false, text, now);
+  expect(await page()).toContain("₹60,000");
+  expect((await cash(first.id)).status).toBe(409); // already reviewed
+  await request({ ...two, invoice, amount1: "60000", amount2: "140000" } as any);
+  const next = await current();
+  expect((await cash(next.id)).body).toMatchObject({ verdict: "enough", revised: null, request: null });
+  expect((await review(next.id, true)).status).toBe(200);
+  expect((await getCashView(db, seller, day)).comparison!.receipts.map((r) => r.amount)).toEqual([60000, 140000]);
+});
+
+it("explains why it cannot compare, and never shows another business's plan", async () => {
+  await request();
+  const p = await current();
+  expect((await cash(p.id)).body).toEqual({ ready: false, reason: "payments" });
+  await db.query("update installment_plans set schedule = $1", [JSON.stringify([{ date: "2026-12-18", paise: 10000000 }, { date: "2027-05-18", paise: 10000000 }])]);
+  expect((await cash(p.id)).body.reason).toBe("too_far");
+  await db.query("update installment_plans set schedule = $1", [JSON.stringify([{ date: "2026-12-18", paise: 10000000 }, { date: "2026-12-22", paise: 10000000 }])]);
+  expect((await cash(p.id)).body.reason).toBe("no_balance");
+  await db.query("insert into cash_balances (seller_id, balance, as_of) values ($1, 70000, '2026-11-01')", [seller]);
+  expect((await cash(p.id)).body).toMatchObject({ ready: true, oldBalance: 46, noOutgoings: true });
+  for (const change of ["amount_paid = 1", "status = 'disputed'"]) {
+    await db.query("update invoices set " + change + " where id = $1", [invoice]);
+    expect((await cash(p.id)).body.reason).toBe("changed");
+    await db.query("update invoices set amount_paid = 0, status = 'open' where id = $1", [invoice]);
+  }
+  const other = await upsertSeller(db, { ...DEMO_SELLER, code: "OTHER", udyamNumber: null });
+  await expect(getPlanCash(db, other, p.id, day)).rejects.toThrow("unavailable");
+  expect((await app.request(`/api/owner/installments/${p.id}/cash`)).status).toBe(401);
 });

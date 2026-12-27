@@ -25,7 +25,7 @@ import {
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
-  listPlans, reviewPlan,
+  getPlanCash, listPlans, reviewPlan,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
@@ -517,6 +517,15 @@ export function registerOwnerRoutes(
   });
 
   o.get("/api/owner/installments", async c => c.json(await listPlans(db, c.get("owner").sellerId)));
+  /** What a requested plan does to the owner's cash. Needs both rights: to decide on plans, and to see cash. */
+  o.get("/api/owner/installments/:id/cash", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const me = c.get("owner");
+    if (!can(me.role, "cashRead")) return refuse(c);
+    const q = z.object({ first: z.string().trim().max(20), date1: z.string().max(10), date2: z.string().max(10) }).partial().parse(c.req.query());
+    const own = q.first && q.date1 && q.date2 ? { first: q.first.replace(/[₹,\s]/g, ""), dates: [q.date1, q.date2] } : undefined;
+    return c.json(await getPlanCash(db, me.sellerId, idParam.parse(c.req.param("id")), today(), own));
+  });
   o.post("/api/owner/installments/:id", async c => {
     const body = z.object({ approve: z.boolean(), note: z.string().trim().max(300) }).parse(await c.req.json());
     await reviewPlan(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), body.approve, body.note, now(), actor(c.get("owner")));

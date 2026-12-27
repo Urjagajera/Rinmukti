@@ -7,8 +7,8 @@ import { asLang, LANG_COOKIE, localize } from "./i18n";
 /** The business owner's session. */
 export const OWNER_COOKIE = "rmk_owner";
 
-/** Server-side GET against the owner API with the signed-in owner's token. */
-export async function ownerGet<T>(path: string): Promise<T> {
+/** Server-side GET against the owner API with the signed-in owner's token. `refused` says what to return when a rule does not allow it. */
+export async function ownerGet<T>(path: string, refused?: (message: string) => T): Promise<T> {
   const token = (await cookies()).get(OWNER_COOKIE)?.value;
   if (!token) redirect("/login");
   let res: Response;
@@ -20,6 +20,7 @@ export async function ownerGet<T>(path: string): Promise<T> {
   if (res.status === 401) redirect("/login?expired=1");
   if (res.status === 404) notFound();
   if (res.status === 403) redirect(((await res.json().catch(() => ({}))) as { error?: string }).error === "change_pin" ? "/change-pin" : "/no-access");
+  if (res.status === 409 && refused) return refused(((await res.json().catch(() => ({}))) as { message?: string }).message ?? "");
   if (!res.ok) throw new Error(`API error ${res.status}`);
   return (await res.json()) as T;
 }
