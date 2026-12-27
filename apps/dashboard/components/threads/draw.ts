@@ -5,8 +5,8 @@ type Rgb = [number, number, number];
 const TONES = ["--brand", "--b1", "--b2", "--b3", "--b4"];
 const css = ([r, g, b]: Rgb, a: number) => `rgba(${r},${g},${b},${a})`;
 
-interface Live { to: Thread; path: number[]; alpha: number; tie: number; ease: number }
-export interface Drag { id: string; x: number; y: number }
+interface Live { to: Thread; path: number[]; speed: number[]; alpha: number; tie: number; ease: number }
+export interface Drag { id: string; x: number; y: number; /** Only pointed at, not held. */ soft?: boolean }
 
 export function startDrawing(canvas: HTMLCanvasElement) {
   const g = canvas.getContext("2d")!, calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -38,8 +38,15 @@ export function startDrawing(canvas: HTMLCanvasElement) {
     // First the pale ribbon under each thread, so that neighbours read as one cloth and do not shimmer.
     const curves = live.map((v, i) => {
       const { to } = v, pulled = drag && drag.id === to.id && to.loose;
-      const aim = pulled ? pull(to.path, drag!, to.k) : to.path, k = still ? 1 : pulled ? 0.35 : v.ease;
-      for (let j = 0; j < 8; j++) v.path[j]! += (aim[j]! - v.path[j]!) * k;
+      const aim = pulled ? pull(to.path, drag!, to.k) : to.path, was = v.path[6]!, held = still || (pulled && !drag!.soft);
+      for (let j = 0; j < 8; j++) {
+        const far = aim[j]! - v.path[j]!;
+        // Held threads follow the hand. Free ones are springs: they run a little too far and come back.
+        v.speed[j] = held ? far * (still ? 1 : 0.35) : v.speed[j]! * 0.8 + far * v.ease * 0.3;
+        v.path[j]! += v.speed[j]!;
+      }
+      // But never through the bill they are tied to.
+      if (to.tied && was <= to.path[6]! && v.path[6]! > to.path[6]!) { v.path[6] = to.path[6]!; v.speed[6] = 0; }
       v.alpha += (to.alpha - v.alpha) * (still ? 1 : 0.09);
       v.tie += (+to.tied - v.tie) * (still ? 1 : 0.07);
       if (v.alpha < 0.015) return null;
@@ -89,7 +96,7 @@ export function startDrawing(canvas: HTMLCanvasElement) {
       const old = new Map(live.map((v) => [`${v.to.id} ${v.to.k}`, v]));
       live = next.threads.map((to, i) => {
         const v = old.get(`${to.id} ${to.k}`);
-        return v ? { ...v, to } : { to, path: to.path.map((x, j) => (j === 0 ? x - 80 : j === 4 ? x - 160 : j === 6 ? x - 260 : x)), alpha: 0, tie: 0, ease: 0.055 + 0.05 * ((i * 0.618) % 1) };
+        return v ? { ...v, to } : { to, path: to.path.map((x, j) => (j === 0 ? x - 80 : j === 4 ? x - 160 : j === 6 ? x - 260 : x)), speed: Array<number>(8).fill(0), alpha: 0, tie: 0, ease: 0.055 + 0.05 * ((i * 0.618) % 1) };
       });
       layout = next; wake();
     },

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CashThreads } from "@/components/threads/CashThreads";
+import { TruckLink } from "@/components/TruckLink";
 import { SamplePhone } from "@/components/today/SamplePhone";
 import { threadLabels, threadWords } from "@/lib/cashWords";
 import { inr } from "@/lib/format";
@@ -55,7 +56,8 @@ export function Story({ lang, date }: { lang: Lang; /** Today in India. */ date:
       <article><h2>{t("It starts with who will really pay.")}</h2><p>{t("Every buyer has a habit. Rinmukti reads theirs from your past bills and works out the day the money should land, not the day they agreed to.")}</p></article>
       <article><h2>{t("Then your bills take their share.")}</h2><p>{t("Add your wages and suppliers. If the money runs out before a bill is paid, you see the gap and its exact size, days ahead.")}</p></article>
       <article><h2>{t("Someone already owes you enough.")}</h2><p>{t("{name} is {n} days late on {amount}. If they pay by Friday, the gap closes. That’s the one call to make today.", { name: helper.name, n: helper.late, amount: inr(helper.amount) })}</p></article>
-      <article><h2>{t("They pay from their phone, in their language.")}</h2><p>{t("Your buyer gets one link, in English, Hindi or Gujarati. The bill counts as paid only when the payment company confirms it.")}</p></article>
+      <article><h2>{t("They pay from their phone, in their language.")}</h2><p>{t("Your buyer gets one link, in English, Hindi or Gujarati. The bill counts as paid only when the payment company confirms it.")}</p>
+        <div className={css.ways}><TruckLink href="/sample">{t("Close this gap yourself")}</TruckLink></div></article>
     </div>
   </div>;
 }

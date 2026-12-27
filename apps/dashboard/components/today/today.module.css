@@ -27,4 +27,7 @@
   .actions .clear { display:none }
   .scene { height:320px }
 }
+/* A new answer lands instead of being swapped in. */
+@keyframes land { from { opacity:0; translate:0 16px } }
+@media(prefers-reduced-motion:no-preference) { .head h1 { animation:land .7s var(--spring) backwards } }
 @media(prefers-reduced-motion:reduce) { .bone { animation:none } }

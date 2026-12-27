@@ -14,9 +14,8 @@
 .hero h1 span { display:block; color:var(--b1) }
 .hero p { max-width:31em; margin:0 }
 .bridge { flex:1 1 560px; --u:200px; margin-top:-288px; pointer-events:none }
-.call { position:absolute; left:65%; bottom:67.5%; margin:0; padding:0 0 clamp(72px,11vw,176px) 16px; border-left:2px solid; font-size:16px; line-height:24px; font-weight:600; color:var(--late); white-space:nowrap; animation:call .5s 1.2s both }
+.call { position:absolute; left:65%; bottom:67.5%; margin:0; padding:0 0 clamp(72px,11vw,176px) 16px; border-left:2px solid; font-size:16px; line-height:24px; font-weight:600; color:var(--late); white-space:nowrap }
 .call b { display:block; font:400 clamp(28px,3.4vw,48px)/1.1 var(--display); letter-spacing:-.02em }
-@keyframes call { from { opacity:0 } }
 
 .story { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:0 48px; padding-inline:var(--side) }
 .pin { --picture:clamp(440px,calc(100vh - 96px),680px); position:sticky; top:0; grid-column:2; grid-row:1; height:100vh; display:grid; align-items:center }
@@ -32,6 +31,7 @@
 .note { margin:16px 0 0; font-size:14px; line-height:20px; color:var(--text-2) }
 .file { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px 48px; align-items:center }
 .file p { max-width:32em; margin:20px 0 0 }
+.file .ways { margin-top:24px }
 .file .map { margin:0 }
 .file .map>div { grid-template-columns:minmax(0,3fr) minmax(0,7fr); align-items:center; gap:16px; padding-block:16px }
 .map dt { font:500 16px/24px var(--font-mono),monospace }
@@ -43,6 +43,8 @@
 .end .words p { margin:0; color:var(--panel-text-2) }
 .end :global(.button) { background:var(--panel-text); border-color:var(--panel-text); color:#0b2583 }
 .end :global(.button.ghost) { background:none; border-color:currentColor; color:inherit }
+.end { --edge:#b9a77f; --axis:#b9a77f }
+.page .end :global(a.button.ghost):hover { background:color-mix(in srgb,currentColor 14%,transparent) }
 .end :focus-visible { outline-color:var(--panel-text) }
 .whole { height:clamp(280px,37vw,620px); margin-top:16px }
 
@@ -58,4 +60,23 @@
   .part dl>div,.file { grid-template-columns:minmax(0,1fr) }
   .file .map>div { grid-template-columns:minmax(0,1fr); gap:4px }
 }
-@media(prefers-reduced-motion:reduce) { .call { animation:none } }
+
+/* On opening: the words land one after another, the bridge builds itself (Scene), and the line grows out of the gap up to the amount. */
+@keyframes land { from { opacity:0; translate:0 24px } }
+@keyframes grow { from { clip-path:inset(100% -8px 0 -4px) } to { clip-path:inset(-24px -8px 0 -4px) } }
+@keyframes amount { from { opacity:0; scale:.6 } }
+@keyframes slide { from { opacity:0; translate:-48px } }
+@media(prefers-reduced-motion:no-preference) {
+  .hero :is(.words>*,h1 span) { animation:land .8s var(--spring) backwards }
+  .hero h1 span { animation-delay:.12s }
+  .hero .words>p { animation-delay:.24s }
+  .hero .words>.ways { animation-delay:.34s }
+  .call { animation:grow .6s 1.7s var(--ease) backwards }
+  .call b { transform-origin:0 100%; animation:amount .6s 2.1s var(--spring) backwards }
+  /* The file's columns slide in from the left and plug into the blue edge. */
+  @supports(animation-timeline:view()) {
+    .map>div>*,.map dd>* { animation:slide 1ms linear backwards; animation-timeline:view(); animation-range:entry 0% cover 32% }
+    .map dd { animation:none }
+    .part>dl:not(.map)>div { animation:land 1ms linear backwards; animation-timeline:view(); animation-range:entry 0% entry 90% }
+  }
+}

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CROSSED, Scene } from "@/components/scene/Scene";
+import { Scene } from "@/components/scene/Scene";
+import { TruckLink } from "@/components/TruckLink";
 import { API_URL } from "@/lib/api";
 import { inr, istToday } from "@/lib/format";
 import type { PublicKey } from "@/lib/i18nPublic";
 import { getPublicLabels } from "@/lib/lang";
 import { SAMPLE_BUYERS, SAMPLE_NUMBERS, sampleDueOn, sampleForecast } from "@/lib/sample";
+import { EndScene } from "./EndScene";
 import { Story } from "./Story";
 import css from "./welcome.module.css";
 
@@ -34,9 +36,10 @@ export default async function WelcomePage() {
     ["Party's Name", SAMPLE_BUYERS.map((b) => b.name), "Buyer"], ["Ref. No.", SAMPLE_BUYERS.map((b) => b.bill), "Bill number"],
     ["Pending Amount", SAMPLE_BUYERS.map((b) => inr(b.amount)), "Still to pay"], ["Due on", SAMPLE_BUYERS.map((b) => date(sampleDueOn(today, b.id))), "Due date"],
   ];
+  const own = open ? { href: "/register", text: t("Register a business") } : { href: "/login", text: t("Sign in") };
   const ways = <div className={css.ways}>
-    <Link className="button" href="/sample">{t("Try a sample business")}</Link>
-    {open ? <Link className="button ghost" href="/register">{t("Register a business")}</Link> : <Link className="button ghost" href="/login">{t("Sign in")}</Link>}
+    <TruckLink href="/sample">{t("Try a sample business")}</TruckLink>
+    <Link className="button ghost" href={own.href}>{own.text}</Link>
   </div>;
   return <div className={css.page}>
     <section className={css.hero}>
@@ -45,7 +48,7 @@ export default async function WelcomePage() {
         <p>{t("Rinmukti finds the day your cash will fall short, and the buyer who can fix it, while there’s still time to ask.")}</p>
         {ways}
       </div>
-      <Scene className={css.bridge} gone={[6]} numbers={SAMPLE_NUMBERS} priority>
+      <Scene className={css.bridge} gone={[6]} numbers={SAMPLE_NUMBERS} priority arrive>
         <p className={css.call}><b>{missing}</b>{t("missing")}</p>
       </Scene>
     </section>
@@ -55,7 +58,8 @@ export default async function WelcomePage() {
       <dl>{RULES.map(([q, a]) => <div key={q}><dt>{t(q)}</dt><dd>{t(a)}</dd></div>)}</dl>
     </section>
     <section className={`${css.part} ${css.file}`}>
-      <div><h2>{t("Bring the file you already have.")}</h2><p>{t("Export from Tally or upload your Excel sheet. Rinmukti matches the columns, and you check them before anything is saved.")}</p></div>
+      <div><h2>{t("Bring the file you already have.")}</h2><p>{t("Export from Tally or upload your Excel sheet. Rinmukti matches the columns, and you check them before anything is saved.")}</p>
+        <div className={css.ways}><Link className="button" href={own.href}>{own.text}</Link></div></div>
       <dl className={css.map}>{columns.map(([theirs, values, ours]) => <div key={ours}><dt>{theirs}</dt><dd><span>{values.join("  ")}</span><b>{t(ours)}</b></dd></div>)}</dl>
     </section>
     <section className={css.part}>
@@ -65,7 +69,7 @@ export default async function WelcomePage() {
     </section>
     <section className={css.end}>
       <div className={css.words}><h2>{t("See what next Saturday looks like.")}</h2><p>{t("No account needed. Nobody is contacted.")}</p>{ways}</div>
-      <Scene className={css.whole} gone={[6]} filled={1} at={CROSSED} numbers={SAMPLE_NUMBERS}/>
+      <EndScene className={css.whole}/>
     </section>
   </div>;
 }

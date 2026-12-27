@@ -1,0 +1,66 @@
+/* Everything here has weight: it lands, gives a little and settles. Movement answers an action or shows what changed.
+   All of it is off for people who ask their device for less motion. */
+:root {
+  --spring:linear(0,.36 8%,.81 17%,1.08 26%,1.13 33%,1.07 43%,.99 56%,.975 66%,1 82%,1);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --edge:light-dark(#0b2583,#93a7e2);
+}
+@keyframes enter { from { opacity:0; translate:0 10px } }
+@keyframes pop { from { opacity:0; scale:.6 } }
+@keyframes fade { from { opacity:0 } }
+@keyframes hop { 30% { translate:0 -4px } 60% { translate:0 1px } }
+@keyframes ring { 15%,45% { rotate:14deg } 30%,60% { rotate:-14deg } 80% { rotate:5deg } }
+@keyframes nudge { 20%,60% { translate:-6px } 40%,80% { translate:6px } }
+@keyframes grow { from { scale:0 1 } }
+@keyframes rise { from { scale:1 0 } }
+@keyframes keystone { from { opacity:0; translate:0 -12px } }
+@keyframes drawer { from { translate:-100% } }
+/* The small truck in a main button leaves on the right and comes back on the left. */
+@keyframes drive { 45% { translate:110% -1px } 45.1% { translate:-110% } }
+@keyframes next { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 50%,transparent) } 60%,to { box-shadow:0 0 0 16px transparent } }
+
+.cta i { display:block; width:32px; height:20px; overflow:hidden }
+.cta svg { display:block; width:32px; height:20px }
+
+@media(prefers-reduced-motion:no-preference) {
+  /* Buttons are blocks: they lift off their edge and press back down. */
+  button,.button,.choice,.call-btn { transition:translate .45s var(--spring),scale .35s var(--spring),box-shadow .45s var(--spring),background-color .15s,border-color .15s,color .15s }
+  button:active:enabled,.button:active,.choice:active,.call-btn:active { scale:.95; transition-duration:.08s }
+  @media(hover:hover) {
+    :is(a.button,button.button,button:not([class])):not(.ghost,[aria-pressed],[aria-current],:disabled):hover { translate:0 -3px; box-shadow:0 4px 0 var(--edge) }
+    :is(a.button,button).ghost:not(:disabled):hover { translate:0 -3px; box-shadow:0 4px 0 var(--axis) }
+    :is(a.button,button,button.button):not(:disabled):active:hover { translate:0 1px; box-shadow:0 0 0 var(--edge) }
+    .metric { transition:translate .45s var(--spring),box-shadow .45s var(--spring),border-color .15s }
+    a.metric:hover { translate:0 -4px; box-shadow:0 4px 0 var(--axis) }
+    a.metric:hover i,.rail a:hover svg,.finder a:hover svg { animation:hop .5s var(--ease) }
+    .bell:hover svg,.call-btn:hover svg { animation:ring .7s var(--ease) }
+    a:hover .stone { animation:keystone .6s var(--spring) }
+    .cta:hover svg { animation:drive .9s var(--ease) }
+    .records tr { transition:background-color .15s }
+    main a:not([class]) { transition:text-underline-offset .3s var(--spring) }
+    main a:not([class]):hover { text-underline-offset:6px }
+  }
+  .cta:focus-visible svg { animation:drive .9s var(--ease) }
+  .next { animation:next 2.2s 1.4s 4 }
+  .next:is(:hover,:active) { animation:none }
+
+  /* A page settles in from the top down. */
+  .main>* { animation:enter .45s var(--ease) backwards }
+  .main>:nth-child(3) { animation-delay:.05s }
+  .main>:nth-child(4) { animation-delay:.1s }
+  .main>:nth-child(n+5) { animation-delay:.15s }
+  .bell span,.rail .count { animation:pop .5s .4s var(--spring) backwards }
+  .how-late { transform-origin:0 50%; animation:grow .7s .2s var(--ease) backwards }
+  .col .bar { transform-origin:50% 100%; animation:rise .7s .15s var(--spring) backwards }
+
+  dialog[open] { animation:enter .45s var(--spring) }
+  dialog.drawer[open] { animation:drawer .3s var(--ease) }
+  dialog[open]::backdrop { animation:fade .25s }
+  main .banner[role=alert] { animation:nudge .45s }
+  .banner[role=status],.banner.good { animation:pop .5s var(--spring) }
+}
+/* On its own: a browser that does not know the selector skips only this. */
+@media(prefers-reduced-motion:no-preference) { main details[open]::details-content { animation:enter .35s var(--ease) } }
+
+/* On the ink-blue panels the buttons are cream, and so is their edge. */
+.panel { --edge:#b9a77f }

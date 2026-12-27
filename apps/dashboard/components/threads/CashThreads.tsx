@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { inr } from "@/lib/format";
 import { layoutThreads, type Look, type Row, type ThreadsInput } from "@/lib/threads";
 import { startDrawing, type Drag } from "./draw";
+import { Rolling } from "./Rolling";
 import css from "./threads.module.css";
 
 export interface ThreadLabels { sources: string; bills: string; helpers: string; missing: string; left: string }
@@ -56,6 +57,11 @@ export function CashThreads({ input, look, labels, onPick, have, total, phone, h
   const helper = (r: Row) => {
     const p = place(r.id);
     return <button key={r.id} type="button" className={`${css.l} ${css.row} ${css.help} ${p.className}`} style={p.style} aria-pressed={look.who === r.id}
+      onPointerEnter={(e) => {
+        const from = at?.labels[r.id], hole = at?.holes[0];
+        if (e.pointerType === "mouse" && from && hole) drawing.current?.pull({ id: r.id, x: from.x + from.w + (hole.x - from.x - from.w) * 0.8, y: hole.y, soft: true });
+      }}
+      onPointerLeave={() => { if (!drag.current?.moved) drawing.current?.pull(null); }}
       onPointerDown={(e) => { drag.current = { id: r.id, x: e.clientX, y: e.clientY, moved: false }; }}
       onPointerMove={(e) => {
         const d = drag.current;
@@ -84,8 +90,8 @@ export function CashThreads({ input, look, labels, onPick, have, total, phone, h
     {total && label("sum", css.big!, <><b>{inr(total.amount)}</b><span>{total.note}</span></>)}
     {label("head:bills", css.head!, labels.bills)}
     {input.bills.map((r, i) => label(r.id, i === input.bills.length - 1 ? `${css.big} ${css.last}` : css.row!, <><b>{r.name}</b>{amount(r)}</>))}
-    {label("missing", `${css.big} ${css.gap}`, <><b>{inr(at ? at.missing : input.missing)}</b><span>{labels.missing}</span></>)}
-    {at && at.left > 0 && label("left", css.row!, <><b>{inr(at.left)}</b><span>{labels.left}</span></>)}
+    {label("missing", `${css.big} ${css.gap}`, <><Rolling value={at ? at.missing : input.missing}/><span>{labels.missing}</span></>)}
+    {at && at.left > 0 && label("left", `${css.row} ${css.left}`, <><b>{inr(at.left)}</b><span>{labels.left}</span></>)}
     {input.helpers.length > 0 && label("head:helpers", css.head!, labels.helpers)}
     {input.helpers.map(helper)}
     {phone && <div className={`${css.l} ${css.phone} ${place("phone").className}`} style={place("phone").style}>{phone}</div>}

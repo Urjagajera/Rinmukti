@@ -19,4 +19,6 @@
 .phone { overflow:visible!important; transform-origin:0 0 }
 @media(max-width:860px) { .stage { gap:8px 16px } .l { font-size:14px } .l i { display:none } .big b { font-size:20px } }
 .l i { font-style:normal }
+@keyframes over { from { opacity:0; scale:.6 } }
+@media(prefers-reduced-motion:no-preference) { .left { animation:over .5s .5s var(--spring) backwards } }
 @media(prefers-reduced-motion:reduce) { .ready .l { transition:none } }

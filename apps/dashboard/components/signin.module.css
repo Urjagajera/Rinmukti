@@ -30,3 +30,5 @@
   .fields { grid-template-columns:minmax(0,1fr) }
   .hello p { font-size:16px; line-height:24px }
 }
+@keyframes no { 20%,60% { translate:-8px } 40%,80% { translate:8px } }
+@media(prefers-reduced-motion:no-preference) { .wrong { animation:no .45s } }

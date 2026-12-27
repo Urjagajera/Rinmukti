@@ -54,7 +54,8 @@ export default async function OwnerLoginPage({ searchParams }: { searchParams: P
           </div>
           <div>
             <div className={css.over}><label htmlFor="pin">PIN</label><Link href="/recover">{t("Forgot your PIN?")}</Link></div>
-            <div className={css.pin}><input id="pin" name="pin" type="password" inputMode="numeric" required autoComplete="current-password"/><button type="submit">{t("Sign in")}</button></div>
+            {/* A new key after each refusal, so that the field shakes every time. */}
+            <div key={error ? Date.now() : "pin"} className={`${css.pin} ${error === "invalid" ? css.wrong : ""}`}><input id="pin" autoFocus={error === "invalid"} name="pin" type="password" inputMode="numeric" required autoComplete="current-password"/><button type="submit">{t("Sign in")}</button></div>
           </div>
           <p className={css.links}><Link href="/welcome">{t("See how it works")}</Link><Link href="/join">{t("Join with an invite")}</Link>{open && <Link href="/register">{t("Register a business")}</Link>}</p>
         </main>

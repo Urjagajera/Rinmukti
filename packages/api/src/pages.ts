@@ -76,6 +76,15 @@ function page(w: Reader, title: string, body: string) {
   main>h2{font-size:20px;line-height:28px;margin:24px 4px 12px}summary{cursor:pointer;padding:12px 0;margin:-12px 0}
   .langs{display:flex;gap:4px;margin-bottom:12px}.langs a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:12px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:600}.langs a[aria-current]{background:var(--soft);color:var(--text)}
   pre{white-space:pre-wrap;font-size:14px;background:var(--bg);padding:12px;border-radius:8px}
+  /* The same weight as in the seller's app: cards land, buttons lift and press down. */
+  @keyframes land{from{opacity:0;translate:0 16px}}@keyframes shake{20%,60%{translate:-6px}40%,80%{translate:6px}}
+  @media(prefers-reduced-motion:no-preference){
+    :root{--spring:cubic-bezier(.3,1.5,.5,1)}
+    .card{animation:land .5s var(--spring) backwards}.card:nth-of-type(n+2){animation-delay:.08s}.err{animation:shake .45s}
+    button,.go{transition:translate .3s var(--spring),scale .3s var(--spring),box-shadow .3s var(--spring)}
+    @media(hover:hover){button:hover,.go:hover{translate:0 -3px;box-shadow:0 4px 0 var(--text)}.secondary:hover,.go:hover{box-shadow:0 4px 0 var(--edge)}}
+    button:active,.go:active{translate:0 1px;scale:.97;box-shadow:none}
+  }
 </style></head><body><main>${langs}${body}<div class="by"><svg width="24" height="18" viewBox="0 0 32 24" aria-hidden="true"><path fill="#123cc8" d="M0 2h32v22h-6v-4a10 10 0 0 0-20 0v4H0z"/><path fill="#bf300c" d="M13 2h6l-1.5 8.2a10 10 0 0 0-3 0z"/></svg>${t("Powered by Rinmukti")}</div></main>${KEEP}</body></html>`;
 }
 

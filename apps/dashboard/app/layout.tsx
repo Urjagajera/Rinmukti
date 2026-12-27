@@ -4,6 +4,7 @@ import { Hanken_Grotesk, JetBrains_Mono, Newsreader, Noto_Sans_Devanagari, Noto_
 import { getLabels } from "@/lib/lang";
 import "./globals.css";
 import "./system.css";
+import "./motion.css";
 
 // Downloaded once at build time and served by this app: no request to Google from the browser.
 const display = Newsreader({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-display" });

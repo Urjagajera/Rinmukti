@@ -65,7 +65,7 @@ export function SampleToday({ lang, date }: { lang: Lang; /** Today in India. */
             <div><button type="button" onClick={() => dialog.current?.showModal()}>{t("Write to {name}", { name: buyer.name })}</button>{other}</div>
           </> : <>
             <p>{c("Tap a buyer, or drag their threads to the gap.")}</p>
-            <div><button type="button" onClick={() => act({ do: "pick", who: f.shortfall!.canHelp[0]!.buyerCode })}>{c("Try {name}", { name: f.shortfall!.canHelp[0]!.buyerName })}</button></div>
+            <div><button type="button" className="button next" onClick={() => act({ do: "pick", who: f.shortfall!.canHelp[0]!.buyerCode })}>{c("Try {name}", { name: f.shortfall!.canHelp[0]!.buyerName })}</button></div>
           </>}
         </div>
         <CashTable f={f} lang={lang}/>

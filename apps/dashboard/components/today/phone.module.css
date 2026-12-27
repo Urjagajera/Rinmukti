@@ -11,3 +11,6 @@
 .late { font-weight:600; color:var(--late) }
 .small { font-size:14px; line-height:20px; color:var(--text-2) }
 .go { width:100%; min-height:48px; margin-top:auto; justify-content:center }
+/* Handed up from below. */
+@keyframes up { from { opacity:0; translate:0 80px; rotate:4deg } }
+@media(prefers-reduced-motion:no-preference) { .phone { animation:up .8s var(--spring) backwards } }

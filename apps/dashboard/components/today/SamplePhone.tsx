@@ -22,10 +22,10 @@ export function SamplePhone({ who, lang: first, unconfirmed, onPay, onConfirm }:
     {unconfirmed ? <>
       <p className={css.late}>{t("Payment not confirmed yet")}</p>
       <p className={css.small}>{t("The bill stays open until the payment company confirms.")}</p>
-      <button type="button" className={css.go} autoFocus onClick={onConfirm}>{t("Confirm the practice payment")}</button>
+      <button type="button" className={`button next ${css.go}`} autoFocus onClick={onConfirm}>{t("Confirm the practice payment")}</button>
     </> : <>
       <p><span className={css.late}>{t("{n} days overdue", { n: b.late })}</span><br/><span className={css.small}>{t("Bill")} {b.bill}</span></p>
-      {onPay ? <button type="button" className={css.go} autoFocus onClick={onPay}>{pay}</button> : <Link className={`button ${css.go}`} href="/sample">{pay}</Link>}
+      {onPay ? <button type="button" className={`button next ${css.go}`} autoFocus onClick={onPay}>{pay}</button> : <Link className={`button ${css.go}`} href="/sample">{pay}</Link>}
     </>}
   </div>;
 }

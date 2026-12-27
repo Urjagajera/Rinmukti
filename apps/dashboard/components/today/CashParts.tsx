@@ -8,7 +8,7 @@ import css from "./today.module.css";
 export const STAGE = "clamp(440px, calc(100vh - 380px), 640px)";
 
 export function CashHead({ title, text, more, children }: CashStory & { children?: React.ReactNode }) {
-  return <div className={css.head} aria-live="polite"><h1>{title}</h1><p>{text}{more && ` ${more}`}</p>{children}</div>;
+  return <div className={css.head} aria-live="polite"><h1 key={title}>{title}</h1><p>{text}{more && ` ${more}`}</p>{children}</div>;
 }
 
 /** The numbers behind the picture. Every buyer and payment is listed here, also those the picture groups. */

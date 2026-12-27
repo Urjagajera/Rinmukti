@@ -22,3 +22,6 @@
 .receipt dd { margin:0; font-weight:600; text-align:right }
 .receipt p { margin:8px 0 0; font-size:14px }
 @media(max-width:860px) { .scene { height:320px } .after { grid-template-columns:minmax(0,1fr); padding-block:32px 48px } }
+/* The receipt is printed once the truck is across. */
+@keyframes print { from { clip-path:inset(0 0 100% 0); translate:0 -16px } to { clip-path:inset(0) } }
+@media(prefers-reduced-motion:no-preference) { .receipt { animation:print .9s 1.4s cubic-bezier(.2,.7,.2,1) backwards } }
