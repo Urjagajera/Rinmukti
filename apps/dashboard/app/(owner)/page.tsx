@@ -307,7 +307,7 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
       </>}
       {o.pastStatutory.invoices > 0 && (
         <div className="banner warning">
-          {t("{n} bills ({amount}) are past the 45-day threshold.", { n: o.pastStatutory.invoices, amount: inr(o.pastStatutory.amount) })} <Link href="/recovery">{t("Review recovery options")}</Link>
+          {t("{n} bills ({amount}) are past the legal payment limit.", { n: o.pastStatutory.invoices, amount: inr(o.pastStatutory.amount) })} <Link href="/recovery">{t("Review recovery options")}</Link>
         </div>
       )}
     </>

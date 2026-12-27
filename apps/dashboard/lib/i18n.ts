@@ -138,7 +138,7 @@ const ROWS = [
   ["{start}–{end} IST, {days}, at most {perDay} a day and {perWeek} a week per buyer", "{start}–{end} IST, {days}, हर खरीदार को दिन में ज़्यादा से ज़्यादा {perDay} और हफ़्ते में {perWeek}", "{start}–{end} IST, {days}, દરેક ખરીદદારને દિવસમાં વધુમાં વધુ {perDay} અને અઠવાડિયામાં {perWeek}"],
   ["See messages", "मैसेज देखें", "મેસેજ જુઓ"],
   ["Change the rules", "नियम बदलें", "નિયમો બદલો"],
-  ["{n} bills ({amount}) are past the 45-day threshold.", "{n} बिल ({amount}) 45 दिन की सीमा पार कर चुके हैं।", "{n} બિલ ({amount}) 45 દિવસની મર્યાદા વટાવી ગયાં છે."],
+  ["{n} bills ({amount}) are past the legal payment limit.", "{n} बिल ({amount}) भुगतान की कानूनी सीमा पार कर चुके हैं।", "{n} બિલ ({amount}) ચુકવણીની કાનૂની મર્યાદા વટાવી ગયાં છે."],
   ["Review recovery options", "वसूली के विकल्प देखें", "વસૂલાતના વિકલ્પો જુઓ"],
 
   // Cash warning
