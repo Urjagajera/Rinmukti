@@ -2,7 +2,11 @@
 !Dockerfile
 !package*.json
 !apps/dashboard/package.json
-!packages/*/package.json
+# One by one: the older builder on Google Cloud Build skips a folder that only a * pattern matches.
+!packages/api/package.json
+!packages/core/package.json
+!packages/db/package.json
+!packages/seed/package.json
 !packages/api/src/**
 !packages/db/src/**
 !packages/core/src/**
