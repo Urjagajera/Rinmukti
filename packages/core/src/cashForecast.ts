@@ -68,6 +68,18 @@ export interface CashCase {
   gap: number;
 }
 
+/** What the first short day is made of: startBalance + coming - going is that day's balance. Counted on the same case as the level. */
+export interface Shortfall {
+  by: string;
+  /** The amount to keep minus the balance on that day. Later days can be worse: see gap. */
+  missing: number;
+  /** Money counted on by then, one row per buyer, largest first; `on` is the day the last of it lands. */
+  coming: Array<{ buyerCode: string; buyerName: string; amount: number; on: string }>;
+  going: Array<{ name: string; amount: number; on: string }>;
+  /** Every buyer who can fairly be asked by then, largest first. `call` is the start of this list. */
+  canHelp: Array<{ buyerCode: string; buyerName: string; amount: number; bills: number; oldestDue: string }>;
+}
+
 export interface CashForecast {
   today: string;
   until: string;
@@ -83,6 +95,7 @@ export interface CashForecast {
   notCounted: { bills: number; amount: number };
   /** Fewest large buyers whose due bills, collected by the short day, keep the balance up. */
   call: { by: string; buyers: Array<{ buyerCode: string; buyerName: string; amount: number; bills: number }>; total: number; enough: boolean } | null;
+  shortfall: Shortfall | null;
 }
 
 const paise = (n: number) => Math.round(n * 100) / 100;
@@ -142,6 +155,7 @@ export function forecastCash(input: {
   const level = expected.shortOn ? "short" : careful.shortOn ? "at_risk" : "ok";
 
   let call: CashForecast["call"] = null;
+  let shortfall: Shortfall | null = null;
   if (level !== "ok") {
     const useCareful = level === "at_risk";
     const by = (useCareful ? careful : expected).shortOn!;
@@ -168,6 +182,23 @@ export function forecastCash(input: {
       total: sum(chosen.flat()),
       enough,
     };
+
+    const coming = new Map<string, Shortfall["coming"][number]>();
+    for (const b of bills) {
+      const on = useCareful && !safe(b) ? null : believable.get(b)!;
+      if (on === null || on > by) continue;
+      const c = coming.get(b.buyerCode);
+      coming.set(b.buyerCode, { buyerCode: b.buyerCode, buyerName: b.buyerName, amount: paise((c?.amount ?? 0) + b.owed), on: c && c.on > on ? c.on : on });
+    }
+    shortfall = {
+      by,
+      missing: paise(keepAtLeast - (useCareful ? balCareful : balExpected)[index.get(by)!]!),
+      coming: [...coming.values()].sort((a, b) => b.amount - a.amount),
+      going: input.outgoings.flatMap((o) => outgoingDates(o, today, by).map((on) => ({ name: o.name, amount: o.amount, on }))).sort((a, b) => a.on.localeCompare(b.on)),
+      canHelp: ranked.map((g) => ({
+        buyerCode: g[0]!.buyerCode, buyerName: g[0]!.buyerName, amount: sum(g), bills: g.length, oldestDue: g.map((b) => b.dueDate).sort()[0]!,
+      })),
+    };
   }
 
   const add = (xs: number[]) => paise(xs.reduce((a, b) => a + b, 0));
@@ -187,5 +218,6 @@ export function forecastCash(input: {
     expected, careful, level,
     notCounted: { bills: none.length, amount: add(none.map((b) => b.owed)) },
     call,
+    shortfall,
   };
 }

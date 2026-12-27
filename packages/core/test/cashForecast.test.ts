@@ -73,3 +73,55 @@ describe("cash forecast", () => {
     expect(f.call).toBeNull();
   });
 });
+
+describe("what the first short day is made of", () => {
+  const sum = (rows: Array<{ amount: number }>) => Math.round(rows.reduce((n, r) => n + r.amount, 0) * 100) / 100;
+  const adds = (f: ReturnType<typeof run>, which: "expected" | "careful") => {
+    const s = f.shortfall!;
+    const balance = f.days.find((d) => d.date === s.by)![which];
+    expect(Math.round((f.startBalance + sum(s.coming) - sum(s.going)) * 100) / 100).toBe(balance);
+    expect(s.missing).toBe(Math.round((f.keepAtLeast - balance) * 100) / 100);
+    return s;
+  };
+
+  it("adds up to the paisa: bank and buyers in, payments out, the rest is missing", () => {
+    const f = run([
+      bill({ buyerCode: "A", buyerName: "Asha", owed: 40.1, expectedOn: "2026-12-22" }),
+      bill({ buyerCode: "A", buyerName: "Asha", owed: 10.05, expectedOn: "2026-12-24", installment: true }),
+      bill({ buyerCode: "HOT", band: "HIGH", owed: 20, expectedOn: "2026-12-23" }),
+      bill({ buyerCode: "LATER", owed: 900, expectedOn: "2026-12-30" }),
+    ], [pay({ name: "Rent", amount: 30.4, firstDue: "2026-12-22", repeats: "weekly" }), pay({ amount: 300, firstDue: "2026-12-29" })], { keepAtLeast: 5 });
+    const s = adds(f, "expected");
+    expect(s.by).toBe("2026-12-29");
+    expect(s.coming).toEqual([{ buyerCode: "A", buyerName: "Asha", amount: 50.15, on: "2026-12-24" }, expect.objectContaining({ buyerCode: "HOT", amount: 20 })]);
+    expect(s.going).toEqual([{ name: "Rent", amount: 30.4, on: "2026-12-22" }, { name: "Rent", amount: 30.4, on: "2026-12-29" }, { name: "Wages", amount: 300, on: "2026-12-29" }]);
+  });
+
+  it("leaves likely-late buyers out when they are the risk, and offers them as the ones to ask", () => {
+    const f = run([bill({ buyerCode: "RISK", band: "HIGH", owed: 80, expectedOn: "2026-12-24" }), bill({ buyerCode: "SAFE", owed: 10, expectedOn: "2026-12-24" })], [pay({})]);
+    expect(f.level).toBe("at_risk");
+    const s = adds(f, "careful");
+    expect(s.coming.map((c) => c.buyerCode)).toEqual(["SAFE"]);
+    expect(s.canHelp).toEqual([{ buyerCode: "RISK", buyerName: expect.any(String), amount: 80, bills: 1, oldestDue: "2026-12-20" }]);
+  });
+
+  it("offers every buyer who can fairly be asked, largest first, and none that cannot", () => {
+    const f = run([
+      bill({ buyerCode: "SMALL", owed: 30, expectedOn: TODAY, dueDate: "2026-12-01" }),
+      bill({ buyerCode: "BIG", owed: 60, expectedOn: TODAY, dueDate: "2026-11-20" }),
+      bill({ buyerCode: "BIG", owed: 25, expectedOn: TODAY, dueDate: "2026-12-02" }),
+      bill({ buyerCode: "DISPUTED", disputed: true }), bill({ buyerCode: "PROMISED", promised: true, expectedOn: "2026-12-29" }),
+      bill({ buyerCode: "NOTDUE", dueDate: "2027-01-20", expectedOn: "2027-01-25" }), bill({ buyerCode: "COUNTED", expectedOn: "2026-12-23", owed: 5 }),
+    ], [pay({})]);
+    const s = adds(f, "expected");
+    expect(s.canHelp.map((h) => [h.buyerCode, h.amount, h.bills, h.oldestDue])).toEqual([["BIG", 85, 2, "2026-11-20"], ["SMALL", 30, 1, "2026-12-01"]]);
+    // Whom to call first is always the start of this list.
+    expect(f.call!.buyers.map((b) => b.buyerCode)).toEqual(s.canHelp.slice(0, f.call!.buyers.length).map((h) => h.buyerCode));
+  });
+
+  it("handles a shortage today with nothing coming in, and says nothing when there is enough", () => {
+    const s = adds(run([], [pay({ firstDue: TODAY })]), "expected");
+    expect(s).toEqual({ by: TODAY, missing: 50, coming: [], going: [{ name: "Wages", amount: 100, on: TODAY }], canHelp: [] });
+    expect(run([bill({ owed: 200, expectedOn: "2026-12-22" })], [pay({})]).shortfall).toBeNull();
+  });
+});

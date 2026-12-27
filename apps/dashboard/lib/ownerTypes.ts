@@ -297,6 +297,7 @@ export interface CashForecast {
   level: "short" | "at_risk" | "ok";
   notCounted: { bills: number; amount: number };
   call: { by: string; buyers: Array<{ buyerCode: string; buyerName: string; amount: number; bills: number }>; total: number; enough: boolean } | null;
+  shortfall: import("../../../packages/core/src/cashForecast").Shortfall | null;
 }
 
 
