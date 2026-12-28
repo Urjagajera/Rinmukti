@@ -1,20 +1,12 @@
 /** M17: saves invoices read from any Excel or Tally file (see core tableImport.ts for how it is read). */
 import { createHash } from "node:crypto";
 import { buyerNameKey, type ImportMapping, type ImportOptions, type ImportRow, type ParsedTable, type RejectedRow } from "@rinmukti/core";
-import { otherNames } from "./buyerDetails";
+import { codeFromName, freeCode, otherNames } from "./buyerDetails";
 import type { Db } from "./client";
 import { ingestParsed, type InvoiceIntakeResult } from "./invoices";
 import { loadSellerSettings } from "./loadSettings";
 
-const CODE_CHARS = 20;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
-
-/** A stable code for a buyer the file knows only by name: the same name always gives the same code. */
-function codeFromName(name: string): string {
-  const key = buyerNameKey(name);
-  const ascii = key.replace(/[^A-Z0-9]/g, "");
-  return ascii === key && ascii.length <= CODE_CHARS ? ascii : `${ascii.slice(0, CODE_CHARS) || "BUYER"}-${sha256(key).slice(0, 6).toUpperCase()}`;
-}
 
 export type ResolvedRow = ImportRow & { buyer_code: string };
 interface KnownBuyer { buyer_code: string; name: string; phone: string | null }
@@ -49,8 +41,7 @@ export async function resolveBuyers(db: Db, sellerId: number, parsed: ParsedTabl
       rejected.push({ rowNumber: r.rowNumber, reason: `Buyer name: ${same.length} of your buyers are called "${r.buyer_name}"; add a buyer code column`, raw: { invoice_number: r.invoice_number, buyer_name: r.buyer_name } });
       continue;
     } else {
-      const holder = byCode.get(generated);
-      code = holder && buyerNameKey(holder.name) !== key ? `${generated.slice(0, CODE_CHARS)}-${sha256(key).slice(0, 6).toUpperCase()}` : generated;
+      code = freeCode(r.buyer_name, byCode.get(generated)?.name);
     }
     rows.push({ ...r, buyer_code: code });
   }

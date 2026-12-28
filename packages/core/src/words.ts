@@ -169,6 +169,7 @@ export const MESSAGES: ReadonlyArray<Row> = [
   ["Check the dates and the amount.", "तारीखें और रकम जाँचें।", "તારીખો અને રકમ તપાસો."],
   ["Choose one of your buyers.", "अपने खरीदारों में से एक चुनें।", "તમારા ખરીદદારોમાંથી એક પસંદ કરો."],
   ["Enter a 10-digit phone number, or leave it empty.", "10 अंकों का फ़ोन नंबर डालें या खाली छोड़ दें।", "10 આંકડાનો ફોન નંબર નાખો અથવા ખાલી રાખો."],
+  ["You already have {x} ({c}). Open them from Buyers.", "{x} ({c}) पहले से आपकी सूची में हैं। उन्हें खरीदार पेज से खोलें।", "{x} ({c}) પહેલેથી તમારી યાદીમાં છે. તેમને ખરીદદારો પેજ પરથી ખોલો."],
   ["You already have {x} ({c}). Choose them from the list.", "{x} ({c}) पहले से आपकी सूची में हैं। सूची में से चुनें।", "{x} ({c}) પહેલેથી તમારી યાદીમાં છે. યાદીમાંથી પસંદ કરો."],
   ["Say why the bill is changing (at least 3 characters).", "बिल क्यों बदल रहे हैं, लिखें (कम से कम 3 अक्षर)।", "બિલ કેમ બદલો છો તે લખો (ઓછામાં ઓછા 3 અક્ષર)."],
   ["The due date is before the bill date.", "देय तिथि बिल की तारीख से पहले की है।", "ચુકવણી તારીખ બિલની તારીખ પહેલાંની છે."],

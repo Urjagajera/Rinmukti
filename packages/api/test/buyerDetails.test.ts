@@ -132,3 +132,18 @@ it("another business can neither see nor answer", async () => {
   expect((await answer("phone", true, other)).status).toBeGreaterThanOrEqual(400);
   expect(await waiting()).toHaveLength(1);
 });
+
+it("adds a buyer by hand, once, and the next file finds them", async () => {
+  const r = await call("/buyers", { name: "Sai Silk Mills", phone: "98250 12345", email: "", city: "Surat", language: "gu" });
+  expect(r).toEqual({ status: 201, body: { code: "SAISILKMILLS" } });
+  expect(await buyer("SAISILKMILLS")).toMatchObject({ name: "Sai Silk Mills", phone: "+919825012345", email: null, city: "Surat", language: "gu" });
+  expect((await call("/buyers", { name: "M/s. SAI SILK MILLS" })).body.message).toBe("You already have Sai Silk Mills (SAISILKMILLS). Open them from Buyers.");
+  for (const body of [{}, { name: " " }, { name: "New One", phone: "12" }, { name: "New One", gstin: "X" }]) expect((await call("/buyers", body)).status).toBe(400);
+  expect((await call("/buyers", { name: "Sai Silk Mills" }, other)).status).toBe(201); // each business has its own
+
+  await upload(HEAD, row("S1", "SAI SILK MILLS"));
+  await upload(["Party Code", ...HEAD], ["P77", ...row("S2", "Sai Silk Mills")]);
+  const all = (await call("/buyers")).body.buyers.filter((b: any) => /sai/i.test(b.name));
+  expect(all).toMatchObject([{ buyerCode: "SAISILKMILLS", openInvoices: 2 }]);
+  expect((await db.query("select action, payload from audit_log where action = 'buyer.added'")).rows).toHaveLength(2);
+});

@@ -2013,6 +2013,13 @@ const ROWS = [
   ["Turning your words into text…", "आपके शब्द लिखे जा रहे हैं…", "તમારા શબ્દો લખાઈ રહ્યા છે…"],
   ["Sarvam turns your voice into text and other languages into English. It gets the question only, never your records.", "Sarvam आपकी आवाज़ को लिखता है और दूसरी भाषाओं को अंग्रेज़ी में बदलता है। उसे सिर्फ़ सवाल मिलता है, आपके रिकॉर्ड कभी नहीं।", "Sarvam તમારા અવાજને લખાણમાં અને બીજી ભાષાઓને અંગ્રેજીમાં ફેરવે છે. તેને ફક્ત સવાલ મળે છે, તમારા રેકોર્ડ ક્યારેય નહીં."],
   ["Questions by voice", "बोलकर सवाल", "બોલીને સવાલ"],
+  // Add a buyer (M88)
+  ["Add buyer", "खरीदार जोड़ें", "ખરીદદાર ઉમેરો"],
+  ["Add a buyer", "नया खरीदार जोड़ें", "નવા ખરીદદાર ઉમેરો"],
+  ["Only the name is needed. Without a phone number or email address, reminders wait.", "सिर्फ़ नाम ज़रूरी है। फ़ोन नंबर या ईमेल न होने पर रिमाइंडर रुके रहते हैं।", "ફક્ત નામ જરૂરી છે. ફોન નંબર કે ઈમેલ ન હોય તો રિમાઇન્ડર રોકાયેલા રહે છે."],
+  ["Buyer added. Add their first bill when you have it.", "खरीदार जुड़ गया। पहला बिल मिलने पर उसे जोड़ें।", "ખરીદદાર ઉમેરાયા. પહેલું બિલ મળે ત્યારે ઉમેરો."],
+  ["Many buyers?", "बहुत से खरीदार हैं?", "ઘણા ખરીદદારો છે?"],
+  ["Upload your bills and they are added.", "अपने बिल अपलोड करें, वे जुड़ जाएँगे।", "તમારાં બિલ અપલોડ કરો, તેઓ ઉમેરાઈ જશે."],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];

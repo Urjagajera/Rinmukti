@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { BuyerChanges } from "@/components/BuyerChanges";
 import { Find } from "@/components/Find";
+import { Icon } from "@/components/Icon";
 import { BandStatus, day } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
@@ -46,7 +47,10 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           <h1>{t("Buyers")}</h1>
           <p className="sub">{t("Most overdue first. Contact rules apply to every reminder from the next run.")}</p>
         </div>
-        <Only may="creditRead"><Link className="button" href="/credit">{t("Review buyer credit")}</Link></Only>
+        <div className="quick">
+          <Only may="creditRead"><Link className="button ghost" href="/credit">{t("Review buyer credit")}</Link></Only>
+          <Only may="contacts"><Link className="button" href="/buyers/new"><Icon name="people"/>{t("Add buyer")}</Link></Only>
+        </div>
       </div>
       {sp.saved && <div className="banner good">{t("{code}: saved. The change is in Change history.", { code: sp.saved })}</div>}
       {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}

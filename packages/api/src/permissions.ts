@@ -10,7 +10,7 @@ const TABLE: Record<Permission, string[]> = {
     "GET /ask/chats", "GET /ask/chats/:id", "POST /ask/chats/:id/delete", "POST /ask/voice", "POST /ask", // answers about cash and credit are checked again in the handler
   ],
   bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payment-proofs/:id/verify", "POST /payment-proofs/:id/refuse", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import", "GET /books", "POST /books/read", "POST /books/approve", "POST /books/settle"],
-  contacts: ["POST /buyers/:code/contact", "POST /buyers/:code/details"],
+  contacts: ["POST /buyers", "POST /buyers/:code/contact", "POST /buyers/:code/details"],
   collect: ["GET /buyers/:code/access", "POST /buyers/:code/access", "POST /buyers/:code/access/:id/end", "POST /reminders/run", "POST /deliveries/:id/retry", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler
   approve: ["POST /buyer-changes/:id", "GET /installments/:id/cash", "POST /installments/:id", "GET /installments/bills", "POST /installments", "POST /installments/:id/cancel"],

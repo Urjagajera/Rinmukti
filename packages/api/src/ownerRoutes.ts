@@ -114,7 +114,7 @@ import {
   undoPayment,
   previewStatement,
   recordStatement,
-  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -883,6 +883,14 @@ export function registerOwnerRoutes(
     return c.json({ ...profile, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
   });
 
+  o.post("/api/owner/buyers", bodyLimit({ maxSize: 8192 }), async (c) => {
+    const me = c.get("owner");
+    const body = readDetails(await c.req.json());
+    if ("message" in body) return c.json({ error: "invalid", message: body.message }, 400);
+    const { name } = body.details;
+    if (!name) return c.json({ error: "invalid", message: "Enter the buyer's name." }, 400);
+    return c.json({ code: await createBuyer(db, me.sellerId, { ...body.details, name }, actor(me), now()) }, 201);
+  });
   // M84: one form for a buyer's details, and the owner's answer to details that came from a file or the books.
   o.post("/api/owner/buyers/:code/details", bodyLimit({ maxSize: 8192 }), async (c) => {
     const me = c.get("owner");

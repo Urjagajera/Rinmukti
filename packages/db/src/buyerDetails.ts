@@ -3,11 +3,27 @@
  * - changeBuyer is the only code that replaces one that is already saved, and a person always asked for it.
  * - saveImportedBuyers adds new buyers and fills blanks. Anything that differs waits for the owner in buyer_changes.
  */
+import { createHash } from "node:crypto";
 import { buyerNameKey } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { lockBusiness } from "./lockBusiness";
+
+const CODE_CHARS = 20;
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** A stable code for a buyer the file knows only by name: the same name always gives the same code. */
+export function codeFromName(name: string): string {
+  const key = buyerNameKey(name);
+  const ascii = key.replace(/[^A-Z0-9]/g, "");
+  return ascii === key && ascii.length <= CODE_CHARS ? ascii : `${ascii.slice(0, CODE_CHARS) || "BUYER"}-${sha256(key).slice(0, 6).toUpperCase()}`;
+}
+/** The code for a new buyer, when another one, called `holder`, may already have the usual code for this name. */
+export function freeCode(name: string, holder?: string): string {
+  const code = codeFromName(name), key = buyerNameKey(name);
+  return holder && buyerNameKey(holder) !== key ? `${code.slice(0, CODE_CHARS)}-${sha256(key).slice(0, 6).toUpperCase()}` : code;
+}
 
 /** Each detail and its column. */
 const COLUMN = { name: "name", contact: "contact_name", phone: "phone", email: "email", gstin: "gstin", city: "city", language: "preferred_language" } as const;
@@ -94,6 +110,25 @@ export async function askBuyerChange(db: Db, buyerId: number, to: Partial<BuyerD
 export async function otherNames(db: Db, sellerId: number) {
   return (await db.query<{ code: string; name: string }>(
     "select b.buyer_code as code, c.value as name from buyer_changes c join buyers b on b.id = c.buyer_id where b.seller_id = $1 and c.field = 'name'", [sellerId])).rows;
+}
+
+/** M88: a buyer typed by hand, before their first bill. A later file or bill with this name finds them, with or without a code. */
+export async function createBuyer(db: Db, sellerId: number, details: Partial<BuyerDetails> & { name: string }, actor: string, at: Date): Promise<string> {
+  const key = buyerNameKey(details.name);
+  if (!key) throw new RuleError("Enter the buyer's name.");
+  return db.transaction(async (tx) => {
+    await lockBusiness(tx, sellerId);
+    const known = (await tx.query<{ code: string; name: string }>("select buyer_code as code, name from buyers where seller_id = $1", [sellerId])).rows;
+    const earlier = (await otherNames(tx, sellerId)).find((o) => buyerNameKey(o.name) === key);
+    const same = known.find((b) => buyerNameKey(b.name) === key) ?? known.find((b) => b.code === earlier?.code);
+    if (same) throw new RuleError(`You already have ${same.name} (${same.code}). Open them from Buyers.`);
+    const code = freeCode(details.name, known.find((b) => b.code === codeFromName(details.name))?.name);
+    const filled = Object.fromEntries(Object.entries(details).filter(([, v]) => v));
+    await saveImportedBuyers(tx, sellerId, [{ ...filled, code, name: details.name }], "typed");
+    const id = (await tx.query<{ id: number }>("select id::int from buyers where seller_id = $1 and buyer_code = $2", [sellerId, code])).rows[0]!.id;
+    await appendAudit(tx, { actor, action: "buyer.added", entityType: "buyer", entityId: id, payload: {}, at });
+    return code;
+  });
 }
 
 /** Saves the details that really change and says which. The earlier values are kept, so an old file does not ask about them. */

@@ -10,6 +10,7 @@ import { mayI } from "@/lib/me";
 import { promiseNotes } from "@/lib/promiseWords";
 import { BuyerChanges } from "@/components/BuyerChanges";
 import { DetailsForm, type DetailsState } from "./DetailsForm";
+import { readForm } from "./readForm";
 import { HistoryAccess, type MadeCode } from "./HistoryAccess";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
@@ -30,10 +31,9 @@ const when = (at: string) =>
   new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
   (at.length > 10 ? `, ${at.slice(11)}` : "");
 
-const DETAILS = ["name", "contact", "phone", "email", "gstin", "city", "language"] as const;
 async function saveDetails(code: string, _: DetailsState, fd: FormData): Promise<DetailsState> {
   "use server";
-  const values = Object.fromEntries(DETAILS.map((f) => [f, String(fd.get(f) ?? "")]));
+  const values = readForm(fd);
   const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/details`, values);
   if (!r.ok) return { error: r.message ?? "Not saved", values };
   revalidatePath("/", "layout");
@@ -81,7 +81,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         </div>
       </div>
 
-      {sp.saved && <div role="status" className="banner good">{t("Saved. Every page shows the new details.")}</div>}
+      {sp.saved && <div role="status" className="banner good">{sp.saved === "new" ? t("Buyer added. Add their first bill when you have it.") : t("Saved. Every page shows the new details.")}</div>}
       {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
       {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
       <BuyerChanges changes={p.changes} back={`/buyers/${encodeURIComponent(b.code)}`}/>

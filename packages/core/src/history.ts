@@ -55,6 +55,7 @@ export const HISTORY_LINES: Record<string, Line> = {
   "dispute.resolved": ["agreements", "Buyer's problem closed", "ख़रीदार की समस्या बंद हुई", "ખરીદદારની સમસ્યા બંધ થઈ"],
 
   "buyer.contact_preference": ["buyers", "Buyer's contact details or choices changed", "ख़रीदार की संपर्क जानकारी या पसंद बदली", "ખરીદદારની સંપર્ક વિગતો કે પસંદગી બદલાઈ"],
+  "buyer.added": ["buyers", "Buyer added", "ख़रीदार जोड़ा गया", "ખરીદદાર ઉમેરાયા"],
   "buyer.details_changed": ["buyers", "Buyer's details changed", "ख़रीदार की जानकारी बदली", "ખરીદદારની વિગતો બદલાઈ"],
   "buyer.details_asked": ["buyers", "Buyer asked to change their details", "ख़रीदार ने अपनी जानकारी बदलने को कहा", "ખરીદદારે પોતાની વિગતો બદલવા કહ્યું"],
   "buyer.details_kept": ["buyers", "Kept the buyer's details as they are here, although {source} differs", "{source} में अलग होने पर भी ख़रीदार की जानकारी यहाँ जैसी थी वैसी रखी गई", "{source} માં અલગ હોવા છતાં ખરીદદારની વિગતો અહીં જેવી હતી તેવી રાખી"],

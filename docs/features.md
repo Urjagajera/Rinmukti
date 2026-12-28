@@ -1146,3 +1146,7 @@ The rules are in `packages/db/src/paymentProofs.ts`. A hosted database needs `np
 **Limits.** Nine questions and one buyer's balance, not open conversation. Recognition was tried with a computer voice in Hindi, not with many speakers or in a noisy shop. A buyer is still asked for by code.
 
 The code is in `packages/api/src/sarvam.ts` and `packages/db/src/askChats.ts`. Run `npm test -- askChats ask`.
+
+## M88 Add a buyer
+
+**Buyers, Add buyer** saves a buyer before their first bill. Only the name is needed. The name is checked first, also against names a buyer had before, so the same firm is not added twice. A bill or a file with that name then finds the buyer, even if the file has its own code. Owners, accountants and collections staff can do it, and Change history shows it. Run `npm test -- buyerDetails`.
