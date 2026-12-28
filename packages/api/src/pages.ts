@@ -360,7 +360,7 @@ export function signedRecordPage(w: Reader, r: SignedRecord) {
       </dl>
     </div>
     ${r.bills.length ? `<div class="card"><h2>${t("Bills")}</h2><table>${r.bills.map((b) => `<tr><td>${esc(b.number)}</td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}</table></div>` : ""}
-    <p class="muted">${t("{seller} saw this money and signed this record in Rinmukti. No payment company confirmed it. The page checks the signature each time it opens, so a changed record shows here.", { seller })}</p>`);
+    <p class="muted">${t("{seller} saw this money and signed this record in Rinmukti. No payment company confirmed it. The page checks the signature each time it opens, so a changed record shows here. Names are the current ones.", { seller })}</p>`);
 }
 
 /** Asks for the code. The link alone never shows past bills or payments. */

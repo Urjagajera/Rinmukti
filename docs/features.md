@@ -1124,7 +1124,7 @@ A buyer who paid by bank transfer or cash used to have no way to show it. Tickin
 - **Money not found** sends the buyer a reason.
 - Owners and accountants can answer. Everyone on the team can look.
 
-**What signing means.** The amount, date, reference, both businesses, the file's fingerprint and the time are signed with the server's secret (HMAC-SHA256). The signed record has its own address, which the buyer can give to an accountant. Each time it opens, the page works the signature out again and says so if a detail was changed or the payment was undone. It is the business's own confirmation inside Rinmukti. It is not a digital signature under the IT Act, and no payment company confirms it. Changing `AUTH_SECRET` makes older records fail this check.
+**What signing means.** The amount, date, method, reference, bills, both businesses (by their number here, so a later change of name is not a forgery), the file's fingerprint and the time are signed with the server's secret (HMAC-SHA256). The signed record has its own address, which the buyer can give to an accountant. Each time it opens, the page works the signature out again and says so if a detail was changed or the payment was undone. It is the business's own confirmation inside Rinmukti. It is not a digital signature under the IT Act, and no payment company confirms it. Changing `AUTH_SECRET` makes older records fail this check.
 
 **Limits.** One waiting proof for a bill, 10 proofs a day for a buyer, and the same file only once. Files are recognised by their contents, not their name, and are not scanned for viruses.
 

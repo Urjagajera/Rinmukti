@@ -72,10 +72,14 @@ it("counts nothing until the business has seen the money, then records and signs
   expect(record.html).toContain("₹1,000.00");
   expect((await page(`/v/${"A".repeat(43)}`)).status).toBe(404);
   // Anything altered later no longer matches the signature.
-  await db.query("update offline_payments set reference = 'CHANGED1' where id = (select offline_payment_id from payment_proofs where id = $1)", [p.id]);
-  const changed = await page(`/v/${signature}`);
-  expect(changed.html).toContain("CHANGED AFTER SIGNING");
-  expect(changed.html).not.toContain("CHECKED AND SIGNED");
+  for (const change of ["reference = 'CHANGED1'", "method = 'cash'", "amount_paise = amount_paise + 1", "paid_on = paid_on - 1", `allocations = jsonb_set(allocations, '{0,number}', '"FAKE9"')`]) {
+    const before = (await db.query<any>("select o.* from offline_payments o join payment_proofs p on p.offline_payment_id = o.id where p.id = $1", [p.id])).rows[0];
+    await db.query(`update offline_payments set ${change} where id = $1`, [before.id]);
+    const changed = await page(`/v/${signature}`);
+    expect([change, changed.html.includes("CHANGED AFTER SIGNING"), changed.html.includes("CHECKED AND SIGNED")]).toEqual([change, true, false]);
+    await db.query("update offline_payments set reference = $2, method = $3, amount_paise = $4, paid_on = $5, allocations = $6 where id = $1", [before.id, before.reference, before.method, before.amount_paise, before.paid_on, JSON.stringify(before.allocations)]);
+    expect((await page(`/v/${signature}`)).html).toContain("CHECKED AND SIGNED");
+  }
 });
 
 it("shows a payment that was taken back", async () => {

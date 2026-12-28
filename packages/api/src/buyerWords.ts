@@ -212,7 +212,7 @@ const ROWS = [
   ["{seller} took this payment back after signing it. Ask them why.", "{seller} ने हस्ताक्षर के बाद यह भुगतान वापस लिया। उनसे कारण पूछें।", "{seller} એ સહી પછી આ ચુકવણી પાછી લીધી. તેમને કારણ પૂછો."],
   ["The details below are not the ones that were signed. Do not rely on this record.", "नीचे की जानकारी वह नहीं है जिस पर हस्ताक्षर हुए थे। इस रिकॉर्ड पर भरोसा न करें।", "નીચેની વિગતો પર સહી થઈ ન હતી. આ નોંધ પર ભરોસો ન કરો."],
   ["Signed on", "हस्ताक्षर की तारीख", "સહીની તારીખ"],
-  ["{seller} saw this money and signed this record in Rinmukti. No payment company confirmed it. The page checks the signature each time it opens, so a changed record shows here.", "{seller} ने यह पैसा देखा और Rinmukti में इस रिकॉर्ड पर हस्ताक्षर किए। किसी भुगतान कंपनी ने इसकी पुष्टि नहीं की। पेज हर बार हस्ताक्षर जाँचता है, इसलिए बदला हुआ रिकॉर्ड यहाँ दिख जाता है।", "{seller} એ આ પૈસા જોયા અને Rinmukti માં આ નોંધ પર સહી કરી. કોઈ ચુકવણી કંપનીએ તેની પુષ્ટિ કરી નથી. પેજ દર વખતે સહી તપાસે છે, એટલે બદલાયેલી નોંધ અહીં દેખાઈ જાય છે."],
+  ["{seller} saw this money and signed this record in Rinmukti. No payment company confirmed it. The page checks the signature each time it opens, so a changed record shows here. Names are the current ones.", "{seller} ने यह पैसा देखा और Rinmukti में इस रिकॉर्ड पर हस्ताक्षर किए। किसी भुगतान कंपनी ने इसकी पुष्टि नहीं की। पेज हर बार हस्ताक्षर जाँचता है, इसलिए बदला हुआ रिकॉर्ड यहाँ दिख जाता है। नाम अभी के हैं।", "{seller} એ આ પૈસા જોયા અને Rinmukti માં આ નોંધ પર સહી કરી. કોઈ ચુકવણી કંપનીએ તેની પુષ્ટિ કરી નથી. પેજ દર વખતે સહી તપાસે છે, એટલે બદલાયેલી નોંધ અહીં દેખાઈ જાય છે. નામ હાલનાં છે."],
 ] as const;
 
 export type BuyerKey = (typeof ROWS)[number][0];

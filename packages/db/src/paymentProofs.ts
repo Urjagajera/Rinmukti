@@ -90,9 +90,10 @@ export async function readPaymentProof(db: Db, sellerId: number, id: number) {
   return f;
 }
 
-interface Signed { id: number; seller: number; buyer: number; digest: string; at: Date; paise: string; paidOn: string; reference: string | null; payment: number }
-const textOf = (r: Signed) => JSON.stringify(["rinmukti payment 1", r.id, r.seller, r.buyer, r.payment, r.paise, r.paidOn, r.reference, r.digest, new Date(r.at).toISOString()]);
-const SIGNED = `select p.id::int, p.seller_id::int as seller, p.buyer_id::int as buyer, p.digest, p.answered_at as at, o.id::int as payment, o.amount_paise::text as paise, o.paid_on::text as "paidOn", o.reference`;
+interface Signed { id: number; seller: number; buyer: number; digest: string; at: Date; paise: string; paidOn: string; reference: string | null; payment: number; method: "cash" | "bank"; allocations: Array<{ number: string; paise: number }> }
+/** Every fact the record shows, except the two names: a business may be renamed, so the page shows the current ones and the parties are signed by id. */
+const textOf = (r: Signed) => JSON.stringify(["rinmukti payment 2", r.id, r.seller, r.buyer, r.payment, r.method, r.paise, r.paidOn, r.reference, r.allocations.map((a) => [a.number, a.paise]), r.digest, new Date(r.at).toISOString()]);
+const SIGNED = `select p.id::int, p.seller_id::int as seller, p.buyer_id::int as buyer, p.digest, p.answered_at as at, o.id::int as payment, o.amount_paise::text as paise, o.paid_on::text as "paidOn", o.reference, o.method, o.allocations`;
 
 const waiting = async (tx: Db, sellerId: number, id: number) => {
   const p = (await tx.query<{ buyer: number; code: string; bills: number[]; digest: string; recorded: number | null; state: ProofState }>(
@@ -163,13 +164,12 @@ export interface SignedRecord {
 /** The record behind a signature, for whoever holds it, such as the buyer's accountant. */
 export async function getSignedRecord(db: Db, signature: string, sign: Sign): Promise<SignedRecord | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(signature)) return null;
-  const r = (await db.query<Signed & Omit<SignedRecord, "paise" | "signedAt" | "intact">>(
-    `${SIGNED}, o.method, o.undone_at is not null as undone, b.preferred_language as language, b.name as "buyerName", s.legal_name as "sellerName",
-            coalesce((select json_agg(json_build_object('number', i.invoice_number, 'paise', (x.amount * 100)::bigint) order by i.due_date, i.id)
-                        from invoice_payments x join invoices i on i.id = x.invoice_id where x.offline_payment_id = o.id), '[]'::json) as bills
+  const r = (await db.query<Signed & Omit<SignedRecord, "paise" | "signedAt" | "intact" | "bills">>(
+    `${SIGNED}, o.undone_at is not null as undone, b.preferred_language as language, b.name as "buyerName", s.legal_name as "sellerName"
        from payment_proofs p join offline_payments o on o.id = p.offline_payment_id join buyers b on b.id = p.buyer_id join sellers s on s.id = p.seller_id where p.signature = $1`, [signature])).rows[0];
   if (!r) return null;
-  const { language, sellerName, buyerName, paidOn, method, reference, payment, bills, undone } = r;
+  const { language, sellerName, buyerName, paidOn, method, reference, payment, undone } = r;
+  const bills = r.allocations.map(({ number, paise }) => ({ number, paise }));
   const now = Buffer.from(sign(textOf(r))), then = Buffer.from(signature);
   return { language, sellerName, buyerName, paidOn, method, reference, payment, bills, undone, paise: Number(r.paise), signedAt: new Date(r.at).toISOString(), intact: now.length === then.length && timingSafeEqual(now, then) };
 }
