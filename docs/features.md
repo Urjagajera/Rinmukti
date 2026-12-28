@@ -6,7 +6,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 - **Follow up:** [Automated follow-ups](#m9-automated-follow-ups), [Send on WhatsApp](#m15-send-on-whatsapp), [Promise to pay](#m16-promise-to-pay), [Voice agent](#m20-voice-agent), [WhatsApp agent](#m22-whatsapp-agent), [Twilio voice reminders](#m34-twilio-voice-reminders), [Conversational voice reminders](#m35-conversational-voice-reminders), [Reminder emails](#m53-reminder-emails), [Reminder history](#m57-reminder-history), [Should I remind them again?](#m79-should-i-remind-them-again)
 - **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Can I wait for this money?](#m73-can-i-wait-for-this-money), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [Which call helps most?](#m80-which-call-helps-most), [Can I take this order?](#m78-can-i-take-this-order), [Being paid sooner](#m76-what-would-being-paid-sooner-be-worth), [The Today line](#m19-the-today-line-our-own-design)
-- **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
+- **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Find anything](#m85-find-anything-and-know-where-to-start), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
 - **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
 - **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Three-minute demo](#m75-three-minute-demo), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts), [Many bills at a time](#m68-many-bills-at-a-time), [How many bills can it hold?](#m69-how-many-bills-can-it-hold)
 
@@ -278,11 +278,11 @@ Open **Cash** and enter your current balance if prompted. Under **What if buyers
 
 Run `npm ci` from the repository root for PDFKit and the bundled Noto fonts. Restart the API and dashboard. No migration or external PDF service is required.
 
-1. Open **Bills → Recovery file** on an unpaid invoice, or go to **Collections → Recovery assistant**, choose an invoice and select **Review bill**. The oldest due date appears first.
+1. Open **Bills → Recovery file** on an unpaid invoice, or go to **Collections → Recovery assistant** and choose a bill. The bills likely to be paid soonest come first ([M85](#m85-find-anything-and-know-where-to-start)).
 2. Check the outstanding balance, payment dates, reminders, promises, installment plans and dispute history. The suggested next step uses the recorded status and missed commitments. An open dispute takes priority.
-3. Add proof under **Disputes & delivery**, then reopen the bill. **Download draft PDF** reads a fresh snapshot. Verify the amounts and evidence references before sharing. Keep downloaded copies private.
+3. Add proof under **Disputes & delivery**, then reopen the bill. **Download PDF** reads a fresh snapshot. Verify the amounts and evidence references before sharing. Keep downloaded copies private.
 
-The export covers one unpaid invoice for the signed-in business. Paid and written-off invoices are excluded. Times use IST. Payment dates are shown without an invented time. Contact attempts are recorded separately from proof of delivery. Simulated activity, estimates and drafts are labelled. The PDF includes evidence IDs, filenames and SHA-256 checksums. Download original attachments separately from the dashboard. The export omits message bodies and payment links.
+The export covers one unpaid invoice for the signed-in business. Paid and written-off invoices are excluded. Times use IST. Payment dates are shown without an invented time. Contact attempts are recorded separately from proof of delivery. Simulated activity, estimates and drafts are labelled. The PDF includes filenames and SHA-256 checksums. Download original attachments separately from the dashboard. The export omits message bodies and payment links.
 
 Generating a file does not contact the buyer, change collection status or file a claim. Test access isolation and evidence handling with `npm test -- disputes.test.ts`.
 
@@ -313,12 +313,12 @@ These are sample export layouts. To read bills straight from Tally or Zoho Books
 
 ## M29 Daily business briefing
 
-Restart the API to apply the briefing migration. Open **Today → Daily briefing** or **Workspace → Daily briefing**. The live preview refreshes when the page loads. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
+Restart the API to apply the briefing migration. Open **Today → Daily briefing**. Since M85 it is part of Today, so the live figures are the page itself. Saved entries are private to the signed-in business. No email, WhatsApp, SMS or buyer messages are sent.
 
-- **Try it now.** Select **Save to mock outbox**, then expand the entry. A manual save uses today’s slot, even when automatic generation is off. Refresh after recording a payment to compare the live figures with the unchanged saved summary.
-- **Schedule it.** On a day without an entry, select **Generate daily**, choose a time in India and save the schedule. The default is off with 09:00 IST preselected. For a quick test, choose an earlier time today, wait one minute and refresh. Clear the checkbox and save to pause future runs.
-- **Check the figures.** Today, yesterday, the seven-day chart and the 30-day receipts total use book and gateway payment records. Overdue balances, active promises and open tasks use the same overview as Today and Ask Rinmukti. Estimates are shown separately. The cash outlook requires a starting balance. Up to three eligible buyers link to Calls. Credit warnings and open disputes link to the corresponding review pages.
-- **Retry behavior.** The API checks at startup and every minute, independently of buyer reminders. It catches up for the current IST date only. The first successful manual or scheduled save wins for each business and date. A failed write leaves that day available for retry. The mock outbox displays the latest 14 entries. Older entries remain in the database.
+- **Try it now.** Select **Save today’s now**, then expand the entry. A manual save uses today’s slot, even when automatic generation is off. Refresh after recording a payment to compare the live figures with the unchanged saved summary.
+- **Schedule it.** On a day without an entry, select **Save one every day**, choose a time in India and save the schedule. The default is off with 09:00 IST preselected. For a quick test, choose an earlier time today, wait one minute and refresh. Clear the checkbox and save to pause future runs.
+- **Check the figures.** Overdue balances, active promises and open tasks use the same overview as Today and Ask Rinmukti. A saved entry lists the figures of that day and up to three buyers to call first. The cash forecast requires a starting balance.
+- **Retry behavior.** The API checks at startup and every minute, independently of buyer reminders. It catches up for the current IST date only. The first successful manual or scheduled save wins for each business and date. A failed write leaves that day available for retry. Today shows the latest 14 entries. Older entries remain in the database.
 
 Run `npm test -- briefing.test.ts` to check seller isolation, totals, scheduling, failed writes and duplicate prevention.
 
@@ -1080,3 +1080,23 @@ The rules are `packages/db/src/installments.ts`, migration `20261231000025_m83_i
 **Known limits.** Zoho Books and Tally give bills with the buyer's name only, so phone, email and GSTIN changes come from files. Tally has no fixed number for a bill, so a buyer renamed there is treated as a new one. Each change is answered one at a time. A native speaker has not checked the Hindi and Gujarati.
 
 The rules are `packages/db/src/buyerDetails.ts`, migration `20261231000026_m84_buyer_changes.sql`. Run `npm test -- buyerDetails books`.
+
+## M85 Find anything, and know where to start
+
+**Likely to be paid soonest.** The recovery assistant starts with up to seven unpaid bills, nearest expected payment first, each with its reason: when this buyer usually pays, and how many of their last six bills were on time.
+
+- For a bill that is already late, only the times this buyer took at least that long count. A bill later than the buyer has ever been is left out.
+- A date the buyer promised is used as it is. Disputed bills, bills with a missed promise and bills in installments are left out.
+- A buyer needs three paid bills first. The list can be shorter than five.
+
+**Search while you type** on Bills, Buyers, Calls, Payments, Reminder history, Installments, Disputes, Statements, Voice agent, Prediction check and Change history. Several words narrow it down.
+
+**One way to pick.** Recovery, Buyer credit, Statements and the WhatsApp agent share one layout: search and list on the left, details on the right. Forms that need a buyer or a bill use the same list.
+
+**Shorter PDFs.** The recovery file and the statement start with what is owed, then what to do or pay, then the records behind it. Dates and amounts are written the way people read them, and each page says which page of how many it is.
+
+**Shown once.** Reminder results are under Payments & reminders, risky bills under Bills, and the daily briefing inside Today. Today only links to them.
+
+**Known limits.** The order comes from past payments, so it is an estimate. It has not been measured against real payments. Search on Buyers, Calls, Payments and similar lists covers what is on the page. The PDFs are in English. A native speaker has not checked the Hindi and Gujarati.
+
+The ranking is `packages/core/src/soonest.ts`. Run `npm test -- soonest disputes statements`.

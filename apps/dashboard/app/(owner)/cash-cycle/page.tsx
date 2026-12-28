@@ -86,8 +86,8 @@ export default async function CashCyclePage() {
         </div>
       </section>
 
-      {story.recent.length > 0 && <>
-        <h2 style={{ marginTop: 24 }}>{t("Latest payments")}</h2>
+      {story.recent.length > 0 && <details style={{ marginTop: 16 }}>
+        <summary>{t("How each payment was counted")}</summary>
         <div className="sheet records">
           <table>
             <thead><tr><th>{t("Paid on")}</th><th>{t("Bill")}</th><th className="num">{t("Amount")}</th><th>{t("Last thing before it")}</th></tr></thead>
@@ -100,7 +100,7 @@ export default async function CashCyclePage() {
           </table>
         </div>
         <p className="hint">{t("Payments that were not made online have a date but no time, so anything on the same day is not counted as coming first.")}</p>
-      </>}
+      </details>}
 
       {/* An estimate, so it comes after everything that was measured. */}
       <Sooner sales={Math.round((cc.periodSales * 365) / cc.dsoPeriodDays / 1000) * 1000} days={Math.round(cc.dsoByMonth.at(-1)?.dso ?? 0)} basis={cc.dsoPeriodDays} />

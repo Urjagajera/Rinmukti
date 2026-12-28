@@ -1,4 +1,6 @@
 "use client";
+import { Find } from "@/components/Find";
+import { PickOne } from "@/components/Picker";
 import { useLabels } from "@/components/LabelsProvider";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { labels, predict, type Lang, type Outcome } from "@/lib/voice";
@@ -236,11 +238,8 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
         >
           <h2>{t("Schedule a reminder")}</h2>
           {data.bills.length ? (<>
-              <label>{t("Open bill")}<select name="invoice" required value={billId} onChange={(e) => { setBillId(e.target.value); setLive(false); setSpeech(false); }}>
-                  <option value="" disabled>{t("Choose a buyer and bill")}</option>
-                  {data.bills.map((b) => (<option key={b.id} value={b.id}>{t("{name} · {bill} · due {due}", { name: b.name, bill: b.bill, due: b.due })}</option>))}
-                </select>
-              </label>
+              <PickOne name="invoice" legend={t("Open bill")} label={t("Search buyer or bill")} value={billId} onChange={(id) => { setBillId(id); setLive(false); setSpeech(false); }}
+                items={data.bills.map((b) => ({ id: String(b.id), name: b.name, lines: [`${b.bill} · ${t("Due {date}", { date: b.due })}`] }))}/>
               <label>{t("When")}<select value={offset} onChange={(e) => setOffset(e.target.value)}>
                   <option value="3">{t("3 days before due date")}</option>
                   <option value="2">{t("2 days before due date")}</option>
@@ -353,7 +352,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
       <section className="card">
         <h2>{t("Queue and call history")}</h2>
         {!data.history.length && (<p className={styles.note}>{t("Scheduled reminders and callback requests will appear here.")}</p>)}
-        {data.history.map((c) => (<div key={c.id} className={styles.entry}>
+        {data.history.length > 0 && <Find label="Bill or buyer">{data.history.map((c) => (<div key={c.id} className={styles.entry} data-find={`${c.name} ${c.bill}`}>
             <div>
               <strong>
                 {c.name} · {c.bill}
@@ -378,7 +377,7 @@ export default function VoiceDesk({ data, update }: { data: Desk; update: (body:
                   panel.current?.scrollIntoView({ block: "center" });
                 }}
               >{t("Review reply")}</button>)}
-          </div>))}
+          </div>))}</Find>}
       </section>
     </>
   );

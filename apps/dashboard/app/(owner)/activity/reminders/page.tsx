@@ -2,6 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Delivery } from "@/components/Delivery";
+import { LiveSearch } from "@/components/LiveSearch";
 import { mayI } from "@/lib/me";
 import { getLabels } from "@/lib/lang";
 import type { Key } from "@/lib/i18n";
@@ -39,12 +40,12 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       <p className="sub">{t("Did the buyer get it, and what should you do next? Last 90 days, and the next 14 days of planned reminders.")}</p></div></div>
     {sp.error && <div role="alert" className="banner critical">{say(sp.error)}</div>}
     {sp.done && <div role="status" className="banner good">{t("Planned again. It goes out with the next run, within your rules.")}</div>}
-    <form className="delivery-search" role="search">
+    <LiveSearch q={q} className="delivery-search" action="/activity/reminders" role="search">
       <label>{t("Buyer name or code")}<input type="search" name="q" defaultValue={q} maxLength={100} /></label>
       {group && <input type="hidden" name="group" value={group} />}
       <button type="submit">{t("Find")}</button>
       {q && <Link className="button ghost" href={`/activity/reminders${group ? `?group=${group}` : ""}`}>{t("Clear")}</Link>}
-    </form>
+    </LiveSearch>
     <nav className="delivery-filters" aria-label={t("Filter by outcome")}>
       <Link href={link()} aria-current={group ? undefined : "page"}>{t("All past")}</Link>
       {DELIVERY_GROUPS.map((g) => <Link key={g} href={link(g)} aria-current={g === group ? "page" : undefined}>{t(GROUP[g])} <span>{d.counts[g]}</span></Link>)}

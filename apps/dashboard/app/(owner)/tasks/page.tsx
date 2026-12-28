@@ -3,6 +3,7 @@ import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { Find } from "@/components/Find";
 import { day } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
@@ -42,11 +43,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <p className="hint">{t("Nobody to call right now.")}</p>
         </div>
       ) : (
-        <div className="calls">
+        <Find label="Buyer, bill or phone" groups={[{ value: "missed", label: "Missed a promise" }, { value: "nophone", label: "No phone number" }]}><div className="calls">
           {tasks.map((task) => {
             const pastLimit = task.msmedApplies && task.statutoryDueDate !== null;
             return (
-              <div key={task.reminderId} id={`task-${task.reminderId}`}>
+              <div key={task.reminderId} id={`task-${task.reminderId}`} data-find={[task.buyerName, task.buyerCode, task.invoiceNumber, task.buyerPhone].filter(Boolean).join(" ")}
+                data-group={[task.missedPromise && "missed", !task.buyerPhone && "nophone"].filter(Boolean).join(" ")}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                   <div style={{ flex: "1 1 420px", minWidth: 0 }}>
                     <h2 style={{ marginBottom: 4 }}>
@@ -106,7 +108,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               </div>
             );
           })}
-        </div>
+        </div></Find>
       )}
     </>
   );

@@ -17,7 +17,7 @@ export const LATE_PAY_RULE_VERSION = "late-pay-v1";
 const DAY = 86_400_000;
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 const addDays = (iso: string, n: number) => new Date(toMs(iso) + n * DAY).toISOString().slice(0, 10);
-const daysBetween = (from: string, to: string) => Math.round((toMs(to) - toMs(from)) / DAY);
+export const daysBetween = (from: string, to: string) => Math.round((toMs(to) - toMs(from)) / DAY);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const round1 = (x: number) => Math.round(x * 10) / 10;
 

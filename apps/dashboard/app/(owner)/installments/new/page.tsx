@@ -2,6 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { day } from "@/components/owner";
+import { LiveSearch } from "@/components/LiveSearch";
 import { istToday } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
 import { mayI } from "@/lib/me";
@@ -35,10 +36,10 @@ export default async function NewPlan({ searchParams }: { searchParams: Promise<
       <Link className="button ghost" href={bill ? "/installments/new" : "/installments"}>{bill ? t("Choose another bill") : t("Back to installments")}</Link></div>
     {bill ? <PlanForm key={bill.id} invoice={bill.id} total={bill.paise} today={istToday()} save={add}/> : <>
       {id && <div role="alert" className="banner warning">{t("This bill cannot get a plan now. It is paid, disputed, promised, or already has one.")}</div>}
-      <form className="filters" action="/installments/new" role="search" aria-label={t("Find a bill")}>
-        <label className="wide">{t("Bill or buyer")}<input type="search" name="q" key={q} defaultValue={q} maxLength={80} autoFocus placeholder={t("Bill number, name or code")}/></label>
+      <LiveSearch q={q} className="filters" action="/installments/new" role="search" aria-label={t("Find a bill")}>
+        <label className="wide">{t("Bill or buyer")}<input type="search" name="q" defaultValue={q} maxLength={80} autoFocus placeholder={t("Bill number, name or code")}/></label>
         <button type="submit">{t("Search")}</button>
-      </form>
+      </LiveSearch>
       <section className="card">{!id && bills.length === 0 ? <p>{t("No unpaid bill matches. Bills that are disputed, promised or already in a plan are not listed.")}</p>
         : <ul className={css.bills}>{(id ? [] : bills).map((b) => <li key={b.id}><Link href={`/installments/new?bill=${b.id}`}>
           <span><strong>{b.buyer}</strong><br/><span className="hint">{b.bill} · {t("Due {date}", { date: day(b.due, lang) })}</span></span><strong>{money(b.paise)}</strong></Link></li>)}</ul>}

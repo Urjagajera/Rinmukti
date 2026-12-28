@@ -5,6 +5,7 @@ import { contactRules, day, daysBetween, DueTag, lateText } from "@/components/o
 import { AskBalance, TodayCash, type Contact } from "@/components/today/TodayCash";
 import { TodaySkeleton } from "@/components/today/TodaySkeleton";
 import today from "@/components/today/today.module.css";
+import { Briefing } from "@/components/today/Briefing";
 import { TodayLine } from "@/components/TodayLine";
 import { inr, ist, istDay, pct } from "@/lib/format";
 import { LOCALE, localize, type Translate } from "@/lib/i18n";
@@ -47,7 +48,7 @@ function receivedChange({ last30Days, previous30Days }: OwnerOverview["received"
 }
 
 /** Shown in place at once, with its shape, while the figures load. Not a loading.tsx: that would also cover every other page. */
-export default function TodayPage({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string }> }) {
+export default function TodayPage({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string; briefing?: string }> }) {
   return <Suspense fallback={<TodaySkeleton/>}><Today searchParams={searchParams}/></Suspense>;
 }
 
@@ -60,14 +61,14 @@ async function contactsFor(cash: CashView | null, tasks: OwnerTask[]): Promise<R
     .map((b) => [b.buyerCode, { phone: b.phone, whatsapp: tasks.find((task) => task.buyerCode === b.buyerCode)?.whatsapp }]));
 }
 
-async function Today({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string }> }) {
-  const { setup, tour } = await searchParams;
+async function Today({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string; briefing?: string }> }) {
+  const { setup, tour, briefing } = await searchParams;
   const { may, role, tourDone } = await getMe();
   const collections = role === "COLLECTIONS";
   const accountant = role === "ACCOUNTANT";
   const [o, top, rules, cash, { tasks }, agreed, payments] = await Promise.all([
     ownerGet<OwnerOverview>("/api/owner/overview"),
-    ownerGet<{ items: Receivable[] }>("/api/owner/receivables?band=HIGH"),
+    ownerGet<{ items: Receivable[]; matched: { bills: number } }>("/api/owner/receivables?band=HIGH"),
     may.includes("rulesRead") ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
     may.includes("cashRead") ? ownerGet<CashView>("/api/owner/cash") : null,
     ownerGet<{ tasks: OwnerTask[] }>("/api/owner/tasks"),
@@ -77,7 +78,6 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
   ]);
   const { lang, t, say } = await getLabels();
   const s = o.summary;
-  const r = o.reminders;
   const f = cash?.forecast;
   const contacts = may.includes("collect") ? await contactsFor(cash, tasks) : {};
   const leads = cash !== null && o.hasBills;
@@ -128,96 +128,12 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
           ))}
         </ul>
       )}
-      {may.includes("cashRead") && <Link className="brief-link" href="/briefing"><Icon name="file" size={17}/>{t("Daily briefing")}<Icon name="arrow" size={16}/></Link>}
+      {may.includes("cashRead") && <Link className="brief-link" href="/?briefing=open#briefing"><Icon name="file" size={17}/>{t("Daily briefing")}<Icon name="arrow" size={16}/></Link>}
       </section>
   );
-  const flagged = (
-      <div className="card scroll-x" data-tour="risk">
-        <div className="section-title"><h2>{t("Likely to be late")}</h2><Link href="/receivables?band=HIGH">{t("View all")} <Icon name="arrow" size={15}/></Link></div>
-        <p className="hint">{t("{amount} across {n} flagged bills", { amount: inr(s.atRisk), n: top.items.length })}</p>
-        {top.items.length === 0 ? (
-          <p className="hint">{t("No bill is flagged right now.")}</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("Buyer")}</th>
-                <th className="num">{t("Owed")}</th>
-                <th>{t("Due")}</th>
-                <th>{t("Main reason")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {top.items.slice(0, 6).map((i) => (
-                <tr key={i.invoiceId}>
-                  <td>
-                    {i.buyerName}
-                    <div className="hint">{i.invoiceNumber} {i.status === "disputed" && <Link href="/disputes">{t("On hold")}</Link>}</div>
-                  </td>
-                  <td className="num">{inr(i.outstanding)}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    {day(i.dueDate, lang)}
-                    <div><DueTag daysToDue={i.daysToDue} lang={lang} /></div>
-                  </td>
-                  <td className="hint" style={{ color: "var(--text-2)" }}>
-                    {localize((i.reasons.find((x) => x.points > 0) ?? i.reasons[0])?.text ?? "—", lang)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-  );
-  const reminders = (
-      <div className="card">
-        <h2>{t("Reminders and promises")}</h2>
-        <p className="hint">{t("{amount} via payment links in the last 30 days", { amount: inr(o.received.viaGateway30Days) })}</p>
-        <table>
-          <tbody>
-            <tr>
-              <td>{t("Reminders recorded, last 7 days")}</td>
-              <td className="num">{r.messages7Days}</td>
-            </tr>
-            <tr>
-              <td>{t("Buyer opened the payment link")}</td>
-              <td className="num">
-                {r.linkOpened7Days} <span className="hint">({pct(r.messages7Days ? r.linkOpened7Days / r.messages7Days : null)})</span>
-              </td>
-            </tr>
-            <tr>
-              <td>{t("Paid within 7 days of a reminder")}</td>
-              <td className="num">
-                {r.paidWithin7Days} <span className="hint">({pct(r.messages7Days ? r.paidWithin7Days / r.messages7Days : null)})</span>
-              </td>
-            </tr>
-            <tr>
-              <td>{t("Buyers have promised a date")}</td>
-              <td className="num">
-                {inr(o.promises.amount)}{" "}
-                <span className="hint">
-                  ({o.promises.invoices === 1 ? t("1 bill") : t("{n} bills", { n: o.promises.invoices })})
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>{t("Promised dates kept / missed, last 30 days")}</td>
-              <td className="num">
-                {o.promises.kept30Days} / {o.promises.broken30Days}
-              </td>
-            </tr>
-            <tr>
-              <td>{t("Buyers who asked not to be messaged")}</td>
-              <td className="num">{r.buyersOptedOut}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="hint" style={{ marginTop: 8 }}>
-          {rules && <>{t("Contact hours: {rules}", { rules: contactRules(rules.settings.contact, lang) })}{" · "}</>}
-          <Link href="/activity">{t("See messages")}</Link>{may.includes("rulesWrite") && <> · <Link href="/settings">{t("Change the rules")}</Link></>}
-        </p>
-      </div>
-  );
+  // The bills themselves are under Bills. This only says how much is at stake.
+  const flagged = top.matched.bills > 0 && <Link className="brief-link" data-tour="risk" href="/receivables?band=HIGH"><Icon name="bill" size={17}/>
+    <span>{t("Likely to be late")}: {t("{amount} across {n} flagged bills", { amount: inr(s.atRisk), n: top.matched.bills })}</span><Icon name="arrow" size={16}/></Link>;
   const list = (id: string, title: string, href: string, empty: string, rows: Array<{ key: string; name: string; note: string; late?: boolean; amount: number; href?: string }>) => (
     <section className="card priorities" data-tour={id}>
       <div className="section-title"><h2>{title}</h2><Link href={href}>{t("View all")} <Icon name="arrow" size={15}/></Link></div>
@@ -286,6 +202,7 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
         {o.openDisputes === 1 ? t("Review 1 open dispute") : t("Review {n} open disputes", { n: o.openDisputes })} →
       </Link> {t("Collections are paused for these bills.")}</div>}
 
+      {flagged && <div style={{ marginBottom: 16 }}>{flagged}</div>}
       {collections ? <>
         <div className="overview-grid">
           {calls}
@@ -293,7 +210,6 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
             key: i.key, name: i.buyerName, note: t(AGREED[i.kind]!, { date: day(i.date, lang) }) + (i.time ? `, ${i.time}` : ""), late: i.kind !== "dispute" && i.date < o.asOf, amount: i.amount, href: AGENDA[i.kind].href(i, true),
           })))}
         </div>
-        <section className="grid two overview-lower">{flagged}{reminders}</section>
       </> : accountant ? <>
         <div className="overview-grid">
           <TodayLine o={o} lang={lang} />
@@ -303,13 +219,13 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
         </div>
       </> : <>
         <div className="overview-grid"><TodayLine o={o} lang={lang} />{calls}</div>
-        <section className="grid two overview-lower">{flagged}{reminders}</section>
       </>}
       {o.pastStatutory.invoices > 0 && (
         <div className="banner warning">
           {t("{n} bills ({amount}) are past the legal payment limit.", { n: o.pastStatutory.invoices, amount: inr(o.pastStatutory.amount) })} <Link href="/recovery">{t("Review recovery options")}</Link>
         </div>
       )}
+      {briefing && may.includes("cashRead") && <Suspense fallback={null}><Briefing state={briefing}/></Suspense>}
     </>
   );
 }

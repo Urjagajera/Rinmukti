@@ -1,6 +1,7 @@
 import { getLabels } from "@/lib/lang";
 import { rich } from "@/lib/rich";
 import Link from "next/link";
+import { Find } from "@/components/Find";
 import { BandStatus, day } from "@/components/owner";
 import { ownerGet } from "@/lib/ownerApi";
 import type { PredictionCheck } from "../../../../../packages/db/src/predictionCheck";
@@ -57,12 +58,12 @@ export default async function PredictionPage() {
 
       {p.recent.length > 0 && <>
         <h2 style={{ marginTop: 24 }}>{t("Bill by bill")}</h2>
-        <div className="sheet records">
+        <Find label="Bill or buyer" groups={[{ value: "wrong", label: "Missed or false alarm" }]}><div className="sheet records">
           <table>
             <thead><tr><th>{t("Bill")}</th><th>{t("Due")}</th><th>{t("{checkDays} before", { checkDays: days(p.checkDays) })}</th><th>{t("Expected")}</th><th>{t("What happened")}</th><th>{t("Result")}</th></tr></thead>
             <tbody>{p.recent.map((b) => {
               const warned = b.band !== "LOW";
-              return <tr key={b.id}>
+              return <tr key={b.id} data-find={`${b.number} ${b.buyerName}`} data-group={warned !== b.late && !(b.lastTimeDaysLate === null && !warned) ? "wrong" : ""}>
                 <td data-label={t("Bill")}><Link href={`/receivables/${b.id}`}>{b.number}</Link><div className="hint">{b.buyerName}</div></td>
                 <td data-label={t("Due")}>{day(b.dueDate, lang)}</td>
                 <td data-label={t("Prediction")}><BandStatus band={b.band} isNew={b.lastTimeDaysLate === null} lang={lang}/></td>
@@ -72,7 +73,7 @@ export default async function PredictionPage() {
               </tr>;
             })}</tbody>
           </table>
-        </div>
+        </div></Find>
         {s.bills > p.recent.length && <p className="hint">{t("The latest {n} of {bills} bills.", { n: p.recent.length, bills: s.bills })}</p>}
       </>}
 

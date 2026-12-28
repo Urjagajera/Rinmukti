@@ -1,17 +1,51 @@
-.stack,
-.event,
-.choose label {
+.stack {
   display: grid;
   gap: 16px;
-  min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
 .stack p {
   margin: 4px 0;
 }
+.anchor {
+  scroll-margin-top: 76px;
+}
+.soonest,
+.events {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.soonest li,
+.events li {
+  border-top: 1px solid var(--grid);
+}
+.soonest a {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.soonest a:hover {
+  background: var(--hover);
+}
+.soonest a[aria-current] {
+  background: var(--come-tint);
+  color: var(--come-ink);
+}
+.soonest small {
+  display: block;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.figure {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .row,
-.choose,
 .stats {
   display: flex;
   align-items: center;
@@ -19,20 +53,8 @@
   gap: 16px;
   justify-content: space-between;
 }
-.choose {
-  align-items: end;
-}
-.choose label {
-  flex: 1 1 270px;
-  gap: 8px;
-}
-.choose select {
-  width: 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
 .stats {
-  padding: 20px;
+  padding: 16px 20px;
   background: var(--hover);
   border-radius: 12px;
   font-size: 14px;
@@ -45,22 +67,18 @@
 .stats div:first-child {
   color: var(--late-ink);
 }
-.columns {
+.events li {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 10px 0;
 }
-.event {
-  gap: 4px;
-  border-top: 1px solid var(--grid);
-  padding: 16px 0;
-}
-.event small {
+.events small {
+  font-size: 14px;
   color: var(--text-2);
 }
-@media (max-width: 760px) {
-  .columns {
+@media (max-width: 520px) {
+  .events li {
     grid-template-columns: minmax(0, 1fr);
   }
 }

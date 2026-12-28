@@ -171,7 +171,7 @@ it("cancels voice scheduling and installment promises without marking them broke
   };
   expect(file.advice).toContain("hold");
   expect(file.events.map(e => e.kind)).not.toContain("Simulated call");
-  expect(file.events.find(e => e.kind === "Installment plan")?.detail).toMatch(/cancelled.*2026-12-20 INR.*2026-12-25 INR/);
+  expect(file.events.find(e => e.kind === "Installment plan")?.detail).toMatch(/Cancelled.*2026-12-20 ₹.*2026-12-25 ₹/);
   expect((await one("select state from voice_calls")).state).toBe("cancelled");
   expect((await one("select status from installment_plans")).status).toBe("cancelled");
   expect((await one("select status from invoice_promises")).status).toBe("cancelled");
@@ -191,7 +191,7 @@ it("limits recovery previews and downloads to the owning seller and invoice", as
   const pdf = `recovery/${invoice}/pdf`;
   expect((await get(pdf, "")).status).toBe(401);
   expect((await get(pdf, foreign)).status).toBe(404);
-  expect(await (await get("recovery?invoice=" + invoice, foreign)).json()).toEqual({ bills: [], file: null });
+  expect(await (await get("recovery?invoice=" + invoice, foreign)).json()).toEqual({ bills: [], soonest: [], file: null });
   await db.query("update invoices set amount=10000,amount_paid=125.25 where id=$1", [invoice]);
   await db.query(
     `insert into invoice_payments(invoice_id,amount,source,paid_on,external_ref)
@@ -225,6 +225,7 @@ it("limits recovery previews and downloads to the owning seller and invoice", as
   };
   expect(preview.file.invoice.balance).toBe("9874.75");
   expect(preview.file.events.map((e) => e.kind)).toEqual(["Payment", "Promise", "Promise update", "Reminder"]);
+  expect(preview.file.events.map((e) => e.detail)).toEqual(["₹125.25 · From your books", "2026-12-16 · Missed", "2026-12-16 · Missed", "SMS · Firm · Simulated"]);
   expect(preview.file.advice).toContain("missed commitment");
   expect(preview.file.proof.map((p) => p.filename)).toEqual(["truck.pdf"]);
   expect(JSON.stringify(preview)).not.toMatch(/secret-|other\.pdf|m23-demo-buyer/);

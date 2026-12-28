@@ -3,6 +3,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { BuyerChanges } from "@/components/BuyerChanges";
+import { Find } from "@/components/Find";
 import { BandStatus, day } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
@@ -51,6 +52,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
       {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
       {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
       <BuyerChanges changes={changes} back="/buyers" named/>
+      <Find label="Buyer, code, city or phone" groups={[{ value: "overdue", label: "Overdue" }, { value: "high", label: "Likely late" }, { value: "nophone", label: "No phone number" }, { value: "stopped", label: "Reminders stopped" }]}>
       <Only may="contacts" locked><div className="sheet records buyers">
         <table>
           <thead>
@@ -67,7 +69,8 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
           </thead>
           <tbody>
             {buyers.map((b) => (
-              <tr key={b.buyerCode}>
+              <tr key={b.buyerCode} data-find={[b.name, b.buyerCode, b.city, b.phone].filter(Boolean).join(" ")}
+                data-group={[b.overdue && "overdue", b.worstBand === "HIGH" && "high", !b.phone && "nophone", b.optedOut && "stopped"].filter(Boolean).join(" ")}>
                 <td data-label={t("Buyer")}>
                   <Link href={`/buyers/${encodeURIComponent(b.buyerCode)}`}><strong>{b.name}</strong></Link>
                   <div className="hint">
@@ -103,7 +106,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
             {buyers.length === 0 && <tr><td colSpan={8} className="hint"><Link href="/upload">{t("No buyers yet. Upload your first bills and they are added.")}</Link></td></tr>}
           </tbody>
         </table>
-      </div></Only>
+      </div></Only></Find>
       <p className="hint" style={{ marginTop: 8 }}>
         {t("WhatsApp is used only when the buyer agreed to it; otherwise SMS. A buyer who replies STOP is never messaged again until you turn reminders back on with their agreement.")}
       </p>

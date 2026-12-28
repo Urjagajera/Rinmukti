@@ -13,7 +13,7 @@ import { getMe } from "@/lib/me";
 import { ROLES, type Permission } from "../../../../packages/core/src/roles";
 
 const NEEDS: Record<string, Permission> = {
-  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/settings/books": "bills", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team", "/history": "team",
+  "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/settings/books": "bills", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team", "/history": "team",
 };
 
 async function signOut() {

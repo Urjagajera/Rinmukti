@@ -1,6 +1,7 @@
 import { Only } from "@/components/Only";
 import Link from "next/link";
 import { BandStatus, day, DueTag } from "@/components/owner";
+import { LiveSearch } from "@/components/LiveSearch";
 import { inr } from "@/lib/format";
 import { localize, type Key } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
@@ -84,11 +85,11 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         {tab("On track", "LOW")}
       </nav>
 
-      <form className="filters" action="/receivables" role="search" aria-label={t("Filter bills")}>
+      <LiveSearch q={filters.q} className="filters" action="/receivables" role="search" aria-label={t("Filter bills")}>
         {band && <input type="hidden" name="band" value={band} />}
         {buyer && <input type="hidden" name="buyer" value={buyer} />}
         <label className="wide">{t("Bill or buyer")}
-          <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder={t("Bill number, name or code")} />
+          <input type="search" name="q" defaultValue={filters.q} maxLength={80} placeholder={t("Bill number, name or code")} />
         </label>
         <details open={active.some(([k]) => k !== "q")}><summary>{t("More filters")}</summary><div>
         <label>{t("Due")}
@@ -107,7 +108,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         </div></details>
         <button type="submit">{t("Apply")}</button>
         {active.length > 0 && <Link className="button ghost" href={without(...FILTERS)}>{t("Clear")}</Link>}
-      </form>
+      </LiveSearch>
 
       <div className="sheet records receivables">
         <table>

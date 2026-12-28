@@ -1,3 +1,4 @@
+import { LiveSearch } from "@/components/LiveSearch";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -107,12 +108,12 @@ export default async function Installments({ searchParams }: { searchParams: Pro
     {error && <div role="alert" className="banner critical">{say(error)}</div>}
     {plans.length === 0 ? <section className="card"><h2>{t("No installments yet")}</h2>
       <p>{t("Add a plan for an unpaid bill, or wait for a buyer to ask for one from the link in their reminder.")}</p></section> : <>
-      <form className="filters" action="/installments" role="search" aria-label={t("Search installments")}>
+      <LiveSearch q={q} className="filters" action="/installments" role="search" aria-label={t("Search installments")}>
         {status && <input type="hidden" name="status" value={status}/>}
-        <label className="wide">{t("Bill or buyer")}<input type="search" name="q" key={q} defaultValue={q} maxLength={80} placeholder={t("Bill number, name or code")}/></label>
+        <label className="wide">{t("Bill or buyer")}<input type="search" name="q" defaultValue={q} maxLength={80} placeholder={t("Bill number, name or code")}/></label>
         <button type="submit">{t("Search")}</button>
         {q && <Link className="button ghost" href={link({ q: undefined })}>{t("Clear")}</Link>}
-      </form>
+      </LiveSearch>
       <nav className="delivery-filters" aria-label={t("Status")}>
         <Link href={link({ status: undefined })} aria-current={status ? undefined : "page"}>{t("All")} <b>{found.length}</b></Link>
         {ORDER.filter((g) => counts.get(g) || g === status).map((g) => <Link key={g} href={link({ status: g })} aria-current={g === status ? "page" : undefined}>{t(GROUPS[g])} <b>{counts.get(g)?.length ?? 0}</b></Link>)}

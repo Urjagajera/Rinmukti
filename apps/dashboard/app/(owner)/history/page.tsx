@@ -1,3 +1,4 @@
+import { LiveSearch } from "@/components/LiveSearch";
 import Link from "next/link";
 import { HISTORY_GROUPS, type HistoryActor, type HistoryGroup } from "../../../../../packages/core/src/history";
 import { ist } from "@/lib/format";
@@ -33,9 +34,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <div><h1>{t("Change history")}</h1><p className="sub">{t("Who changed what, and when. Entries are added by the system and cannot be edited here.")}</p></div>
       {items.length > 0 && <a className="button ghost" href={`/history/download?${chosen}`} download>{t("Download CSV")}</a>}
     </div>
-    <form className="filters" action="/history" role="search" aria-label={t("Filter the history")}>
+    <LiveSearch q={filters.q} className="filters" action="/history" role="search" aria-label={t("Filter the history")}>
       <label className="wide">{t("Buyer, bill or person")}
-        <input type="search" name="q" key={filters.q} defaultValue={filters.q} maxLength={80} placeholder={t("Name, code or bill number")}/>
+        <input type="search" name="q" defaultValue={filters.q} maxLength={80} placeholder={t("Name, code or bill number")}/>
       </label>
       <label>{t("Kind of change")}
         <select name="group" key={filters.group} defaultValue={filters.group}>
@@ -46,7 +47,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <label>{t("To")}<input type="date" name="to" key={`t${filters.to}`} defaultValue={filters.to}/></label>
       <button type="submit">{t("Apply")}</button>
       {chosen.size > 0 && <Link className="button ghost" href="/history">{t("Clear")}</Link>}
-    </form>
+    </LiveSearch>
     {items.length === 0 ? <div className="card"><p>{t(chosen.size || before ? "No entry matches. Change the filters." : "Nothing has changed yet. Import your bills and each step shows up here.")}</p></div>
       : <div className="card scroll-x records"><table>
         <thead><tr><th>{t("When")}</th><th>{t("What happened")}</th><th>{t("Buyer and bill")}</th><th>{t("Who")}</th></tr></thead>

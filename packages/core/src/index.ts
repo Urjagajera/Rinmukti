@@ -26,3 +26,4 @@ export * from "./books";
 export * from "./plans";
 export * from "./words";
 export * from "./history";
+export * from "./soonest";

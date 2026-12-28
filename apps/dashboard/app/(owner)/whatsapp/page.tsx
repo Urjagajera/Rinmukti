@@ -2,6 +2,8 @@ import { getLabels } from "@/lib/lang";
 import { Only } from "@/components/Only";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { revalidatePath } from "next/cache";
+import { inrExact } from "@/lib/format";
+import { Picker } from "@/components/Picker";
 import Chat, { type Desk } from "./Chat";
 
 async function send(body: unknown) {
@@ -36,7 +38,9 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
       <p className="banner">{t("Use fictional buyers. Conversations, consent, confirmed dates and STOP requests are saved for this business.")}</p>
-      {bill ? (<Only may="collect" locked><Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} /></Only>) : (<div className="card">{t("No open bills or conversations yet.")}</div>)}
+      {bill ? (<Only may="collect" locked><Picker label={t("Search buyer or bill")} current={String(bill.id)} filters={[{ value: "all", label: t("All open bills") }, { value: "waiting", label: t("Needs a reply") }]}
+        items={data.bills.map((b) => ({ id: String(b.id), href: `/whatsapp?invoice=${b.id}`, name: b.name, lines: [`${b.bill} · ${inrExact(b.balance / 100)}`], flag: b.waiting ? t("Needs a reply") : undefined, groups: b.waiting ? ["waiting"] : [] }))}>
+        <Chat key={bill.id} data={data} bill={bill} send={send} optIn={optIn} /></Picker></Only>) : (<div className="card">{t("No open bills or conversations yet.")}</div>)}
     </>
   );
 }

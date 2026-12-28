@@ -455,12 +455,12 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/recovery", async c => {
     const seller = c.get("owner").sellerId;
-    const bills = await recoveryQueue(db, seller);
+    const { bills, soonest } = await recoveryQueue(db, seller, today());
     const requested = c.req.query("invoice");
-    const id = requested === undefined ? bills[0]?.id : Number(requested);
+    const id = requested === undefined ? (soonest[0] ?? bills[0])?.id : Number(requested);
     const file = id && bills.some(b => b.id === id) ? await recoveryFile(db, seller, id, today()) : null;
     c.header("Cache-Control", "private, no-store");
-    return c.json({ bills, file });
+    return c.json({ bills, soonest, file });
   });
   o.get("/api/owner/recovery/:id/pdf", async c => {
     const id = idParam.parse(c.req.param("id"));

@@ -1,0 +1,37 @@
+.box {
+  margin-top: 16px;
+  scroll-margin-top: 76px;
+}
+.box details {
+  border-top: 1px solid var(--grid);
+}
+.box summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+}
+.controls,
+.controls form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.controls {
+  justify-content: space-between;
+  margin: 12px 0 16px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.facts dt {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}

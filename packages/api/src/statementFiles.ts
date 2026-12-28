@@ -2,56 +2,33 @@
 import Papa from "papaparse";
 import { describeHistory, historyActor, type PaidHow, type StatementEntry } from "@rinmukti/core";
 import type { BuyerStatement, HistoryRow, Statements } from "@rinmukti/db";
-import { startPdf } from "./pdf";
+import { day, INK, money, RIGHT, startPdf } from "./pdf";
 
 const HOW: Record<PaidHow, string> = {
   online: "Paid online", simulated: "Simulated online payment, no real money", cash: "Cash", bank: "Bank transfer or cheque",
   books: "Payment in the seller's books", undated: "Received earlier, date not recorded",
 };
-const money = (paise: number) => `${paise < 0 ? "-" : ""}${(Math.abs(paise) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 const BILLS_ON_A_LINE = 8;
 
 /** Goes to the buyer, so it has no estimates, scores, notes, undone payments or left-out bills. */
 export async function statementPdf(all: Statements, s: BuyerStatement): Promise<Buffer> {
-  const { doc, write, finish } = startPdf(`Statement of account${all.demo ? " - demo data" : ""}`);
-  const [LEFT, RIGHT] = [46, 549];
-  const line = (text: string, o: Parameters<typeof write>[1] = {}) => { doc.x = LEFT; write(text, o); doc.moveDown(0.2); };
-  const heading = (text: string) => { if (doc.y > 715) doc.addPage(); doc.moveDown(0.8); line(text, { strong: true, size: 12, color: "#087265" }); };
-  const right = (text: string, edge: number, y: number, strong = false) => {
-    doc.font(strong ? "strong" : "body").fontSize(9).fillColor("#233744");
-    doc.text(text, edge - doc.widthOfString(text), y, { lineBreak: false });
-  };
-  /** Rows with the first two columns as text and the rest as amounts. The column names repeat on each page. */
-  const table = (names: string[], edges: number[], rows: Array<{ first: string; text: string; cells: string[]; strong?: boolean }>) => {
-    const top = () => {
-      const y = doc.y;
-      write(names[0]!, { strong: true, size: 9, at: { x: LEFT, y, width: 70 } });
-      write(names[1]!, { strong: true, size: 9, at: { x: 118, y, width: 180 } });
-      names.slice(2).forEach((n, i) => right(n, edges[i]!, y, true));
-      doc.y = y + 16;
-      doc.moveTo(LEFT, doc.y - 2).lineTo(RIGHT, doc.y - 2).strokeColor("#9db0b8").lineWidth(0.7).stroke();
-    };
-    top();
-    for (const r of rows) {
-      if (doc.y > 715) { doc.addPage(); top(); }
-      const y = doc.y + 2;
-      write(r.first, { size: 9, at: { x: LEFT, y, width: 70 } });
-      write(r.text || " ", { size: 9, ...(r.strong ? { strong: true } : {}), at: { x: 118, y, width: edges[0]! - 66 - 118 } });
-      const end = doc.y;
-      r.cells.forEach((c, i) => right(c, edges[i]!, y, r.strong));
-      doc.y = Math.max(end, y + 13) + 2;
-      doc.moveTo(LEFT, doc.y).lineTo(RIGHT, doc.y).strokeColor("#dde5e8").lineWidth(0.5).stroke();
-    }
-    doc.x = LEFT;
-  };
-
-  if (all.demo) line("DEMO DATA. This business and these amounts are made up. This is not a real statement.", { strong: true, color: "#a33a12" });
+  const { doc, line, heading, figure, table, finish } = startPdf(`Statement of account${all.demo ? " - demo data" : ""}`);
+  if (all.demo) line("DEMO DATA. This business and these amounts are made up. This is not a real statement.", { strong: true, color: INK.red });
   line("Statement of account", { strong: true, size: 18 });
-  line(`From   ${[all.seller.name, all.seller.city, all.seller.gstin && `GSTIN ${all.seller.gstin}`].filter(Boolean).join("   ·   ")}`);
-  line(`To   ${[s.buyer.name, s.buyer.city, s.buyer.gstin && `GSTIN ${s.buyer.gstin}`].filter(Boolean).join("   ·   ")}`);
-  line(`Period   ${day(s.from)} to ${day(s.to)}   ·   All amounts in Indian rupees (INR)`);
-  doc.moveDown(0.6);
+  line(`From: ${[all.seller.name, all.seller.city, all.seller.gstin && `GSTIN ${all.seller.gstin}`].filter(Boolean).join("   ·   ")}`);
+  line(`To: ${[s.buyer.name, s.buyer.city, s.buyer.gstin && `GSTIN ${s.buyer.gstin}`].filter(Boolean).join("   ·   ")}`);
+  line(`Period: ${day(s.from)} to ${day(s.to)}`);
+  if (s.closingPaise < 0) figure("Paid ahead", money(-s.closingPaise), `More received than billed on ${day(s.to)}.`);
+  else figure(`Balance on ${day(s.to)}`, money(s.closingPaise), s.overduePaise ? `${money(s.overduePaise)} is past its due date.` : "Nothing is past its due date.", s.overduePaise > 0);
+  // What to pay comes first. The bills and payments behind it follow.
+  heading(s.unpaid.length ? `Bills not fully paid on ${day(s.to)}` : `No unpaid bills on ${day(s.to)}`);
+  if (s.unpaid.length) table(["Due", "Bill", "Still owed"], [RIGHT], [
+    ...s.unpaid.map((b) => ({
+      first: day(b.dueOn), text: [b.number, b.overdue && "overdue", b.disputed && "on hold, problem reported", b.promisedOn && `promised by ${day(b.promisedOn)}`].filter(Boolean).join("  ·  "), cells: [money(b.owedPaise)],
+    })),
+    { first: "", text: `Total${s.overduePaise ? `, of which ${money(s.overduePaise)} is overdue` : ""}`, cells: [money(s.owedPaise)], strong: true },
+  ]);
+  heading("Bills and payments");
   table(["Date", "Details", "Billed", "Received", "Balance"], [380, 462, RIGHT], [
     { first: day(s.from), text: "Opening balance", cells: ["", "", money(s.openingPaise)], strong: true },
     ...s.entries.map((e) => ({
@@ -61,17 +38,10 @@ export async function statementPdf(all: Statements, s: BuyerStatement): Promise<
   ]);
   if (!s.entries.length) line("No bills or payments in this period.");
 
-  heading(s.unpaid.length ? `Bills not fully paid on ${day(s.to)}` : `No unpaid bills on ${day(s.to)}`);
-  if (s.unpaid.length) table(["Due", "Bill", "Still owed"], [RIGHT], [
-    ...s.unpaid.map((b) => ({
-      first: day(b.dueOn), text: [b.number, b.overdue && "overdue", b.disputed && "on hold, problem reported", b.promisedOn && `promised by ${day(b.promisedOn)}`].filter(Boolean).join("  ·  "), cells: [money(b.owedPaise)],
-    })),
-    { first: "", text: `Total${s.overduePaise ? `, of which ${money(s.overduePaise)} is overdue` : ""}`, cells: [money(s.owedPaise)], strong: true },
-  ]);
   if (s.advancePaise) line(`Received but not yet used on these bills: ${money(s.advancePaise)}. It is already taken off the closing balance.`);
   doc.moveDown(0.8);
-  line(`Prepared on ${day(all.today)} from the records of ${all.seller.name}. Please tell them if anything is missing or wrong.`, { size: 9, color: "#5a6b73" });
-  return finish(`STATEMENT OF ACCOUNT${all.demo ? "     ·     DEMO DATA" : ""}`, `${s.from} to ${s.to}`);
+  line(`Prepared on ${day(all.today)} from the records of ${all.seller.name}. Please tell them if anything is missing or wrong.`, { size: 9, color: INK.soft });
+  return finish(`Statement of account${all.demo ? " · DEMO DATA" : ""}`, `${s.buyer.name.replace(/[^\x20-\x7e]/g, "").trim() || s.buyer.code}`);
 }
 
 function describe(e: StatementEntry) {

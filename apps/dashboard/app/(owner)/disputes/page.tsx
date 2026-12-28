@@ -1,4 +1,6 @@
 import { getLabels } from "@/lib/lang";
+import { Find } from "@/components/Find";
+import { PickOne } from "@/components/Picker";
 import { Only } from "@/components/Only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -68,13 +70,7 @@ async function Attach({ desk, ticket }: { desk: Desk; ticket?: Ticket }) {
     <details className={styles.attach}>
       <summary>{t("Attach proof of delivery")}</summary>
       <form action={upload} className={styles.stack}>
-        {ticket ? (<input type="hidden" name="invoice" value={ticket.invoice} />) : (<label>{t("Bill")}<select name="invoice" required defaultValue="">
-              <option value="" disabled>{t("Choose a buyer and invoice")}</option>
-              {desk.bills.map((b) => (<option key={b.id} value={b.id}>
-                  {b.name} · {b.bill}
-                </option>))}
-            </select>
-          </label>)}
+        {ticket ? (<input type="hidden" name="invoice" value={ticket.invoice} />) : (<PickOne name="invoice" legend={t("Bill")} label={t("Search buyer or bill")} items={desk.bills.map((b) => ({ id: String(b.id), name: b.name, lines: [b.bill] }))} />)}
         <label>{t("Document type")}<select name="kind" required>
             {desk.proofKinds.map((kind) => (<option key={kind} value={kind}>{say(kind)}</option>))}
           </select>
@@ -118,7 +114,7 @@ export default async function Disputes({
   function card(item: Ticket) {
     const files = desk.files.filter((f) => f.invoice === item.invoice);
     return (
-      <article className={`card ${styles.stack}`} key={item.id}>
+      <article className={`card ${styles.stack}`} key={item.id} data-find={`${item.name} ${item.bill} ${item.reason} ${item.details}`}>
         <div className={styles.row}>
           <strong>
             #{item.id} · {item.bill}
@@ -176,7 +172,7 @@ export default async function Disputes({
       {saved && Object.hasOwn(messages, saved) && (<div role="status" className="banner good">
           {say(messages[saved]!)}
         </div>)}
-      <div className={styles.grid}>
+      <Find label="Buyer, bill or problem"><div className={styles.grid}>
         <section className={styles.stack}>
           <h2>{t("Review queue")}</h2>
           {!open.length && (<div className="card">{t("No open disputes. Buyers can report a problem from their payment page.")}</div>)}
@@ -190,14 +186,14 @@ export default async function Disputes({
           <h2>{t("Delivery records")}</h2>
           <p className="sub">{t("Save evidence against any invoice, even before a dispute.")}</p>
           <Only may="prepare"><Attach desk={desk} /></Only>
-          {desk.files.map((f) => (<div key={f.id}>
+          {desk.files.map((f) => (<div key={f.id} data-find={`${bills.get(f.invoice)?.name} ${bills.get(f.invoice)?.bill} ${f.filename} ${f.kind}`}>
               <strong>
                 {bills.get(f.invoice)?.name} · {bills.get(f.invoice)?.bill}
               </strong>
               <FileLink file={f} />
             </div>))}
         </aside>
-      </div>
+      </div></Find>
     </>
   );
 }

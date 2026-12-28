@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { PickOne } from "@/components/Picker";
 import { translator, type Lang } from "@/lib/i18n";
 import type { BillState } from "./actions";
 
@@ -25,13 +26,8 @@ export function BillForm({ action, initial, buyers, submission, creditDays, lang
       {submission && <input type="hidden" name="submission" value={submission} />}
       {state.error && <div role="alert" className="banner critical">{state.error}</div>}
       {buyers && <>
-        {buyers.length > 0 && <label>{t("Buyer")}
-          <select name="buyerCode" required value={picked} onChange={(e) => setPicked(e.target.value)}>
-            <option value="">{t("Choose a buyer")}</option>
-            <option value="+">{t("Someone new")}</option>
-            {buyers.map((b) => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
-          </select>
-        </label>}
+        {buyers.length > 0 && <div className="wide"><PickOne name="buyerCode" legend={t("Buyer")} label={t("Search buyer or code")} value={picked} onChange={setPicked}
+          items={[{ id: "+", name: t("Someone new"), lines: [t("Add their name and phone below")] }, ...buyers.map((b) => ({ id: b.code, name: b.name, lines: [b.code] }))]}/></div>}
         {picked === "+" && <>
           <label>{t("Buyer’s business name")}<input name="newName" required minLength={2} maxLength={200} autoComplete="off" defaultValue={value("newName")} /></label>
           <label>{t("Their phone, optional")}<input name="newPhone" type="tel" maxLength={20} autoComplete="off" placeholder={t("10-digit number")} defaultValue={value("newPhone")} /></label>

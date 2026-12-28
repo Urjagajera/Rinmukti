@@ -6,6 +6,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
 import { orderPreview, parseCreditAmount, type CreditProfile } from "../../../../../packages/core/src/credit";
+import { Picker } from "@/components/Picker";
 import css from "./credit.module.css";
 
 type Buyer = CreditProfile & { name: string; code: string };
@@ -21,46 +22,22 @@ const score = (b: Buyer) => (b.score === null ? "Limited history" : `${b.score} 
 
 export default function Credit({ data, initial, save, mayCash, asked }: { data: Portfolio; initial?: string; save: Save; mayCash: boolean; asked?: Asked }) {
   const { t, say } = useLabels();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
   const [code, setCode] = useState(initial);
-  const visible = data.buyers.filter(
-    (b) =>
-      (b.name + " " + b.code).toLowerCase().includes(query.trim().toLowerCase()) &&
-      (filter === "all" ||
-        (filter === "warning" && b.warnings.length > 0) ||
-        (filter === "history" && b.score === null) ||
-        (filter === "limit" && b.limit !== null && b.outstanding > b.limit)),
-  );
-  const buyer = visible.find((b) => b.code === code) ?? visible[0];
+  const buyer = data.buyers.find((b) => b.code === code) ?? data.buyers[0];
   return (
-    <div className={css.grid}>
-      <aside className={css.side}>
-        <input
-          aria-label={t("Find buyer")}
-          type="search"
-          placeholder={t("Search buyer or code")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select aria-label={t("Filter buyers")} value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">{t("All buyers ({n})", { n: data.buyers.length })}</option>
-          <option value="warning">{t("Early warnings ({n})", { n: data.buyers.filter((b) => b.warnings.length).length })}</option>
-          <option value="limit">{t("Over limit")}</option>
-          <option value="history">{t("Limited history")}</option>
-        </select>
-        <div className={css.list}>
-          {visible.map((b) => (<button key={b.code} aria-pressed={buyer?.code === b.code} onClick={() => setCode(b.code)}>
-              <strong>{b.name}</strong>
-              <span>
-                {b.code} · {say(score(b))}
-              </span>
-              <span>{rich(t("{overdue} overdue {link}"), { overdue: money(b.overdue), link: b.warnings.length > 0 && <b>{" "}{t("· Review")}</b> })}</span>
-            </button>))}
-        </div>
-      </aside>
-      {buyer ? (<Details key={buyer.code} b={buyer} save={save} today={data.asOf} mayCash={mayCash} asked={asked?.code === buyer.code ? asked : undefined} />) : (<p>{t("No matching buyers. Try another name or filter.")}</p>)}
-    </div>
+    <Picker label={t("Search buyer or code")} current={buyer?.code} onPick={setCode}
+      filters={[
+        { value: "all", label: t("All buyers ({n})", { n: data.buyers.length }) },
+        { value: "warning", label: t("Early warnings ({n})", { n: data.buyers.filter((b) => b.warnings.length).length }) },
+        { value: "limit", label: t("Over limit") },
+        { value: "history", label: t("Limited history") },
+      ]}
+      items={data.buyers.map((b) => ({
+        id: b.code, name: b.name, lines: [`${b.code} · ${say(score(b))}`, t("{amount} overdue", { amount: money(b.overdue) })], flag: b.warnings.length ? t("Review") : undefined,
+        groups: [b.warnings.length ? "warning" : "", b.score === null ? "history" : "", b.limit !== null && b.outstanding > b.limit ? "limit" : ""],
+      }))}>
+      <div className={css.grid}>{buyer && <Details key={buyer.code} b={buyer} save={save} today={data.asOf} mayCash={mayCash} asked={asked?.code === buyer.code ? asked : undefined} />}</div>
+    </Picker>
   );
 }
 

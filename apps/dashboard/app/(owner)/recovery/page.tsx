@@ -1,97 +1,85 @@
-import { STATUS_LABEL } from "@/lib/ownerTypes";
-import { getLabels } from "@/lib/lang";
 import Link from "next/link";
+import { day } from "@/components/owner";
+import { Picker } from "@/components/Picker";
+import { inrExact } from "@/lib/format";
+import { getLabels } from "@/lib/lang";
 import { ownerGet } from "@/lib/ownerApi";
-import type { RecoveryFile } from "../../../../../packages/db/src/recovery";
+import { STATUS_LABEL } from "@/lib/ownerTypes";
+import type { RecoveryFile, RecoveryQueue } from "../../../../../packages/db/src/recovery";
 import styles from "./recovery.module.css";
 
-type Desk = { bills: { id: number; buyer: string; bill: string; due: string }[]; file: RecoveryFile | null };
-const money = (n: string) => Number(n).toLocaleString("en-IN", { style: "currency", currency: "INR" });
+type Desk = RecoveryQueue & { file: RecoveryFile | null };
 
 export default async function Recovery({ searchParams }: { searchParams: Promise<{ invoice?: string }> }) {
-  const { t } = await getLabels();
+  const { lang, t } = await getLabels();
   const { invoice } = await searchParams;
-  const { bills, file } = await ownerGet<Desk>(
-    "/api/owner/recovery" + (invoice === undefined ? "" : "?invoice=" + encodeURIComponent(invoice)),
-  );
-  return (
-    <div className={styles.stack}>
-      <div>
-        <h1>{t("Recovery assistant")}</h1>
-        <p className="sub">{t("Review an unpaid bill and prepare a private draft for your records.")}</p>
+  const { bills, soonest, file } = await ownerGet<Desk>("/api/owner/recovery" + (invoice === undefined ? "" : "?invoice=" + encodeURIComponent(invoice)));
+  const byId = new Map(bills.map((b) => [b.id, b]));
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  /** What this buyer did before, in one line. */
+  const why = (s: RecoveryQueue["soonest"][number]) => [
+    s.promised && t("Promised this date"),
+    s.usual !== null && (s.usual > 0 ? t("Usually pays {n} days after the due date", { n: s.usual }) : t("Usually pays by the due date")),
+    s.of > 0 && t("{onTime} of the last {of} bills paid on time", { onTime: s.onTime, of: s.of }),
+  ].filter(Boolean).join(" · ");
+  const open = (id: number) => `/recovery?invoice=${id}#file`;
+  return <>
+    <div className="topbar"><div><h1>{t("Recovery assistant")}</h1>
+      <p className="sub">{t("Where to start, and a file of what happened on each unpaid bill.")}</p></div></div>
+    {bills.length === 0 ? <p className="card">{t("No unpaid bills to review.")}</p> : <>
+      <section className="card">
+        <h2>{t("Likely to be paid soonest")}</h2>
+        {soonest.length === 0 ? <p>{t("No buyer with an unpaid bill has paid three bills yet, so there is nothing to go on. Choose a bill below.")}</p> : <>
+          <p className="hint">{t("Based on when each buyer paid before. An estimate, not a promise. A short reminder now may be enough.")}</p>
+          <ol className={styles.soonest}>{soonest.map((s) => {
+            const b = byId.get(s.id)!;
+            return <li key={s.id}><Link href={open(s.id)} aria-current={file?.invoice.id === s.id ? "true" : undefined}>
+              <span><strong>{b.buyer}</strong><small>{b.bill} · {why(s)}</small></span>
+              <span className={styles.figure}><strong>{inrExact(b.owed)}</strong><small>{t("Around {date}", { date: day(s.expected, lang) })}</small></span>
+            </Link></li>;
+          })}</ol>
+        </>}
+      </section>
+      <div id="file" className={styles.anchor}>
+        <Picker label={t("Search buyer or bill")} current={file ? String(file.invoice.id) : undefined}
+          filters={[{ value: "all", label: t("All unpaid bills ({n})", { n: bills.length }) }, { value: "late", label: t("Overdue") }, { value: "promised", label: t("Promised") }, { value: "disputed", label: t("In dispute") }]}
+          items={bills.map((b) => ({
+            id: String(b.id), href: open(b.id), name: b.buyer,
+            lines: [`${b.bill} · ${b.code}`, `${inrExact(b.owed)} · ${t("Due {date}", { date: day(b.due, lang) })}`],
+            groups: [b.due < today ? "late" : "", b.status === "promise_to_pay" ? "promised" : "", b.status === "disputed" ? "disputed" : ""],
+          }))}>
+          {file ? <Review {...file}/> : <p role="alert" className="card">{t("This bill is unavailable. Choose another unpaid bill.")}</p>}
+        </Picker>
       </div>
-      {bills.length > 0 ? (<form className={styles.choose} action="/recovery">
-          <label>{t("Unpaid bill · oldest due first")}<select key={file?.invoice.id} name="invoice" defaultValue={file?.invoice.id} required>
-              {bills.map((b) => (<option key={b.id} value={b.id}>{t("{bill} · {buyer} · due {due}", { bill: b.bill, buyer: b.buyer, due: b.due })}</option>))}
-            </select>
-          </label>
-          <button>{t("Review bill")}</button>
-        </form>) : (<p className="card">{t("No unpaid bills to review.")}</p>)}
-      {file ? (<Review {...file} />) : (bills.length > 0 && <p role="alert">{t("This bill is unavailable. Choose another unpaid bill.")}</p>)}
-    </div>
-  );
+    </>}
+  </>;
 }
 
-async function Review({ invoice: b, events, proof, today, advice }: RecoveryFile) {
-  const { t, say } = await getLabels();
-  return (
-    <>
-      <section className={`card ${styles.stack}`}>
-        <div className={styles.row}>
-          <div>
-            <h2>
-              {b.buyer} · {b.bill}
-            </h2>
-            <div className="sub">
-              {b.seller} · {say(STATUS_LABEL[b.status] ?? b.status)} · {b.late ? t("{late} days overdue", { late: b.late }) : t("Due {due}", { due: b.due })}
-            </div>
-          </div>
-          <a className="button" href={`/recovery/${b.id}`} download>{t("Download draft PDF")}</a>
-        </div>
-        <div className={styles.stats}>
-          {[
-            ["Outstanding", b.balance],
-            ["Invoice total", b.total],
-            ["Recorded payments", b.paid],
-          ].map(([label, value]) => (<div key={label}>
-              {say(label as string)}
-              <strong>{money(value)}</strong>
-            </div>))}
-        </div>
-        <div className="hint">{t("Issued {issued} · Accepted {accepted} · Due {due}{estimate}", { issued: b.issued, accepted: b.accepted, due: b.due, estimate: (b.estimate && ` · ${t("Estimated payment {estimate}", { estimate: b.estimate })}`) || "" })}</div>
-        <div>
-          <strong>{t("Suggested next step")}</strong>
-          <p>{say(advice)}</p>
-        </div>
-        <div className="hint">{t("As of {today} IST. Downloading refreshes the records. It sends no message and files no claim.", { today })}</div>
-      </section>
-      <div className={styles.columns}>
-        <section className="card">
-          <h2>{t("Invoice history")}</h2>
-          <p className="hint">{t("Times in IST. Contact attempts do not establish delivery.")}</p>
-          {!events.length && <p>{t("No events recorded.")}</p>}
-          {events.map((e, i) => (<div className={styles.event} key={i}>
-              <small>{e.at}</small>
-              <strong>{say(e.kind)}</strong>
-              <span>{say(e.detail)}</span>
-            </div>))}
-        </section>
-        <section className="card">
-          <h2>{t("Delivery evidence")}</h2>
-          <p className="hint">{t("The PDF lists references and checksums. Download originals separately.")}</p>
-          {!proof.length && <p>{t("No delivery records attached.")}</p>}
-          {proof.map((p) => (<div className={styles.event} key={p.id}>
-              <small>
-                #{p.id} · {p.added} IST
-              </small>
-              <strong>{say(p.kind)}</strong>
-              <a href={`/disputes/proof/${p.id}`} download>
-                {p.filename}
-              </a>
-            </div>))}
-          <Link href="/disputes">{t("Manage disputes and evidence")}</Link>
-        </section>
+async function Review({ invoice: b, events, proof, advice }: RecoveryFile) {
+  const { lang, t, say } = await getLabels();
+  const words = (detail: string) => detail.split(" · ").map(say).join(" · ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d, lang));
+  return <div className={styles.stack}>
+    <section className={`card ${styles.stack}`}>
+      <div className={styles.row}>
+        <div><h2><Link href={`/receivables/${b.id}`}>{b.bill}</Link> · {b.buyer}</h2>
+          <div className="sub">{say(STATUS_LABEL[b.status] ?? b.status)} · {b.late ? t("{late} days overdue", { late: b.late }) : t("Due {due}", { due: day(b.due, lang) })}</div></div>
+        <a className="button" href={`/recovery/${b.id}`} download>{t("Download PDF")}</a>
       </div>
-    </>
-  );
+      <div className={styles.stats}>
+        {([["Outstanding", b.balance], ["Invoice total", b.total], ["Received", b.paid]] as const).map(([label, value]) => <div key={label}>{t(label)}<strong>{inrExact(Number(value))}</strong></div>)}
+      </div>
+      <div><strong>{t("Suggested next step")}</strong><p>{say(advice)}</p></div>
+    </section>
+    <section className="card">
+      <h2>{t("What happened so far")}</h2>
+      {!events.length && <p>{t("Nothing recorded yet.")}</p>}
+      <ol className={styles.events}>{events.map((e, i) => <li key={i}><small>{day(e.at.slice(0, 10), lang)}{e.at.slice(10)}</small><span><strong>{say(e.kind)}</strong> {words(e.detail)}</span></li>)}</ol>
+    </section>
+    <section className="card">
+      <h2>{t("Proof of delivery")}</h2>
+      {!proof.length && <p>{t("None attached.")}</p>}
+      {proof.map((p) => <p key={p.id}><a href={`/disputes/proof/${p.id}`} download>{p.filename}</a> <span className="hint">{say(p.kind)} · {day(p.added.slice(0, 10), lang)}</span></p>)}
+      <Link href="/disputes">{t("Add proof or review a dispute")}</Link>
+    </section>
+  </div>;
 }

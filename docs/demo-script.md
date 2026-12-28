@@ -41,7 +41,7 @@ The words come to about two and a half minutes at a normal pace. The rest is for
 >
 > The money exists. Mehta Garments owes ₹2,00,000 and is already late.
 
-**Click** *Try Mehta Garments* so the gap closes, then scroll to *Likely to be late*.
+**Click** *Try Mehta Garments* so the gap closes, then scroll down and click *Likely to be late* to open the flagged bills.
 
 > Rinmukti marked this bill as likely late and says why: the last five bills were all paid late. The rules can be read, and the owner can change them. On 4,654 made-up bills they caught 73 of every 100 late ones. Guessing from the buyer's last payment caught 68.
 

@@ -103,13 +103,6 @@ export default function Chat({
   return (
     <div className={css.grid}>
       <aside className={`card ${css.stack}`}>
-        <label>{t("Buyer and bill")}<select disabled={busy} value={bill.id} onChange={(e) => router.push("/whatsapp?invoice=" + e.target.value)}>
-            {data.bills.map((b) => (<option key={b.id} value={b.id}>
-                {b.waiting ? "• " : ""}
-                {b.name} · {b.bill}
-              </option>))}
-          </select>
-        </label>
         <div>
           <strong>{bill.name}</strong>
           <p className="sub">{t("{bill} · Due {due}", { bill: bill.bill, due: bill.due })}</p>
@@ -137,14 +130,6 @@ export default function Chat({
             <button disabled={busy}>{t("Record opt-in")}</button>
           </form>) : (<strong>{t("WhatsApp consent recorded")}</strong>)}
         <Link href="/buyers">{t("Manage buyer preferences")}</Link>
-        <div>
-          <h3>{t("Needs a reply")}</h3>
-          {data.bills.some((b) => b.waiting) ? (data.bills
-              .filter((b) => b.waiting)
-              .map((b) => (<Link key={b.id} style={{ display: "block" }} href={"/whatsapp?invoice=" + b.id}>
-                  {b.name} · {b.bill} ({b.waiting})
-                </Link>))) : (<p className="sub">{t("No open handoffs")}</p>)}
-        </div>
       </aside>
       <section className={`card ${css.stack}`}>
         <strong>{t("Conversation · {bill}", { bill: bill.bill })}</strong>

@@ -1,51 +1,9 @@
-.grid {
-  display: grid;
-  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr);
-  gap: 20px;
-  align-items: start;
-  margin-top: 24px;
-}
-.stack,
-.side {
+.stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.side {
-  position: sticky;
-  top: 76px;
-  gap: 12px;
-}
-.list {
-  overflow: auto;
-  max-height: calc(100dvh - 225px);
-}
-.list button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: 100%;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid transparent;
-  border-bottom-color: var(--grid);
-  text-align: left;
-  padding: 12px;
-}
-.list button:hover {
-  background: var(--hover);
-}
-.list button[aria-pressed="true"] {
-  background: var(--come-tint);
-  border-color: var(--come);
-  color: var(--come-ink);
-}
-.list span {
-  font-size:14px;
-  font-weight: 400;
 }
 .grid input,
 .grid select {
@@ -118,7 +76,7 @@
   background: var(--hover);
 }
 .notice {
-  border-left: 4px solid var(--warning);
+  border: 1px solid var(--warning);
 }
 .result {
   background: var(--come-tint);
@@ -135,15 +93,6 @@
   margin: 8px 0;
 }
 @media (max-width: 740px) {
-  .grid {
-    grid-template-columns: 100%;
-  }
-  .side {
-    position: static;
-  }
-  .list {
-    max-height: 170px;
-  }
   .stats strong {
     font-size: 1.1rem;
   }

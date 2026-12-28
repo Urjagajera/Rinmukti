@@ -2,6 +2,8 @@ import { getLabels } from "@/lib/lang";
 import { rich } from "@/lib/rich";
 import Link from "next/link";
 import { inrExact, istToday } from "@/lib/format";
+import { Find } from "@/components/Find";
+import { Picker } from "@/components/Picker";
 import { mayI } from "@/lib/me";
 import { ownerGet } from "@/lib/ownerApi";
 import type { OwnerBuyerRow } from "../../../../../packages/db/src/owner";
@@ -44,6 +46,12 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
   const [{ buyers }, accounts] = await Promise.all([ownerGet<{ buyers: OwnerBuyerRow[] }>("/api/owner/buyers"), mayI("accounts")]);
   const link = (o: { buyer?: string; from?: string; to?: string }) => `/statements?${new URLSearchParams({ ...(buyer ? { buyer } : {}), from, to, ...o })}`;
   const file = (as: "pdf" | "csv") => `/statements/download?${new URLSearchParams({ ...(buyer ? { buyer } : {}), from, to, as })}`;
+  const pick = (statement: React.ReactNode) => <>
+    {accounts && <p><Link href={`/statements?from=${from}&to=${to}`}>← {t("All buyers")}</Link></p>}
+    <Picker label={t("Search buyer or code")} current={buyer} items={[...buyers].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({
+      id: b.buyerCode, href: link({ buyer: b.buyerCode }), name: b.name, lines: [b.buyerCode, t("{amount} owed", { amount: inrExact(b.outstanding) })],
+    }))}>{statement}</Picker>
+  </>;
   const period = `from=${from}&to=${to}`;
 
   return <>
@@ -51,11 +59,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
       <p className="sub">{t("What each buyer was billed, what they paid, and what is left. Downloading sends nothing to anyone.")}</p></div></div>
 
     <form className="filters" action="/statements" aria-label={t("Choose a statement")}>
-      <label className="wide">{t("Buyer")}<select name="buyer" key={buyer} defaultValue={buyer}>
-          <option value="">{accounts ? t("All buyers") : t("Choose a buyer")}</option>
-          {[...buyers].sort((a, b) => a.name.localeCompare(b.name)).map((b) => <option key={b.buyerCode} value={b.buyerCode}>{b.name} ({b.buyerCode})</option>)}
-        </select>
-      </label>
+      {buyer && <input type="hidden" name="buyer" value={buyer}/>}
       <label>{t("From")}<input type="date" name="from" key={from} defaultValue={from} max={today} required /></label>
       <label>{t("To")}<input type="date" name="to" key={to} defaultValue={to} max={today} required /></label>
       <button type="submit">{t("Show")}</button>
@@ -64,7 +68,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
       {presets.map((p) => <Link key={p.label} href={link(p)} aria-current={p.from === from && p.to === to ? "page" : undefined}>{say(p.label)}</Link>)}
     </nav>
 
-    {wrong ? <div role="alert" className="banner critical">{say(wrong)}</div> : buyer ? <One data={await ownerGet<Shared & { statement: BuyerStatement }>(`/api/owner/buyers/${buyer}/statement?${period}`)} pdf={file("pdf")} csv={accounts ? file("csv") : null} /> : accounts ? <All data={await ownerGet<Shared & { buyers: Summary[] }>(`/api/owner/statements?${period}`)} csv={file("csv")} open={(code) => link({ buyer: code })} /> : <p>{t("Choose a buyer to see their statement.")}</p>}
+    {wrong ? <div role="alert" className="banner critical">{say(wrong)}</div> : buyer ? pick(<One data={await ownerGet<Shared & { statement: BuyerStatement }>(`/api/owner/buyers/${buyer}/statement?${period}`)} pdf={file("pdf")} csv={accounts ? file("csv") : null} />) : accounts ? <All data={await ownerGet<Shared & { buyers: Summary[] }>(`/api/owner/statements?${period}`)} csv={file("csv")} open={(code) => link({ buyer: code })} /> : pick(<p>{t("Choose a buyer to see their statement.")}</p>)}
   </>;
 }
 
@@ -157,10 +161,10 @@ async function All({ data, csv, open }: { data: Shared & { buyers: Summary[] }; 
     <Notes undatedPaise={sum((b) => b.undatedPaise)} to={data.to} notes={{
       laterBills: sum((b) => b.notes.laterBills), laterPaise: sum((b) => b.notes.laterPaise), writtenOffBills: sum((b) => b.notes.writtenOffBills), writtenOffPaise: sum((b) => b.notes.writtenOffPaise), undone: [],
     }} />
-    <div className="sheet records"><table>
+    <Find label="Buyer or code"><div className="sheet records"><table>
       <thead><tr><th>{t("Buyer")}</th><th className="num">{t("Opening")}</th><th className="num">{t("Billed")}</th><th className="num">{t("Received")}</th><th className="num">{t("Closing")}</th><th className="num">{t("Overdue")}</th></tr></thead>
       <tbody>
-        {data.buyers.map((b) => <tr key={b.buyer.code}>
+        {data.buyers.map((b) => <tr key={b.buyer.code} data-find={`${b.buyer.name} ${b.buyer.code}`}>
           <td data-label={t("Buyer")}><Link href={open(b.buyer.code)}>{b.buyer.name}</Link><div className="hint">{b.buyer.code} · {b.entries === 1 ? t("1 entry") : t("{entries} entries", { entries: b.entries })}</div></td>
           <td data-label={t("Opening")} className="num">{rupees(b.openingPaise)}</td>
           <td data-label={t("Billed")} className="num">{rupees(b.billedPaise)}</td>
@@ -170,6 +174,6 @@ async function All({ data, csv, open }: { data: Shared & { buyers: Summary[] }; 
         </tr>)}
         {data.buyers.length === 0 && <tr><td colSpan={6} className="hint">{rich(t("No bills or payments yet. {link} first."), { link: <Link href="/upload">{t("Upload your bills")}</Link> })}</td></tr>}
       </tbody>
-    </table></div>
+    </table></div></Find>
   </>;
 }

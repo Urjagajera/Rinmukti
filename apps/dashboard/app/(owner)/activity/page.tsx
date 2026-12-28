@@ -1,17 +1,16 @@
 import { Only } from "@/components/Only";
-import { Delivery } from "@/components/Delivery";
-import type { DeliveryRow } from "../../../../../packages/db/src/deliveries";
+import { Find } from "@/components/Find";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { contactRules, day } from "@/components/owner";
 import { API_URL } from "@/lib/api";
-import { inr, ist } from "@/lib/format";
+import { inr, ist, pct } from "@/lib/format";
 import { LOCALE } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { mayI } from "@/lib/me";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
-import { SOURCE_LABEL, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
+import { SOURCE_LABEL, type OwnerOverview, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
 async function runNow() {
   "use server";
@@ -31,11 +30,12 @@ async function runNow() {
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { lang, t, say } = await getLabels();
-  const [{ payments }, { items }, rules] = await Promise.all([
+  const [{ payments }, o, rules] = await Promise.all([
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
-    ownerGet<{ items: DeliveryRow[] }>("/api/owner/deliveries"),
+    ownerGet<OwnerOverview>("/api/owner/overview"),
     (await mayI("rulesRead")) ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
   ]);
+  const r = o.reminders;
   const receiptBase = (process.env.RINMUKTI_PUBLIC_URL ?? API_URL).replace(/\/$/, "");
   return (
     <>
@@ -70,10 +70,10 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
         <Only may="collect">{t("Sending also runs due voice reminders, including scheduled live calls.")} <Link href="/voice">{t("Open voice reminders")}</Link>. </Only>{rules && `${t("Contact hours: {rules}", { rules: contactRules(rules.settings.contact, lang) })}. `}{t("Opt-outs apply and WhatsApp requires consent.")} <Only may="rulesWrite"><Link href="/settings">{t("Change the rules")}</Link></Only>
       </p>
-      <section className="grid two">
+      <section className="grid two" style={{ alignItems: "start" }}>
         <div className="card scroll-x">
           <div className="section-title"><h2>{t("Payments received")}</h2><Link href="/help#payment">{t("A payment is missing?")}</Link></div>
-          <table>
+          <Find label="Buyer, bill or receipt" groups={[{ value: "gateway", label: "Paid online" }, { value: "cash", label: "Cash" }, { value: "bank", label: "Bank transfer or cheque" }, { value: "books_import", label: "From your books" }]}><table>
             <thead>
               <tr>
                 <th>{t("Date")}</th>
@@ -84,7 +84,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </thead>
             <tbody>
               {payments.map((p, k) => (
-                <tr key={k}>
+                <tr key={k} data-find={`${p.buyerName} ${p.invoiceNumber} ${p.receiptNo ?? ""}`} data-group={p.source}>
                   <td style={{ whiteSpace: "nowrap" }}>{day(p.paidOn, lang)}</td>
                   <td>
                     {p.buyerName}
@@ -117,12 +117,50 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></Find>
         </div>
         <div className="card">
-          <div className="section-title"><h2>{t("Latest reminders")}</h2><Link href="/activity/reminders">{t("See all")}</Link></div>
-          {items.length === 0 ? <p className="hint">{t("No reminders recorded yet.")}</p>
-            : <ul className="deliveries">{items.slice(0, 8).map((d) => <Delivery key={d.kind + d.id} d={d} />)}</ul>}
+          <div className="section-title"><h2>{t("Reminders and promises")}</h2><Link href="/activity/reminders">{t("See every reminder")}</Link></div>
+          <p className="hint">{t("{amount} via payment links in the last 30 days", { amount: inr(o.received.viaGateway30Days) })}</p>
+          <table>
+            <tbody>
+              <tr>
+                <td>{t("Reminders recorded, last 7 days")}</td>
+                <td className="num">{r.messages7Days}</td>
+              </tr>
+              <tr>
+                <td>{t("Buyer opened the payment link")}</td>
+                <td className="num">
+                  {r.linkOpened7Days} <span className="hint">({pct(r.messages7Days ? r.linkOpened7Days / r.messages7Days : null)})</span>
+                </td>
+              </tr>
+              <tr>
+                <td>{t("Paid within 7 days of a reminder")}</td>
+                <td className="num">
+                  {r.paidWithin7Days} <span className="hint">({pct(r.messages7Days ? r.paidWithin7Days / r.messages7Days : null)})</span>
+                </td>
+              </tr>
+              <tr>
+                <td>{t("Buyers have promised a date")}</td>
+                <td className="num">
+                  {inr(o.promises.amount)}{" "}
+                  <span className="hint">
+                    ({o.promises.invoices === 1 ? t("1 bill") : t("{n} bills", { n: o.promises.invoices })})
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td>{t("Promised dates kept / missed, last 30 days")}</td>
+                <td className="num">
+                  {o.promises.kept30Days} / {o.promises.broken30Days}
+                </td>
+              </tr>
+              <tr>
+                <td>{t("Buyers who asked not to be messaged")}</td>
+                <td className="num">{r.buyersOptedOut}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </>
