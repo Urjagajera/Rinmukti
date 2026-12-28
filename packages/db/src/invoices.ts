@@ -23,6 +23,7 @@ import type { Db } from "./client";
 import { expectedTotal, loadCashBills } from "./cashBills";
 import { appendAudit } from "./audit";
 import { settleCommitments } from "./promises";
+import { batches } from "./batches";
 import { planInvoiceReminders } from "./reminders";
 import { lockBusiness } from "./lockBusiness";
 import { loadSellerSettings } from "./loadSettings";
@@ -115,8 +116,10 @@ export async function ingestParsed(
     let created = 0;
     let updated = 0;
     const skipped: InvoiceIntakeResult["skipped"] = [];
-    for (const row of parsed.rows) {
-      const outcome = await upsertInvoice(tx, sellerId, row);
+    const outcomes: Outcome[] = [];
+    for (const batch of batches(parsed.rows)) outcomes.push(...await upsertInvoices(tx, sellerId, batch));
+    for (const [i, row] of parsed.rows.entries()) {
+      const outcome = outcomes[i]!;
       // A concurrent spreadsheet may have inserted the number since preview. Roll back the whole scan.
       if (file.createOnly && outcome !== "created") throw new RuleError("This bill already exists.");
       if (outcome === "created") created++;
@@ -132,10 +135,11 @@ export async function ingestParsed(
       [sellerId, fileName, sha, parsed.totalRows, created, updated, skipped.length, parsed.rejected.length, duplicateOfBatchId],
     );
     const batchId = Number(batch.rows[0]!.id);
-    for (const r of parsed.rejected) {
+    for (const batch of batches(parsed.rejected)) {
       await tx.query(
-        "insert into invoice_intake_rejections (batch_id, row_number, reason, raw) values ($1, $2, $3, $4)",
-        [batchId, r.rowNumber, r.reason, JSON.stringify(r.raw)],
+        `insert into invoice_intake_rejections (batch_id, row_number, reason, raw)
+         select $1, r."rowNumber", r.reason, r.raw from jsonb_to_recordset($2::jsonb) as r("rowNumber" int, reason text, raw jsonb)`,
+        [batchId, JSON.stringify(batch)],
       );
     }
     await appendAudit(tx, {
@@ -156,52 +160,74 @@ export async function ingestParsed(
   });
 }
 
-async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"created" | "updated" | { skipped: string }> {
-  const existing = await tx.query<{ status: string; amount: string; invoice_date: string; buyer_code: string }>(
-    "select i.status::text as status, i.amount::text, i.invoice_date::text, b.buyer_code from invoices i join buyers b on b.id = i.buyer_id where i.seller_id = $1 and i.invoice_number = $2 for update of i",
-    [sellerId, r.invoice_number],
-  );
-  const current = existing.rows[0]?.status;
-  if (current === "paid" || current === "written_off") {
-    return { skipped: `invoice already ${current.replace("_", " ")}; not changed by intake` };
-  }
-  const saved = existing.rows[0];
-  if (saved && saved.buyer_code !== r.buyer_code && (current === "disputed" || (await tx.query(
-    `select 1 from invoices i join invoice_disputes d on d.invoice_id=i.id
-      where i.seller_id=$1 and i.invoice_number=$2 and d.resolved_at is null`, [sellerId, r.invoice_number],
-  )).rows.length)) {
-    return { skipped: "Resolve the open dispute before changing the buyer." };
-  }
-  // Bill numbers often restart every April: never overwrite one buyer's bill with another's.
-  if (saved && saved.buyer_code !== r.buyer_code && saved.invoice_date !== r.invoice_date) {
-    return { skipped: `this bill number is already used for another buyer's bill of ${saved.invoice_date}` };
-  }
-  // The file has only what is still owed: keep the bill total, and count the difference as paid.
-  let { amount, amount_paid } = r;
-  if (r.pendingOnly && saved) {
-    amount = Math.max(Number(saved.amount), r.amount);
-    amount_paid = Math.round((amount - r.amount) * 100) / 100;
-  }
+type Outcome = "created" | "updated" | { skipped: string };
 
-  const buyer = await tx.query<{ id: number }>(
+/** Saves a group of rows and says what happened to each, in the same order. The readers refuse a bill number that repeats in a file. */
+async function upsertInvoices(tx: Db, sellerId: number, rows: SavableRow[]): Promise<Outcome[]> {
+  const existing = new Map((await tx.query<{ invoice_number: string; status: string; amount: string; invoice_date: string; buyer_code: string; in_dispute: boolean }>(
+    `select i.invoice_number, i.status::text as status, i.amount::text, i.invoice_date::text, b.buyer_code,
+            exists (select 1 from invoice_disputes d where d.invoice_id = i.id and d.resolved_at is null) as in_dispute
+       from invoices i join buyers b on b.id = i.buyer_id where i.seller_id = $1 and i.invoice_number = any($2::text[]) for update of i`,
+    [sellerId, rows.map((r) => r.invoice_number)],
+  )).rows.map((r) => [r.invoice_number, r]));
+
+  const reasonToSkip = (r: SavableRow): string | null => {
+    const saved = existing.get(r.invoice_number);
+    if (!saved) return null;
+    if (saved.status === "paid" || saved.status === "written_off") return `invoice already ${saved.status.replace("_", " ")}; not changed by intake`;
+    if (saved.buyer_code === r.buyer_code) return null;
+    if (saved.status === "disputed" || saved.in_dispute) return "Resolve the open dispute before changing the buyer.";
+    // Bill numbers often restart every April: never overwrite one buyer's bill with another's.
+    return saved.invoice_date === r.invoice_date ? null : `this bill number is already used for another buyer's bill of ${saved.invoice_date}`;
+  };
+  const skipped = new Map(rows.map((r) => [r.invoice_number, reasonToSkip(r)]));
+  const keep = rows.filter((r) => !skipped.get(r.invoice_number));
+
+  // One entry per buyer, read from all their rows in order: the last name wins, and a blank never erases an earlier value.
+  const buyers = new Map<string, Record<"code" | "name" | "gstin" | "contact" | "phone" | "email" | "language" | "first_language" | "city", string | undefined>>();
+  for (const r of keep) {
+    const b = buyers.get(r.buyer_code);
+    buyers.set(r.buyer_code, {
+      code: r.buyer_code, name: r.buyer_name, gstin: r.buyer_gstin ?? b?.gstin, contact: r.buyer_contact ?? b?.contact, phone: r.buyer_phone ?? b?.phone,
+      email: r.buyer_email ?? b?.email, language: r.buyer_language ?? b?.language, first_language: b ? b.first_language : r.newBuyerLanguage, city: r.buyer_city ?? b?.city,
+    });
+  }
+  await tx.query(
     `insert into buyers (seller_id, buyer_code, name, gstin, contact_name, phone, email, preferred_language, city)
-     values ($1, $2, $3, $4, $5, $6, $7, coalesce($8::text, $10::text, 'en'), $9)
+     select $1, r.code, r.name, r.gstin, r.contact, r.phone, r.email,
+            -- What the file says, else what is saved, else the choice for new buyers.
+            coalesce(r.language, (select b.preferred_language from buyers b where b.seller_id = $1 and b.buyer_code = r.code), r.first_language, 'en'), r.city
+       from jsonb_to_recordset($2::jsonb) as r(code text, name text, gstin text, contact text, phone text, email text, language text, first_language text, city text)
      -- A blank in the file never erases what is saved.
      on conflict (seller_id, buyer_code) do update set name = excluded.name, gstin = coalesce(excluded.gstin, buyers.gstin),
        contact_name = coalesce(excluded.contact_name, buyers.contact_name), phone = coalesce(excluded.phone, buyers.phone),
-       email = coalesce(excluded.email, buyers.email), preferred_language = coalesce($8::text, buyers.preferred_language),
-       city = coalesce(excluded.city, buyers.city), updated_at = now()
-     returning id`,
-    [sellerId, r.buyer_code, r.buyer_name, r.buyer_gstin ?? null, r.buyer_contact ?? null, r.buyer_phone ?? null,
-     r.buyer_email ?? null, r.buyer_language ?? null, r.buyer_city ?? null, r.newBuyerLanguage ?? null],
+       email = coalesce(excluded.email, buyers.email), preferred_language = excluded.preferred_language,
+       city = coalesce(excluded.city, buyers.city), updated_at = now()`,
+    [sellerId, JSON.stringify([...buyers.values()])],
   );
 
-  // Status from the row; a promise or dispute recorded in Rinmukti stays until it is resolved.
-  const rowStatus = r.paid_on ? "paid" : amount_paid > 0 ? "part_paid" : "open";
-  const inv = await tx.query<{ id: number; inserted: boolean }>(
+  const bills = keep.map((r) => {
+    const saved = existing.get(r.invoice_number);
+    let { amount, amount_paid } = r;
+    // The file has only what is still owed: keep the bill total, and count the difference as paid.
+    if (r.pendingOnly && saved) {
+      amount = Math.max(Number(saved.amount), r.amount);
+      amount_paid = Math.round((amount - r.amount) * 100) / 100;
+    }
+    return {
+      number: r.invoice_number, buyer: r.buyer_code, billed: r.invoice_date, accepted: r.acceptance_date, agreed: r.agreed_due_date, due: r.due_date,
+      amount, amount_paid, paid_on: r.paid_on, disputed: r.disputed,
+      // Status from the row; a promise or dispute recorded in Rinmukti stays until it is resolved.
+      status: r.paid_on ? "paid" : amount_paid > 0 ? "part_paid" : "open",
+    };
+  });
+  const created = new Map((await tx.query<{ invoice_number: string; inserted: boolean }>(
     `insert into invoices (seller_id, buyer_id, invoice_number, invoice_date, acceptance_date, agreed_due_date,
        due_date, amount, amount_paid, paid_on, disputed_in_past, status)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     select $1, (select b.id from buyers b where b.seller_id = $1 and b.buyer_code = r.buyer), r.number, r.billed, r.accepted, r.agreed,
+            r.due, r.amount, r.amount_paid, r.paid_on, r.disputed, r.status::invoice_status
+       from jsonb_to_recordset($2::jsonb) as r(number text, buyer text, billed date, accepted date, agreed date, due date, amount numeric,
+         amount_paid numeric, paid_on date, disputed boolean, status text)
      on conflict (seller_id, invoice_number) do update set
        buyer_id = excluded.buyer_id, invoice_date = excluded.invoice_date, acceptance_date = excluded.acceptance_date,
        agreed_due_date = excluded.agreed_due_date, due_date = excluded.due_date, amount = excluded.amount,
@@ -212,25 +238,28 @@ async function upsertInvoice(tx: Db, sellerId: number, r: SavableRow): Promise<"
                      when greatest(invoices.amount_paid, excluded.amount_paid) > 0 then 'part_paid'::invoice_status
                      else 'open'::invoice_status end,
        updated_at = now()
-     returning id, (xmax = 0) as inserted`,
-    [sellerId, buyer.rows[0]!.id, r.invoice_number, r.invoice_date, r.acceptance_date, r.agreed_due_date ?? null,
-     r.due_date, amount, amount_paid, r.paid_on ?? null, r.disputed, rowStatus],
+     returning invoice_number, (xmax = 0) as inserted`,
+    [sellerId, JSON.stringify(bills)],
+  )).rows.map((r) => [r.invoice_number, r.inserted]));
+
+  // A paid export states the cumulative bill total. Record only money not already
+  // allocated to this bill, keeping each confirmed gateway receipt on its own date.
+  await tx.query(
+    `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on)
+     select ledger.id, 'books_import', 'books:' || $1::text || ':' || r.number, r.amount - ledger.credited, r.paid_on
+       from jsonb_to_recordset($2::jsonb) as r(number text, amount numeric, paid_on date)
+       cross join lateral (select i.id, coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = i.id), 0) as credited
+                             from invoices i where i.seller_id = $1::bigint and i.invoice_number = r.number) ledger
+      where ledger.credited < r.amount
+     -- Only after a cash or bank payment on this bill was undone: the books now cover that part too.
+     on conflict (source, external_ref) do update set amount = invoice_payments.amount + excluded.amount, paid_on = excluded.paid_on`,
+    [sellerId, JSON.stringify(keep.filter((r) => r.paid_on).map((r) => ({ number: r.invoice_number, amount: r.amount, paid_on: r.paid_on })))],
   );
-  const id = Number(inv.rows[0]!.id);
-  if (r.paid_on) {
-    // A paid export states the cumulative bill total. Record only money not already
-    // allocated to this bill, keeping each confirmed gateway receipt on its own date.
-    await tx.query(
-      `insert into invoice_payments (invoice_id, source, external_ref, amount, paid_on)
-       select $1, 'books_import', $2, $3::numeric - credited, $4
-         from (select coalesce(sum(amount), 0) as credited from invoice_payments where invoice_id = $1) ledger
-        where credited < $3::numeric
-       -- Only after a cash or bank payment on this bill was undone: the books now cover that part too.
-       on conflict (source, external_ref) do update set amount = invoice_payments.amount + excluded.amount, paid_on = excluded.paid_on`,
-      [id, `books:${sellerId}:${r.invoice_number}`, r.amount, r.paid_on],
-    );
-  }
-  return inv.rows[0]!.inserted ? "created" : "updated";
+
+  return rows.map((r) => {
+    const reason = skipped.get(r.invoice_number);
+    return reason ? { skipped: reason } : created.get(r.invoice_number) ? "created" : "updated";
+  });
 }
 
 interface OpenInvoiceRow {
@@ -314,19 +343,18 @@ async function scoreAfterSettlement(db: Db, sellerId: number, asOf: string): Pro
     [sellerId],
   )).rows;
   const promisedByInvoice = new Map(promised.map((r) => [Number(r.invoice_id), r.promised_on]));
-  const overdueByBuyer = new Map<number, string[]>(); // buyer -> ids of open invoices past due
+  const overdueByBuyer = new Map<number, number>(); // buyer -> open invoices past due
   for (const o of open) {
-    if (o.due_date < asOf) overdueByBuyer.set(Number(o.buyer_id), [...(overdueByBuyer.get(Number(o.buyer_id)) ?? []), String(o.id)]);
+    if (o.due_date < asOf) overdueByBuyer.set(Number(o.buyer_id), (overdueByBuyer.get(Number(o.buyer_id)) ?? 0) + 1);
   }
 
-  for (const o of open) {
-    const others = (overdueByBuyer.get(Number(o.buyer_id)) ?? []).filter((id) => id !== String(o.id));
+  const scores = open.map((o) => {
     const input: LatePayInput = {
       invoiceAmount: Number(o.amount) - Number(o.amount_paid),
       dueDate: o.due_date,
       asOf,
       history: historyByBuyer.get(Number(o.buyer_id)) ?? [],
-      otherOverdueCount: others.length,
+      otherOverdueCount: (overdueByBuyer.get(Number(o.buyer_id)) ?? 0) - (o.due_date < asOf ? 1 : 0),
       ignoredReminders: ignoredByBuyer.get(Number(o.buyer_id)) ?? 0,
       brokenPromises: brokenByBuyer.get(Number(o.buyer_id)) ?? 0,
     };
@@ -344,16 +372,26 @@ async function scoreAfterSettlement(db: Db, sellerId: number, asOf: string): Pro
       supplierUdyamRegistered: Boolean(seller.udyam_number),
       supplierIsTrader: seller.is_trader,
     });
+    return {
+      id: o.id, score: result.score, band: result.band, reasons: result.reasons, expected: expectedPayDate,
+      statutory: terms.statutoryDueDate, msmed: terms.msmedApplies, s43bh: terms.section43BhApplies,
+      inputs: { ...input, history: input.history.length },
+    };
+  });
+  for (const batch of batches(scores)) {
+    const rows = JSON.stringify(batch);
     await db.query(
-      `update invoices set late_score = $2, late_band = $3, expected_pay_date = $4, statutory_due_date = $5,
-         msmed_applies = $6, s43bh_applies = $7, scored_at = now() where id = $1`,
-      [o.id, result.score, result.band, expectedPayDate, terms.statutoryDueDate, terms.msmedApplies, terms.section43BhApplies],
+      `update invoices i set late_score = r.score, late_band = r.band, expected_pay_date = r.expected, statutory_due_date = r.statutory,
+         msmed_applies = r.msmed, s43bh_applies = r.s43bh, scored_at = now()
+         from jsonb_to_recordset($1::jsonb) as r(id bigint, score numeric, band text, expected date, statutory date, msmed boolean, s43bh boolean)
+        where i.id = r.id`,
+      [rows],
     );
     await db.query(
-      `insert into invoice_scores (invoice_id, rule_version, as_of, score, band, reasons, expected_pay_date,
-         statutory_due_date, inputs) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [o.id, LATE_PAY_RULE_VERSION, asOf, result.score, result.band, JSON.stringify(result.reasons),
-       expectedPayDate, terms.statutoryDueDate, JSON.stringify({ ...input, history: input.history.length })],
+      `insert into invoice_scores (invoice_id, rule_version, as_of, score, band, reasons, expected_pay_date, statutory_due_date, inputs)
+       select r.id, $2, $3, r.score, r.band, r.reasons, r.expected, r.statutory, r.inputs
+         from jsonb_to_recordset($1::jsonb) as r(id bigint, score numeric, band text, reasons jsonb, expected date, statutory date, inputs jsonb)`,
+      [rows, LATE_PAY_RULE_VERSION, asOf],
     );
   }
   await planInvoiceReminders(db, sellerId);

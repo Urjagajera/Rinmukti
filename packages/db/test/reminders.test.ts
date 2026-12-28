@@ -90,6 +90,23 @@ describe("dispatch", () => {
     expect(r.messagesSent).toBe(early.deferred.length - 2);
   });
 
+  it("sends the legal notice when an ordinary reminder for the same bill falls on the same day, in whichever order they were planned", async () => {
+    // One open bill each from six buyers who can be contacted, with nothing else due.
+    const bills = (await db.query<{ id: number }>(
+      `select min(i.id)::int as id from invoices i join buyers b on b.id = i.buyer_id
+        where i.status = 'open' and i.msmed_applies and b.phone is not null group by i.buyer_id order by 1 limit 6`)).rows;
+    expect(bills).toHaveLength(6);
+    await db.query("update invoice_reminders set status = 'cancelled' where status = 'planned'");
+    await db.query("delete from invoice_reminders where invoice_id = any($1::bigint[])", [bills.map((b) => b.id)]);
+    for (const [i, b] of bills.entries()) {
+      for (const tone of i % 2 ? ["FIRM", "STATUTORY"] : ["STATUTORY", "FIRM"]) {
+        await db.query("insert into invoice_reminders (invoice_id, offset_days, tone, planned_for) values ($1, 3, $2, $3)", [b.id, tone, ASOF]);
+      }
+    }
+    await dispatchReminders(db, sellerId, ist("2026-12-17T11:00:00"), memoryOutbox(), base);
+    expect((await db.query<{ tone: string }>("select tone from reminder_messages")).rows.map((m) => m.tone)).toEqual(Array(6).fill("STATUTORY"));
+  });
+
   it("lists escalations as owner tasks for open invoices only", async () => {
     await dispatchReminders(db, sellerId, ist("2026-12-17T11:00:00"), memoryOutbox(), base);
     const tasks = await getOwnerTasks(db, sellerId);

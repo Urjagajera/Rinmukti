@@ -24,6 +24,7 @@ import {
   type RiskBand,
 } from "@rinmukti/core";
 import { eligibleForVoice } from "./voice";
+import { batches } from "./batches";
 import type { Db } from "./client";
 import { outreachHeld } from "./hold";
 import { loadSellerSettings } from "./loadSettings";
@@ -89,29 +90,32 @@ export async function planInvoiceReminders(tx: Db, sellerId: number): Promise<Pl
        from invoices where seller_id = $1 and status not in ('paid', 'written_off') and late_band is not null`,
     [sellerId],
   );
-  for (const inv of open.rows) {
-    const steps = planReminders(inv.due_date, inv.late_band, inv.msmed_applies ? inv.statutory_due_date : null, schedule);
-    const keep = steps.map((s) => `${s.tone}:${s.offsetDays}`);
+  for (const batch of batches(open.rows)) {
+    const steps = JSON.stringify(batch.flatMap((inv) =>
+      planReminders(inv.due_date, inv.late_band, inv.msmed_applies ? inv.statutory_due_date : null, schedule)
+        .map((s) => ({ invoice: inv.id, tone: s.tone, days: s.offsetDays, date: s.date }))));
     const gone = await tx.query(
-      `update invoice_reminders set status = 'cancelled', decided_at = now()
-        where invoice_id = $1 and status = 'planned' and not ((tone || ':' || offset_days) = any($2::text[]))
-        returning id`,
-      [inv.id, keep],
+      `update invoice_reminders r set status = 'cancelled', decided_at = now()
+        where r.invoice_id = any($1::bigint[]) and r.status = 'planned' and not exists (
+          select 1 from jsonb_to_recordset($2::jsonb) as s(invoice bigint, tone text, days int)
+           where s.invoice = r.invoice_id and s.tone = r.tone and s.days = r.offset_days)
+        returning r.id`,
+      [batch.map((inv) => inv.id), steps],
     );
     cancelled += gone.rows.length;
-    for (const s of steps) {
-      const r = await tx.query(
-        `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for) values ($1, $2, $3, $4)
-         on conflict (invoice_id, tone, offset_days) do update
-           set status = 'planned', planned_for = excluded.planned_for, decided_at = null
-           where invoice_reminders.status = 'cancelled'
-              -- A corrected due date moves the steps still waiting; steps already sent stay as they were.
-              or (invoice_reminders.status = 'planned' and invoice_reminders.planned_for <> excluded.planned_for)
-         returning id`,
-        [inv.id, s.offsetDays, s.tone, s.date],
-      );
-      planned += r.rows.length;
-    }
+    const saved = await tx.query(
+      // distinct: a step listed twice in the settings would otherwise touch the same row twice in one statement.
+      `insert into invoice_reminders (invoice_id, offset_days, tone, planned_for)
+       select distinct s.invoice, s.days, s.tone, s.date from jsonb_to_recordset($1::jsonb) as s(invoice bigint, tone text, days int, date date)
+       on conflict (invoice_id, tone, offset_days) do update
+         set status = 'planned', planned_for = excluded.planned_for, decided_at = null
+         where invoice_reminders.status = 'cancelled'
+            -- A corrected due date moves the steps still waiting; steps already sent stay as they were.
+            or (invoice_reminders.status = 'planned' and invoice_reminders.planned_for <> excluded.planned_for)
+       returning id`,
+      [steps],
+    );
+    planned += saved.rows.length;
   }
   return { planned, cancelled };
 }
@@ -180,7 +184,8 @@ export async function dispatchReminders(
         and not exists (select 1 from invoice_disputes d where d.invoice_id = i.id and d.resolved_at is null)
         -- The buyer gave a date: wait for it.
         and not exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date)
-      order by r.invoice_id, r.planned_for, r.offset_days`,
+      -- The last buyer step of a bill is the one sent. On the same day that is the strongest, so a legal notice is never lost.
+      order by r.invoice_id, r.planned_for, r.offset_days, array_position(array['FRIENDLY', 'FIRM', 'STATUTORY'], r.tone)`,
     [sellerId, today],
   )).rows;
 

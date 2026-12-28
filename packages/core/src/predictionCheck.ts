@@ -59,36 +59,83 @@ const between = (from: string, to: string) => Math.round((Date.parse(to) - Date.
 
 function perBuyer<T extends { buyerId: number }>(items: T[]): Map<number, T[]> {
   const out = new Map<number, T[]>();
-  for (const i of items) out.set(i.buyerId, [...(out.get(i.buyerId) ?? []), i]);
+  for (const i of items) {
+    const list = out.get(i.buyerId);
+    if (list) list.push(i);
+    else out.set(i.buyerId, [i]);
+  }
   return out;
 }
 
-/** What was known about one bill before `day`: the facts for the score, and the simple guess. */
-function factsBefore(bill: PastBill, day: string, sameBuyer: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings): { input: LatePayInput; lastTimeDaysLate: number | null } {
-  const settled = sameBuyer
-    .filter((b) => b.id !== bill.id && b.paidOn !== null && b.paidOn < day)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id);
-  const history: PaidInvoice[] = settled.map((b) => ({
-    amount: b.amount, dueDate: b.dueDate, paidDate: b.paidOn!, disputed: b.disputedInPast,
-    paidInParts: b.payments.filter((p) => p.on < day).length > 1,
-  }));
+/** How many of these sorted dates are before `day`. */
+function countBefore(sorted: string[], day: string) {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! < day) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * M68: one buyer's records, sorted once. What was known on a certain day is then looked up, not worked out again from
+ * every bill, which gets slow for a buyer with many bills.
+ */
+function buyerRecord(bills: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings) {
   const { lookbackDays, responseDays } = s.ignoredReminder;
-  const paymentsOf = new Map(sameBuyer.map((b) => [b.id, b.payments]));
-  const ignored = reminders.filter((r) =>
-    r.sentOn > add(day, -lookbackDays) && r.sentOn < add(day, -responseDays) && (r.openedOn === null || r.openedOn >= day) &&
-    !r.billIds.some((id) => paymentsOf.get(id)?.some((p) => p.on <= add(r.sentOn, responseDays))));
-  const input: LatePayInput = {
-    invoiceAmount: bill.amount - bill.payments.filter((p) => p.on < day).reduce((sum, p) => sum + p.amount, 0),
-    dueDate: bill.dueDate,
-    asOf: day,
-    history,
-    otherOverdueCount: sameBuyer.filter((b) =>
-      b.id !== bill.id && b.status !== "written_off" && b.invoiceDate < day && b.dueDate < day && (b.paidOn === null || b.paidOn >= day)).length,
-    ignoredReminders: ignored.length,
-    brokenPromises: new Set(missed.filter((m) => m.promisedOn < add(day, -1) && m.promisedOn > add(day, -lookbackDays)).map((m) => m.promisedOn)).size,
+  const later = (a: string, b: string) => (a > b ? a : b);
+  const settled = bills.filter((b) => b.paidOn !== null);
+  const byDue = [...settled].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id);
+  const byPaid = settled.sort((a, b) => a.paidOn!.localeCompare(b.paidOn!) || a.id - b.id);
+  const paidDates = byPaid.map((b) => b.paidOn!);
+  // For the first n bills paid: where the last of them stands in due date order, so a search never starts among later bills.
+  const place = new Map(byDue.map((b, i) => [b.id, i]));
+  let furthest = -1;
+  const lastPlace = byPaid.map((b) => (furthest = Math.max(furthest, place.get(b.id)!)));
+  // A bill is overdue from the day after its due date until the day it is paid.
+  const overdueFrom = (b: PastBill) => later(b.invoiceDate, b.dueDate);
+  const owed = bills.filter((b) => b.status !== "written_off");
+  const started = owed.map(overdueFrom).sort();
+  const ended = owed.filter((b) => b.paidOn !== null).map((b) => later(overdueFrom(b), b.paidOn!)).sort();
+  // Nothing was paid on the bills of a reminder in the days it had to work.
+  const payments = new Map(bills.map((b) => [b.id, b.payments]));
+  const unanswered = reminders.filter((r) => {
+    const until = add(r.sentOn, responseDays);
+    return !r.billIds.some((id) => payments.get(id)?.some((p) => p.on <= until));
+  });
+
+  /** What was known about one unpaid bill before `day`: the facts for the score, and the simple guess. */
+  return (bill: PastBill, day: string): { input: LatePayInput; lastTimeDaysLate: number | null } => {
+    const paid = countBefore(paidDates, day);
+    // The score looks at the most recent bills only (historyWindow), in order of their due date.
+    const history: PaidInvoice[] = [];
+    for (let i = paid ? lastPlace[paid - 1]! : -1; i >= 0 && history.length < s.latePay.historyWindow; i--) {
+      const b = byDue[i]!;
+      if (b.paidOn! >= day) continue;
+      history.push({
+        amount: b.amount, dueDate: b.dueDate, paidDate: b.paidOn!, disputed: b.disputedInPast,
+        paidInParts: b.payments.filter((p) => p.on < day).length > 1,
+      });
+    }
+    const since = add(day, -lookbackDays);
+    const answerable = add(day, -responseDays);
+    const yesterday = add(day, -1);
+    const last = byPaid[paid - 1];
+    return {
+      input: {
+        invoiceAmount: bill.amount - bill.payments.filter((p) => p.on < day).reduce((sum, p) => sum + p.amount, 0),
+        dueDate: bill.dueDate,
+        asOf: day,
+        history: history.reverse(),
+        otherOverdueCount: countBefore(started, day) - countBefore(ended, day) - (overdueFrom(bill) < day ? 1 : 0),
+        ignoredReminders: unanswered.filter((r) => r.sentOn > since && r.sentOn < answerable && (r.openedOn === null || r.openedOn >= day)).length,
+        brokenPromises: new Set(missed.filter((m) => m.promisedOn < yesterday && m.promisedOn > since).map((m) => m.promisedOn)).size,
+      },
+      lastTimeDaysLate: last ? Math.max(0, between(last.dueDate, last.paidOn!)) : null,
+    };
   };
-  const last = [...settled].sort((a, b) => a.paidOn!.localeCompare(b.paidOn!) || a.id - b.id).at(-1);
-  return { input, lastTimeDaysLate: last ? Math.max(0, between(last.dueDate, last.paidOn!)) : null };
 }
 
 /** One bill as it stood on the day of the check, with what happened later. */
@@ -100,9 +147,10 @@ export interface BillFacts { bill: PastBill; day: string; input: LatePayInput; l
  */
 export function replayFacts(bills: PastBill[], reminders: PastReminder[], missed: MissedPromise[], s: ReplaySettings, today: string) {
   const grace = s.latePay.graceDays;
-  const byBuyer = perBuyer(bills);
   const remindersOf = perBuyer(reminders);
   const missedOf = perBuyer(missed);
+  const recordOf = new Map([...perBuyer(bills)].map(([buyer, own]) =>
+    [buyer, buyerRecord(own, remindersOf.get(buyer) ?? [], missedOf.get(buyer) ?? [], s)]));
   const facts: BillFacts[] = [];
   const left = { paidBeforeCheck: 0, disputedOrWrittenOff: 0 };
   for (const b of bills) {
@@ -111,7 +159,7 @@ export function replayFacts(bills: PastBill[], reminders: PastReminder[], missed
     // A bill with short terms is checked the day after it was issued.
     const day = [add(b.dueDate, -CHECK_DAYS), add(b.invoiceDate, 1)].sort()[1]!;
     if (b.paidOn !== null && b.paidOn < day) { left.paidBeforeCheck++; continue; }
-    const known = factsBefore(b, day, byBuyer.get(b.buyerId)!, remindersOf.get(b.buyerId) ?? [], missedOf.get(b.buyerId) ?? [], s);
+    const known = recordOf.get(b.buyerId)!(b, day);
     const actualDaysLate = b.paidOn === null ? null : between(b.dueDate, b.paidOn);
     facts.push({ bill: b, day, ...known, late: actualDaysLate === null || actualDaysLate > grace, actualDaysLate });
   }
