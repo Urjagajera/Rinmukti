@@ -12,16 +12,16 @@ Claim a row by replacing **Open** with your handle and branch or draft PR. Chang
 
 | ID | Deliverable | Priority | Start or dependency | Estimate | Owner / PR | Status |
 |---|---|---|---|---|---|---|
-| [M72](#m72) | Owner interviews and usability tests | P0 | Start now with the example below | 4–6 h | Script: Heet / `new-look`. Interviews: open | Script in review, [0 interviews done](owner-interviews.md) |
-| [M73](#m73) | Cash preview before approving installments | P0 | M18, M21, M25. Test wording with M72 | 14–22 h | dhrumil246 / `feat/m73-cash-preview` | In review |
-| [M74](#m74) | Prediction quality and baseline report | P0 | M54. Start with generated history | 3–5 h | Heet / `new-look` | In review |
-| [M75](#m75) | Three-minute demo and release rehearsal | P0 | Script now. Use verified M73 and M74 results | 2–3 h | Heet / `new-look` | In review |
-| [M76](#m76) | Working capital and cost calculator | P1 | M12, M55. Independent of M73 | 3–5 h | Heet / `new-look` | In review |
-| [M77](#m77) | Buyer promise history and reliability | P1 | M16, M21. Share counts with M73 and M79 | 5–8 h | Heet / `new-look` | In review |
-| [M78](#m78) | Order acceptance simulator | P1 | M24, M25. Agree on cash inputs with M73 | 6–10 h | Heet / `new-look` | In review |
-| [M79](#m79) | Buyer relationship protection | P1 | M9, M16, M23, M57. Use M77 when available | 8–12 h | Heet / `new-look` | In review |
-| [M80](#m80) | Compare 30-day collection scenarios | P1 | M25, M55. Reuse M73 scenarios | 8–14 h | Heet / `new-look` | In review |
-| [M81](#m81) | Compare hybrid ML with current rules | P2 | M74 and sufficient eligible historical data | 3–5 days | Heet / `new-look` | In review. Rules kept: [decision](model-decision.md) |
+| [M72](#m72) | Owner interviews and usability tests | P0 | Start now with the example below | 4–6 h | Script: Heet / `new-look`. Interviews: open | Script merged, [0 interviews done](owner-interviews.md) |
+| [M73](#m73) | Cash preview before approving installments | P0 | M18, M21, M25. Test wording with M72 | 14–22 h | dhrumil246 / `feat/m73-cash-preview` | Merged |
+| [M74](#m74) | Prediction quality and baseline report | P0 | M54. Start with generated history | 3–5 h | Heet / `new-look` | Merged |
+| [M75](#m75) | Three-minute demo and release rehearsal | P0 | Script now. Use verified M73 and M74 results | 2–3 h | Heet / `new-look` | Merged |
+| [M76](#m76) | Working capital and cost calculator | P1 | M12, M55. Independent of M73 | 3–5 h | Heet / `new-look` | Merged |
+| [M77](#m77) | Buyer promise history and reliability | P1 | M16, M21. Share counts with M73 and M79 | 5–8 h | Heet / `new-look` | Merged |
+| [M78](#m78) | Order acceptance simulator | P1 | M24, M25. Agree on cash inputs with M73 | 6–10 h | Heet / `new-look` | Merged |
+| [M79](#m79) | Buyer relationship protection | P1 | M9, M16, M23, M57. Use M77 when available | 8–12 h | Heet / `new-look` | Merged |
+| [M80](#m80) | Compare 30-day collection scenarios | P1 | M25, M55. Reuse M73 scenarios | 8–14 h | Heet / `new-look` | Merged |
+| [M81](#m81) | Compare hybrid ML with current rules | P2 | M74 and sufficient eligible historical data | 3–5 days | Heet / `new-look` | Merged. Rules kept: [decision](model-decision.md) |
 
 **P0** is the first demo and validation cycle, about 23–36 hours total. **P1** is committed follow-up work, about 30–49 hours. M78 and M79 each have an independent first PR. **P2** is an experiment requiring evidence before adoption. Defer runtime changes and further integrations while these owner decisions remain untested.
 

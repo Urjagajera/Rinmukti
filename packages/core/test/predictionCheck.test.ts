@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_LATE_PAY_CONFIG, replayPredictions, scoreLatePayment, summarisePredictions, type MissedPromise, type PastBill, type PastReminder,
+  addDays, DEFAULT_LATE_PAY_CONFIG, replayFacts, replayPredictions, scoreLatePayment, summarisePredictions, type MissedPromise, type PastBill, type PastReminder,
 } from "../src/index";
 
 const settings = { latePay: DEFAULT_LATE_PAY_CONFIG, ignoredReminder: { lookbackDays: 60, responseDays: 3 } };
@@ -61,6 +61,23 @@ describe("replaying past predictions", () => {
     expect(of(r, undecided)).toBeUndefined();
     expect(of(r, shortTerms)!.checkedOn).toBe("2026-12-04");
     expect(r.left).toEqual({ paidBeforeCheck: 1, disputedOrWrittenOff: 2 });
+  });
+
+  it("M68: holds only the recent bills the score uses, and gives the same answer in any order", () => {
+    // One buyer with 400 bills, several due on the same day and paid on the same day.
+    const years = Array.from({ length: 400 }, (_, i) => {
+      const due = addDays("2024-01-01", (i >> 1) * 5);
+      return bill(6, due, i % 9 ? addDays(due, (i * 7) % 23) : null, { invoiceDate: addDays(due, -30), amount: 1000 + i });
+    });
+    const { facts } = replayFacts(years, [], [], settings, TODAY);
+    expect(facts.length).toBeGreaterThan(350);
+    expect(Math.max(...facts.map((f) => f.input.history.length))).toBe(DEFAULT_LATE_PAY_CONFIG.historyWindow);
+    // The latest twelve settled by that morning, oldest first; on the same due date, the later entry counts as later.
+    const last = facts.at(-1)!;
+    expect(last.input.history.map((h) => h.amount)).toEqual(years
+      .filter((b) => b.paidOn && b.paidOn < last.day).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id).slice(-12).map((b) => b.amount));
+    const byId = (r: ReturnType<typeof run>) => [...r.checked].sort((a, b) => a.id - b.id);
+    expect(byId(run([...years].reverse()))).toEqual(byId(run(years)));
   });
 
   it("adds up on a case worked by hand", () => {
