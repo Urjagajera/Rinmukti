@@ -48,7 +48,7 @@ const PLAN: Record<string, string> = {
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
   "GET /buyers/:code/statement": "oacv", "GET /buyers/:code/statement/pdf": "oacv",
   "GET /statements": "oav", "GET /statements/csv": "oav", "GET /buyers/:code/statement/csv": "oav",
-  "GET /voice": "oacv", "GET /whatsapp": "oacv", "POST /ask": "oacv",
+  "GET /voice": "oacv", "GET /whatsapp": "oacv", "POST /ask": "oacv", "GET /ask/chats": "oacv", "GET /ask/chats/:id": "oacv", "POST /ask/chats/:id/delete": "oacv", "POST /ask/voice": "oacv",
   "POST /bills": "oa", "POST /bills/:id/correct": "oa", "POST /bills/:id/payments": "oa", "POST /payments/:id/undo": "oa", "POST /payments/statement/preview": "oa", "POST /payments/statement": "oa", "POST /invoices/scan": "oa", "POST /invoices/scan/review": "oa", "POST /invoices/preview": "oa", "POST /invoices/import": "oa",
   "POST /buyers/:code/contact": "oac", "POST /buyers/:code/details": "oac", "POST /buyer-changes/:id": "o",
   "GET /buyers/:code/access": "oc", "POST /buyers/:code/access": "oc", "POST /buyers/:code/access/:id/end": "oc",

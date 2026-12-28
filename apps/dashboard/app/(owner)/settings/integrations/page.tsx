@@ -9,7 +9,7 @@ import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import type { Integration, IntegrationState } from "../../../../../../packages/api/src/integrations";
 
 const AREA: Record<Integration["area"], string> = {
-  payments: "Online payments", email: "Email reminders", whatsapp: "WhatsApp and SMS reminders", voice: "Voice calls", schedule: "Automatic reminders and briefings", ai: "AI question matching",
+  payments: "Online payments", email: "Email reminders", whatsapp: "WhatsApp and SMS reminders", voice: "Voice calls", schedule: "Automatic reminders and briefings", ai: "AI question matching", speech: "Questions by voice",
 };
 const STATE: Record<IntegrationState, { label: string; level: string }> = {
   configured: { label: "Working", level: "good" }, simulated: { label: "Simulated", level: "off" }, unverified: { label: "Not verified", level: "warning" },

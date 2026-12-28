@@ -1999,6 +1999,20 @@ const ROWS = [
   ["Let {buyer} open their account page", "{buyer} को उनका खाता पेज खोलने दें", "{buyer} ને તેમનું ખાતા પેજ ખોલવા દો"],
   ["They need a code as well as their link, because a link can be forwarded. A code works once, for 3 days, and opens their account for 24 hours: past bills and payments, how they pay, their details and language. They never see scores, notes or your team.", "उन्हें लिंक के साथ कोड भी चाहिए, क्योंकि लिंक आगे भेजा जा सकता है। कोड 3 दिन तक एक बार चलता है और उनका खाता 24 घंटे खोलता है: पुराने बिल और भुगतान, वे कैसे भुगतान करते हैं, उनकी जानकारी और भाषा। वे स्कोर, नोट या आपकी टीम कभी नहीं देखते।", "તેમને લિંક સાથે કોડ પણ જોઈએ, કારણ કે લિંક આગળ મોકલી શકાય છે. કોડ 3 દિવસ સુધી એક વાર ચાલે છે અને તેમનું ખાતું 24 કલાક ખોલે છે: જૂનાં બિલ અને ચુકવણી, તેઓ કેવી રીતે ચૂકવે છે, તેમની વિગતો અને ભાષા. તેઓ સ્કોર, નોંધ કે તમારી ટીમ ક્યારેય જોતા નથી."],
   ["Account open on a device", "एक डिवाइस पर खाता खुला है", "એક ડિવાઇસ પર ખાતું ખુલ્લું છે"],
+  // Ask Rinmukti chats and voice (M87)
+  ["New chat", "नई चैट", "નવી ચેટ"],
+  ["Your chats", "आपकी चैट", "તમારી ચેટ"],
+  ["Your questions and answers are kept here. Only you can see them.", "आपके सवाल और जवाब यहाँ रहते हैं। इन्हें सिर्फ़ आप देख सकते हैं।", "તમારા સવાલો અને જવાબો અહીં રહે છે. તે ફક્ત તમે જોઈ શકો છો."],
+  ["Delete this chat", "यह चैट हटाएँ", "આ ચેટ કાઢી નાખો"],
+  ["Delete for good", "हमेशा के लिए हटाएँ", "કાયમ માટે કાઢી નાખો"],
+  ["Keep it", "रहने दें", "રહેવા દો"],
+  ["Read as: {question}", "इस तरह समझा: {question}", "આ રીતે સમજ્યું: {question}"],
+  ["Stop and ask", "रोकें और पूछें", "રોકો અને પૂછો"],
+  ["Speak", "बोलें", "બોલો"],
+  ["Listening. Say your question, then press Stop and ask.", "सुन रहे हैं। अपना सवाल बोलें, फिर “रोकें और पूछें” दबाएँ।", "સાંભળી રહ્યા છીએ. તમારો સવાલ બોલો, પછી “રોકો અને પૂછો” દબાવો."],
+  ["Turning your words into text…", "आपके शब्द लिखे जा रहे हैं…", "તમારા શબ્દો લખાઈ રહ્યા છે…"],
+  ["Sarvam turns your voice into text and other languages into English. It gets the question only, never your records.", "Sarvam आपकी आवाज़ को लिखता है और दूसरी भाषाओं को अंग्रेज़ी में बदलता है। उसे सिर्फ़ सवाल मिलता है, आपके रिकॉर्ड कभी नहीं।", "Sarvam તમારા અવાજને લખાણમાં અને બીજી ભાષાઓને અંગ્રેજીમાં ફેરવે છે. તેને ફક્ત સવાલ મળે છે, તમારા રેકોર્ડ ક્યારેય નહીં."],
+  ["Questions by voice", "बोलकर सवाल", "બોલીને સવાલ"],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];

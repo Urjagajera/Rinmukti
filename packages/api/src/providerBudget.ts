@@ -10,7 +10,7 @@ function validAmount(n: number) {
  */
 export function providerBudget(db: Db, config: ProviderConfig, now = () => new Date()) {
   async function reserve(provider: MeteredProvider, id: string, maximumMicros: number) {
-    if (!config.paid || !(provider === "twilio" ? config.voice === "twilio"
+    if (!config.paid || !(provider === "twilio" ? config.voice === "twilio" : provider === "sarvam" ? config.speech
       : config.aiRoute.includes("openrouter"))) return "disabled";
     if (!validAmount(maximumMicros) || !maximumMicros || !/^[a-zA-Z0-9:_-]{1,128}$/.test(id)) {
       throw new Error("Invalid provider reservation");

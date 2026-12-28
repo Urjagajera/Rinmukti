@@ -7,7 +7,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 - **Get paid:** [Payments](#payments-paid-only-when-the-gateway-confirms), [Invoice payments](#m10-invoice-payments), [Installment plans](#m21-installment-plans), [Can I wait for this money?](#m73-can-i-wait-for-this-money), [Disputes and proof of delivery](#m23-disputes-and-proof-of-delivery), [Cash, bank transfers and bank statements](#m58-cash-bank-transfers-and-bank-statements), [Buyer page and payment history](#m59-buyer-page-and-payment-history), [Recovery assistant](#m26-recovery-assistant)
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [Which call helps most?](#m80-which-call-helps-most), [Can I take this order?](#m78-can-i-take-this-order), [Being paid sooner](#m76-what-would-being-paid-sooner-be-worth), [The Today line](#m19-the-today-line-our-own-design)
 - **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Find anything](#m85-find-anything-and-know-where-to-start), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
-- **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
+- **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Chats, voice and languages](#m87-ask-rinmukti-chats-voice-and-languages), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
 - **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Three-minute demo](#m75-three-minute-demo), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts), [Many bills at a time](#m68-many-bills-at-a-time), [How many bills can it hold?](#m69-how-many-bills-can-it-hold)
 
 ## Payments: paid only when the gateway confirms
@@ -288,14 +288,14 @@ Generating a file does not contact the buyer, change collection status or file a
 
 ## M27 Ask Rinmukti
 
-Open **Today → Ask Rinmukti** or **Workspace → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. No external model, API key or migration is required.
+Open **Today → Ask Rinmukti** or **Workspace → Ask Rinmukti**. Choose a suggested question or type one. Answers use the signed-in business’s records and the current date in India. Chats, voice and other languages are in [M87](#m87-ask-rinmukti-chats-voice-and-languages).
 
 - **Who should I call?** shows up to five distinct buyers from Calls in oldest-task order. Each answer links to the specific task and shows that bill’s balance. Buyers without a phone or with an opt-out or voice stop are excluded. Disputed bills and active promises stay off the list. The owner must still check timing and consent.
 - **How much is overdue?** uses the full dashboard total, including overdue disputed and promised bills. It links to the five largest overdue buyer balances. Bills due today are excluded.
 - **Buyer B001** shows one buyer’s outstanding and overdue balances and credit history summary. Use a code from **Buyers**. A missing buyer or limited credit history is identified.
 - Ask about outstanding balances, payments recorded over the last 30 days, active promises, open disputes, credit warnings, expected receipts or the 30-day cash forecast. The expected receipts window follows business settings. The cash forecast needs an opening balance.
 
-The assistant matches supported question patterns. Each question stands alone. Unsupported requests and missing inputs get an explanation. The owner-only endpoint `POST /api/owner/ask` takes a single `question` field of up to 240 characters. It reads a consistent database snapshot and cannot place calls, send reminders or update records. Run `npm test -- ask.test.ts` to check totals and business isolation.
+The assistant matches supported question patterns. Each question stands alone, also inside a chat. Unsupported requests and missing inputs get an explanation. The owner-only endpoint `POST /api/owner/ask` takes a `question` of up to 240 characters and, if wanted, the chat to add it to. It reads a consistent database snapshot and cannot place calls, send reminders or update business records. Run `npm test -- ask.test.ts` to check totals and business isolation.
 
 ## M28 Smart invoice imports
 
@@ -353,6 +353,7 @@ M33 uses this guard for OpenRouter and M34 uses it for live Twilio reminders. It
 | Provider | Daily USD | Total USD | Initial request limit |
 |---|---:|---:|---|
 | OpenRouter | 0.10 | 1.00 | 500 output tokens |
+| Sarvam | 0.25 | 1.00 | 30 seconds of speech or 240 characters |
 | Twilio | 1.00 | 3.00 | 60 seconds |
 
 These are starting limits, independent of the provider balance. Set a budget to zero to block new reservations. Daily limits reset at midnight IST. Totals persist across restarts. All businesses using one database share the ledger. Use the same persistent database and configuration across API instances. Separate local databases cannot coordinate spending, so use dedicated provider keys and account-side limits where available.
@@ -1129,3 +1130,19 @@ A buyer who paid by bank transfer or cash used to have no way to show it. Tickin
 **Limits.** One waiting proof for a bill, 10 proofs a day for a buyer, and the same file only once. Files are recognised by their contents, not their name, and are not scanned for viruses.
 
 The rules are in `packages/db/src/paymentProofs.ts`. A hosted database needs `npm run db:migrate`. Run `npm test -- paymentProofs buyerHistory`.
+
+## M87 Ask Rinmukti: chats, voice and languages
+
+**Chats.** Questions and answers are kept as chats on the Ask page. Start a new one, open an old one, or delete one for good. A chat belongs to the person who asked: nobody else on the team can open it, and removing someone from the team deletes theirs. An old answer keeps the figures and the date it was given with. If a person's role no longer includes cash or credit, those old answers are hidden too. A chat holds 100 questions and the page lists the latest 50 chats. Chats are not in the download of your records, and are deleted with the business.
+
+**Voice.** Press **Speak**, ask in the language chosen for the screen, then press **Stop and ask** (it stops by itself after 25 seconds). [Sarvam](https://docs.sarvam.ai) turns the recording into text, which is asked like a typed question. Rinmukti does not keep the recording.
+
+**Hindi and Gujarati.** The questions on the page, and several other ways to ask them, are matched here without any service. For other wording Sarvam puts the question into English and the same rules try again. The answer then says how the question was read. An unclear question gets no figure.
+
+**What leaves Rinmukti.** Only the recording or the typed question. Never bills, buyers or answers. Sarvam keeps what it receives until its workspace owner sets **No retention** under Settings, Workspace, Data policy.
+
+**Setup.** `SARVAM_API_KEY` and `ALLOW_PAID_PROVIDERS=on`. Without them the page works with typed questions and has no microphone button. `SARVAM_DAILY_USD` and `SARVAM_TOTAL_USD` limit spending for all businesses together, and each business gets 60 uses a day. A hosted database needs `npm run db:migrate`.
+
+**Limits.** Nine questions and one buyer's balance, not open conversation. Recognition was tried with a computer voice in Hindi, not with many speakers or in a noisy shop. A buyer is still asked for by code.
+
+The code is in `packages/api/src/sarvam.ts` and `packages/db/src/askChats.ts`. Run `npm test -- askChats ask`.

@@ -5,8 +5,10 @@ import { registerBooks, type ZohoBooks } from "./books";
 import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
 import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
 import { paymentSign, registerBuyerHistory } from "./buyerHistory";
 import type { AskAi } from "./askAi";
+import type { Speech } from "./sarvam";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
@@ -70,6 +72,8 @@ export interface ApiOptions {
   email?: EmailSender;
   emailWebhookSecret?: string;
   askAi?: AskAi;
+  /** Questions by voice, and in Hindi or Gujarati (M87). */
+  speech?: Speech;
   now?: () => Date;
 }
 
@@ -86,6 +90,7 @@ export function createApp(opts: ApiOptions) {
     if (err instanceof NotFoundError) return c.json({ error: "not_found", message: err.message }, 404);
     if (err instanceof PaymentError) return c.json({ error: "payment_error", message: err.message }, 422);
     if (err instanceof RuleError) return c.json({ error: "rule", message: err.message }, 409);
+    if (err instanceof HTTPException) return err.getResponse(); // such as a body over its limit
     console.error(err);
     return c.json({ error: "server_error" }, 500);
   });
@@ -94,7 +99,7 @@ export function createApp(opts: ApiOptions) {
   if (opts.scheduler) registerScheduler(app, opts.scheduler.secret, opts.scheduler.tick);
   opts.voice?.register(app);
   if (opts.emailWebhookSecret) registerEmailReports(app, db, opts.emailWebhookSecret, now);
-  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, zoho: opts.zoho, alerts: opts.alerts, askAi: opts.askAi, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
+  registerOwnerRoutes(app, { db, email: opts.email, gateway: opts.gateway, env: opts.env, registration: opts.registration, voice: opts.voice, zoho: opts.zoho, alerts: opts.alerts, askAi: opts.askAi, speech: opts.speech, authSecret, tokenTtl: opts.tokenTtl, now, publicBaseUrl: opts.publicBaseUrl ?? "http://localhost:8787", maxUploadBytes: opts.maxUploadBytes });
 
   app.get("/health", (c) => c.json({ ok: true, time: now().toISOString() }));
 

@@ -30,7 +30,7 @@
         "LOCAL_DB_DIR=.local-db/milestones",
         "AI_PROVIDER=rules",
         "AI_FALLBACK=rules",
-        "ALLOW_PAID_PROVIDERS=off",
+        "ALLOW_PAID_PROVIDERS=on",
         "VOICE_PROVIDER=simulated",
         "SCHEDULER_SECRET=",
         "REMINDERS_SCHEDULE=off",

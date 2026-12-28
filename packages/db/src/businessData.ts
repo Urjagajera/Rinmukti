@@ -49,6 +49,8 @@ export const OWNED: Owned[] = [
   },
   { table: "invoice_payment_links", file: "payment-links", where: ownSeller, secret: ["short_url"] },
   { table: "invoices", file: "bills", where: ownSeller },
+  { table: "ask_messages", because: "questions each person asked Rinmukti, which only they can see", where: "chat_id in (select id from ask_chats where seller_id = $1)" },
+  { table: "ask_chats", because: "questions each person asked Rinmukti, which only they can see", where: ownSeller },
   { table: "buyer_access", because: "codes that let a buyer see their history", where: ownSeller },
   { table: "buyer_changes", file: "buyer-details-changed", where: "buyer_id in (select id from buyers where seller_id = $1)" },
   { table: "buyers", file: "buyers", where: ownSeller, secret: ["pay_token"] },
@@ -125,7 +127,7 @@ export async function exportBusiness(db: Db, sellerId: number, pin: string, at: 
       `select id::int, filename, content from delivery_evidence where ${ownBill}
        union all select id::int, 'payment.' || case mime when 'application/pdf' then 'pdf' when 'image/png' then 'png' else 'jpg' end, content from payment_proofs where seller_id = $1 order by 1, 2`, [sellerId])).rows
       .map((p) => ({ name: `${p.id}-${p.filename.replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-").slice(-100)}`, content: p.content }));
-    return { code: seller.code, tables, proofs, leftOut: OWNED.filter((o) => !o.file).map((o) => o.because!) };
+    return { code: seller.code, tables, proofs, leftOut: [...new Set(OWNED.filter((o) => !o.file).map((o) => o.because!))] };
   });
   // After reading, in its own transaction: others may be writing to the history meanwhile.
   await db.transaction((tx) => appendAudit(tx, { actor: `owner:${seller.code}`, action: "data.exported", entityType: "seller", entityId: sellerId, payload: { files: all.tables.length, proofs: all.proofs.length }, at }));

@@ -50,7 +50,7 @@ A fresh copy runs entirely on your computer, with made-up data. It needs no acco
 | Email reminders | Recorded and shown, not sent | Resend. We sent one reminder for a made-up bill and it arrived |
 | Phone reminders | Simulated call | Twilio. We placed two real calls in English to people who had agreed, about made-up bills. Both were answered, and the key each person pressed was saved. Hindi, Gujarati and spoken replies are tested only with a fake dialer |
 | WhatsApp and SMS | Recorded and shown, not sent. The owner can open WhatsApp with the message already written and send it themselves | Automatic sending is not built. It needs an approved WhatsApp Business account, or registered SMS templates in India |
-| Ask Rinmukti | Fixed questions answered from the records | Groq, Gemini or OpenRouter can match a typed question to one of them. They never supply amounts |
+| Ask Rinmukti | Fixed questions answered from the records | Groq, Gemini or OpenRouter can match a typed question to one of them. They never supply amounts. Sarvam turns speech into text and Hindi or Gujarati questions into English |
 
 **How good is the prediction?** The picture above covers one demo business. This is a larger check, on 4,654 generated bills that were not used to choose the rule:
 

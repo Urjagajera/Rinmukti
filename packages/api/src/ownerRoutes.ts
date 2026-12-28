@@ -1,6 +1,7 @@
 import { ownerBooks, type ZohoBooks } from "./books";
 import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
+import { audioType, MAX_AUDIO, type Speech } from "./sarvam";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
 import { HISTORY_CSV_ROWS, historyCsv, statementPdf, statementsCsv } from "./statementFiles";
@@ -16,13 +17,13 @@ import type { Context, Hono } from "hono";
 import { decodeJwt, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Answer, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
 import {
   briefingClock, briefingDesk, generateBriefing, setBriefingSchedule,
-  askOwner, recoveryFile, recoveryQueue,
+  askOwner, NOT_YOURS, deleteAskChat, listAskChats, readAskChat, saveAsk, recoveryFile, recoveryQueue,
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
@@ -252,6 +253,7 @@ export function registerOwnerRoutes(
     zoho?: ZohoBooks;
     alerts?: AlertSender;
     askAi?: AskAi;
+    speech?: Speech;
     authSecret: Uint8Array;
     tokenTtl?: string;
     now: () => Date;
@@ -432,20 +434,62 @@ export function registerOwnerRoutes(
     return c.json({ result: await generateBriefing(db, c.get("owner").sellerId, now(), "manual") });
   });
 
+  // M87: chats are private to whoever is signed in, and follow their role as it is now.
+  const asker = (c: Context<Env>) => ({ sellerId: c.get("owner").sellerId, memberId: c.get("owner").memberId });
+  const askMay = (c: Context<Env>) => ({ cash: can(c.get("owner").role, "cashRead"), credit: can(c.get("owner").role, "creditRead") });
+  o.use("/api/owner/ask/*", async (c, next) => { await next(); c.header("Cache-Control", "private, no-store"); });
+  o.get("/api/owner/ask/chats", async (c) => c.json({ chats: await listAskChats(db, asker(c)), voice: Boolean(opts.speech) }));
+  o.get("/api/owner/ask/chats/:id", async (c) => {
+    const may = askMay(c);
+    return c.json({ messages: (await readAskChat(db, asker(c), idParam.parse(c.req.param("id")))).map((m) => {
+      const hidden = (m.answer.topic === "cash" && !may.cash) || ((m.answer.topic === "credit" || m.answer.topic === "buyer") && !may.credit);
+      return hidden ? { ...m, answer: { asOf: m.answer.asOf, topic: m.answer.topic, records: [], ...NOT_YOURS } } : m;
+    }) });
+  });
+  o.post("/api/owner/ask/chats/:id/delete", async (c) => {
+    await deleteAskChat(db, asker(c), idParam.parse(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+  /** The recording is the body. It becomes text and is not kept. */
+  o.post("/api/owner/ask/voice", bodyLimit({ maxSize: MAX_AUDIO }), async (c) => {
+    if (!opts.speech) throw new RuleError("Voice is not available now. Type your question.");
+    const lang = z.enum(["en", "hi", "gu"]).parse(c.req.query("lang"));
+    const audio = Buffer.from(await c.req.arrayBuffer());
+    const type = audioType(audio);
+    if (!type) throw new RuleError("This recording could not be read. Type your question.");
+    const heard = await opts.speech.listen(asker(c).sellerId, randomUUID(), audio, type, lang);
+    if (heard === undefined) throw new RuleError("Voice is not available now. Type your question.");
+    if (!heard) throw new RuleError("No question was heard. Try again, or type it.");
+    return c.json({ text: heard.slice(0, 240) });
+  });
   o.post("/api/owner/ask", bodyLimit({ maxSize: 4096 }), async c => {
-    const { question, suggestId } = z.object({
+    const { question, suggestId, chatId, messageId, lang } = z.object({
       question: z.string().trim().min(1).max(240), suggestId: z.uuid().optional(),
+      chatId: idParam.optional(), messageId: idParam.optional(), lang: z.enum(["en", "hi", "gu"]).optional(),
     }).strict().parse(await c.req.json());
     c.header("Cache-Control", "private, no-store");
-    const seller = c.get("owner").sellerId;
-    const answer = await askOwner(db, seller, today(), question, { cash: can(c.get("owner").role, "cashRead"), credit: can(c.get("owner").role, "creditRead") });
-    if (!opts.askAi || answer.status !== "unsupported" || !eligibleQuestion(question)) return c.json(answer);
-    if (!suggestId) return c.json({ ...answer, aiOptions: opts.askAi.providers });
-    const suggestion = await opts.askAi.suggest(question, "ask:" + seller + ":" + suggestId);
-    return c.json(suggestion ? {
+    const who = asker(c), may = askMay(c);
+    const reply = async (answer: Answer) => c.json({ ...answer, ...await saveAsk(db, who, { question, answer, chatId, messageId }, now()) });
+    let answer = await askOwner(db, who.sellerId, today(), question, may);
+    if (answer.status !== "unsupported" || !eligibleQuestion(question)) return reply(answer);
+    // The rules know a few ways to ask in each language. For the rest, the question is put into English and tried again.
+    let asked = question;
+    if (opts.speech && (/[^\p{Script=Latin}\P{L}]/u.test(question) || (lang && lang !== "en"))) {
+      const english = (await opts.speech.english(who.sellerId, randomUUID(), question))?.slice(0, 240);
+      if (english) {
+        const again = await askOwner(db, who.sellerId, today(), english, may);
+        if (again.status !== "unsupported") return reply({ ...again, understood: again.topic === "buyer" || again.topic === "unknown" ? undefined : again.topic });
+        if (eligibleQuestion(english)) asked = english;
+      }
+    }
+    if (!opts.askAi) return reply(answer);
+    if (!suggestId) return reply({ ...answer, aiOptions: opts.askAi.providers });
+    const suggestion = await opts.askAi.suggest(asked, "ask:" + who.sellerId + ":" + suggestId);
+    answer = suggestion ? {
       ...answer, suggestion, headline: "Did you mean this question?",
       detail: "Check the wording before viewing your business totals.",
-    } : { ...answer, detail: "No AI suggestion available. Choose a question below or try different wording." });
+    } : { ...answer, detail: "No AI suggestion available. Choose a question below or try different wording." };
+    return reply(answer);
   });
 
   o.get("/api/owner/recovery", async c => {

@@ -13,7 +13,9 @@ const cash = link("Open cash forecast", "/cash");
 const credit = link("Review buyer credit", "/credit");
 const buyerBills = (code: string) => "/receivables?buyer=" + encodeURIComponent(code);
 
-/** No free-form SQL, outbound actions, stored conversations or seller IDs from the question. */
+export const NOT_YOURS = { status: "missing" as const, headline: "Your role does not include this.", detail: "Ask an owner of the business if you need it." };
+
+/** No free-form SQL, outbound actions or seller IDs from the question. */
 export async function askOwner(db: Db, seller: number, asOf: string, question: string, may = { cash: true, credit: true }): Promise<Answer> {
   const intent = askIntent(question);
   const base = { asOf, topic: intent.topic, records: [], status: "answer" as const };
@@ -26,7 +28,7 @@ export async function askOwner(db: Db, seller: number, asOf: string, question: s
         "Try one of the suggested questions or enter a buyer code like “Buyer B001”. I can only read your records.",
     };
   if ((intent.topic === "cash" && !may.cash) || (intent.topic === "credit" && !may.credit)) {
-    return { ...base, status: "missing", headline: "Your role does not include this.", detail: "Ask an owner of the business if you need it." };
+    return { ...base, ...NOT_YOURS };
   }
   return db.transaction(async (tx): Promise<Answer> => {
     await tx.exec("set transaction isolation level repeatable read, read only");

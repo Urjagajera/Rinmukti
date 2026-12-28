@@ -7,7 +7,7 @@ const TABLE: Record<Permission, string[]> = {
     "GET /overview", "GET /menu", "GET /receivables", "GET /search", "GET /buyers", "GET /buyers/:code", "GET /bills/:id", "GET /tasks", "GET /payments", "GET /payment-proofs", "GET /payment-proofs/:id/file",
     "GET /deliveries", "GET /cash-cycle", "GET /prediction", "GET /notices", "GET /calendar", "GET /disputes", "GET /proof/:id", "GET /installments",
     "GET /recovery", "GET /recovery/:id/pdf", "GET /buyers/:code/statement", "GET /buyers/:code/statement/pdf", "GET /voice", "GET /whatsapp",
-    "POST /ask", // answers about cash and credit are checked again in the handler
+    "GET /ask/chats", "GET /ask/chats/:id", "POST /ask/chats/:id/delete", "POST /ask/voice", "POST /ask", // answers about cash and credit are checked again in the handler
   ],
   bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payment-proofs/:id/verify", "POST /payment-proofs/:id/refuse", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import", "GET /books", "POST /books/read", "POST /books/approve", "POST /books/settle"],
   contacts: ["POST /buyers/:code/contact", "POST /buyers/:code/details"],

@@ -95,8 +95,10 @@ async function change(db: Db, sellerId: number, id: number, sql: string, params:
 export const setMemberRole = (db: Db, sellerId: number, id: number, role: Role, by: By, at: Date) =>
   change(db, sellerId, id, "role = $2", [role], { by, action: "team.role", payload: (m) => ({ name: m.name, from: m.role, to: role }), at });
 
-export const removeMember = (db: Db, sellerId: number, id: number, by: By, at: Date) =>
-  change(db, sellerId, id, "removed_at = $2", [at], { by, action: "team.removed", payload: (m) => ({ name: m.name, role: m.role }), at });
+export async function removeMember(db: Db, sellerId: number, id: number, by: By, at: Date) {
+  await change(db, sellerId, id, "removed_at = $2", [at], { by, action: "team.removed", payload: (m) => ({ name: m.name, role: m.role }), at });
+  await db.query("delete from ask_chats where seller_id = $1 and member_id = $2", [sellerId, id]); // nobody else may read them
+}
 
 /** The owner sets a starter PIN for someone who forgot theirs. They choose their own at the next sign-in. */
 export async function resetMemberPin(db: Db, sellerId: number, id: number, pin: string, by: By, at: Date) {

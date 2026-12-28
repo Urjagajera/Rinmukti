@@ -1,6 +1,4 @@
 .wrap {
-  max-width: 850px;
-  margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
@@ -21,11 +19,12 @@
 }
 .form div {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .form input {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 220px;
   padding: 12px;
   font-size: 16px;
 }
@@ -36,9 +35,8 @@
 .answer {
   display: grid;
   gap: 12px;
-  border-top: 3px solid var(--come);
 }
-.answer h2 {
+.answer h3 {
   font-size: clamp(20px, 3vw, 26px);
   margin: 0;
 }
@@ -89,9 +87,68 @@
   border-color: var(--axis);
   min-height:44px;
 }
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 24px;
+}
+.messages:empty {
+  display: none;
+}
+.messages > li {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 84px;
+}
+.question {
+  justify-self: end;
+  max-width: 85%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--come-tint);
+  color: var(--come-ink);
+  font-weight: 600;
+}
+.chat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.chat h2 {
+  margin: 0;
+}
+.chat div {
+  display: flex;
+  gap: 8px;
+}
+.form button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.form .recording {
+  background: var(--critical);
+  color: var(--surface);
+}
+@media (max-width: 740px) {
+  .grid > nav {
+    order: 1;
+  }
+}
 @media (max-width: 520px) {
   .form {
     padding: 12px;
+  }
+  .form input {
+    flex-basis: 100%;
+  }
+  .form div button {
+    flex: 1;
   }
   .prompts button {
     flex: 1 1 100%;

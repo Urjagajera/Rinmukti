@@ -18,7 +18,7 @@ import { schedulerHealthy } from "./scheduler";
  */
 export type IntegrationState = "simulated" | "configured" | "unverified" | "disabled" | "failing";
 export interface Integration {
-  area: "payments" | "email" | "whatsapp" | "voice" | "ai" | "schedule";
+  area: "payments" | "email" | "whatsapp" | "voice" | "ai" | "speech" | "schedule";
   state: IntegrationState;
   detail: string;
   /** When the last real event was recorded. */
@@ -81,7 +81,7 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
       config = providerConfig(env);
     } catch {
       const detail = "The server settings are incomplete. Whoever runs the server can check them with: npm run providers:check";
-      return [row("voice", "failing", detail), row("ai", "failing", detail)];
+      return [row("voice", "failing", detail), row("ai", "failing", detail), row("speech", "failing", detail)];
     }
     let voice = row("voice", "simulated", "Calls are practice calls in the browser. Nobody's phone rings.");
     if (config.voice === "twilio") {
@@ -97,7 +97,11 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
     const ai = config.aiRoute.length
       ? row("ai", "unverified", `${config.aiRoute.map((p) => names[p]).join(", then ")} may suggest which question you meant, only when you ask. Rinmukti does not check these accounts.`)
       : row("ai", "disabled", "Ask Rinmukti answers from its own rules. Nothing is sent to an AI service.");
-    return [voice, ai];
+    if (!config.speech) return [voice, ai, row("speech", "disabled", "Type your questions to Ask Rinmukti. Nothing is sent to a speech service.")];
+    // Reservations have no time, so there is no "last seen": an answered request is one with a settled charge.
+    const heard = (await db.query("select 1 from provider_spend where provider = 'sarvam' and charged_micros is not null and request_id like $1 limit 1", [`ask:${sellerId}:%`])).rows.length;
+    return [voice, ai, heard ? row("speech", "configured", "Sarvam turns spoken questions into text and Hindi or Gujarati ones into English. It never gets your records.")
+      : row("speech", "unverified", "Sarvam is set up for spoken questions. None has been asked yet.")];
   };
 
   const schedule = async () => {
@@ -120,11 +124,11 @@ export async function integrationStatus(db: Db, sellerId: number, env: NodeJS.Pr
       : row("schedule", "unverified", `${what} are set up, but have not all finished a first run.`);
   };
 
-  const [pay, mail, [voice, ai], time] = await Promise.all([payments(), email(), providers(), schedule()]);
+  const [pay, mail, [voice, ai, speech], time] = await Promise.all([payments(), email(), providers(), schedule()]);
   return [
     pay,
     mail,
     row("whatsapp", "simulated", "Reminders are recorded here but not delivered. You can still send one yourself from Calls."),
-    voice!, time, ai!,
+    voice!, time, ai!, speech!,
   ];
 }

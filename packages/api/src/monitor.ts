@@ -85,7 +85,7 @@ export async function checkHealth(db: Db, o: MonitorOptions): Promise<Record<Com
        select reason from voice_calls where delivery = 'twilio' and attempted_at is not null order by attempted_at desc, id desc limit 3) v`) ? "failing" : "ok";
 
   const budget = async (): Promise<Health> => {
-    const used = [...(config.voice === "twilio" ? ["twilio" as const] : []), ...(config.aiRoute.includes("openrouter") ? ["openrouter" as const] : [])];
+    const used = [...(config.voice === "twilio" ? ["twilio" as const] : []), ...(config.aiRoute.includes("openrouter") ? ["openrouter" as const] : []), ...(config.speech ? ["sarvam" as const] : [])];
     if (!config.paid || !used.length) return "paused";
     for (const provider of used) {
       const cap = config.budgets[provider];

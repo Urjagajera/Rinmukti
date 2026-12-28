@@ -1,6 +1,6 @@
 type Env = Record<string, string | undefined>;
 export type AiProvider = "groq" | "gemini" | "openrouter";
-export type MeteredProvider = "openrouter" | "twilio";
+export type MeteredProvider = "openrouter" | "twilio" | "sarvam";
 export type Budget = { dailyMicros: number; totalMicros: number };
 
 function choice<T extends string>(env: Env, name: string, allowed: readonly T[]): T {
@@ -66,10 +66,16 @@ export function providerConfig(env: Env) {
   const voiceMinuteMicros = micros(env, "TWILIO_RESERVE_PER_MINUTE_USD", "0.10");
   if (voice === "twilio" && voiceMinuteMicros < 100000)
     throw new Error("TWILIO_RESERVE_PER_MINUTE_USD must be at least 0.10");
+  // Speech has no other use than Ask Rinmukti, so its key and the permission to spend are enough.
+  const speech = paid && Boolean(env.SARVAM_API_KEY?.trim());
   const budgets: Record<MeteredProvider, Budget> = {
     openrouter: {
       dailyMicros: micros(env, "OPENROUTER_DAILY_USD", "0.10"),
       totalMicros: micros(env, "OPENROUTER_TOTAL_USD", "1"),
+    },
+    sarvam: {
+      dailyMicros: micros(env, "SARVAM_DAILY_USD", "0.25"),
+      totalMicros: micros(env, "SARVAM_TOTAL_USD", "1"),
     },
     twilio: {
       dailyMicros: micros(env, "TWILIO_DAILY_USD", "1"),
@@ -77,7 +83,7 @@ export function providerConfig(env: Env) {
     },
   };
   return {
-    ai, fallback, aiRoute, voice, paid, budgets,
+    ai, fallback, aiRoute, voice, speech, paid, budgets,
     maxOutputTokens: integer(env, "AI_MAX_OUTPUT_TOKENS", 500, 8192),
     voiceMinuteMicros, speechEnabled, speechTurnMicros,
     maxCallSeconds: integer(env, "TWILIO_MAX_CALL_SECONDS", 60, 600),
@@ -103,6 +109,7 @@ export function providerSummary(config: ProviderConfig) {
       .filter(([, ready]) => ready).map(([name]) => name).join(", ") || "none"),
     `AI ${[...config.aiRoute, "rules"].join(" → ")} | ${config.maxOutputTokens} output tokens`,
     `Voice ${config.voice} | ${config.maxCallSeconds} seconds | spoken replies ${config.speechEnabled ? "optional" : "off"}`,
+    `Questions by voice and in other languages ${config.speech ? "Sarvam" : "off"}`,
     `Paid AI and voice permission ${config.paid ? "on" : "off"}`,
     ...Object.entries(config.budgets).map(([name, b]) =>
       `${name} limits ${money(b.dailyMicros)}/IST day, ${money(b.totalMicros)} total`),

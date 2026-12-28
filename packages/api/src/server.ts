@@ -12,6 +12,7 @@ import { hostingSettings } from "./hosting";
 import { createTwilioVoice } from "./twilioVoice";
 import { readDueBooks, zohoBooks, zohoConfig } from "./books";
 import { createAskAi } from "./askAi";
+import { createSpeech } from "./sarvam";
 import { createEmailSender, emailConfig } from "./email";
 import { createMonitor, monitorSecret, operatorAlerts } from "./monitor";
 import { createScheduler } from "./scheduler";
@@ -83,7 +84,7 @@ const monitor = createMonitor(db, { env: process.env, gateway, interval: interva
 const watchSecret = monitorSecret(process.env);
 /** Kept apart from the jobs it watches: one that is stuck cannot stop it. */
 const watch = () => monitor().catch(() => console.error("Monitoring could not finish. Check the database connection."));
-const app = createApp({ monitor: watchSecret ? { secret: watchSecret, run: monitor } : undefined, db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, zoho, alerts, askAi: createAskAi(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
+const app = createApp({ monitor: watchSecret ? { secret: watchSecret, run: monitor } : undefined, db, env: process.env, email, emailWebhookSecret, registration, scheduler, voice, zoho, alerts, askAi: createAskAi(db, providers, process.env), speech: createSpeech(db, providers, process.env), authSecret: new TextEncoder().encode(secret), gateway, publicBaseUrl, tokenTtl, maxUploadBytes });
 
 // Keep the local startup grace period before contacting buyers.
 const firstReminder = Date.now() + intervalMinutes * 60_000;
