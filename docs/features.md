@@ -1019,7 +1019,7 @@ The calculation is `packages/core/src/paidSooner.ts`. Run `npm test -- paidSoone
 
 `npm run demo` makes one small business in memory and serves it with simulated payments. Staff pay is four days away, the bank is short, and one late buyer has offered two dates. The [demo script](demo-script.md) says what to show, what to say and what to do when something fails.
 
-- Every figure is the shared example in the [roadmap](15-collections-roadmap.md#shared-example). The dates are counted from today, so the story is the same on any day.
+- Every figure is in the [demo script](demo-script.md#check-these-figures). The dates are counted from today, so the story is the same on any day.
 - The data is made through the real functions: imports, reminders, promised dates, a dispute and a plan request. Nothing is written straight into a result.
 - It reads no `.env` file. It cannot reach a hosted database, a payment account, email or a phone service.
 - Stopping it deletes everything. Starting it again puts the story back at the beginning.

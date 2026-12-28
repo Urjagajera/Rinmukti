@@ -66,7 +66,7 @@ it("matches M18 day by day for multiple installments on one invoice, recurring c
   expect(forecast.weeks[1]?.comingIn).toBe(150.02);
 });
 
-// M80, on the shared example of docs/15-collections-roadmap.md. Monday 4 January 2027.
+// M80, on the example in docs/features.md. Monday 4 January 2027.
 describe("who to ask", () => {
   const MON = "2027-01-04", THU = "2027-01-07", FRI = "2027-01-08", NEXT = "2027-01-11";
   const rs = (n: number) => Math.round(n * 100);

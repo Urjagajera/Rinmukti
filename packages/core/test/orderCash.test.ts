@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, creditProfile, previewOrder, type OpenBill, type Outgoing } from "../src";
 
-// The two examples of M78 in docs/15-collections-roadmap.md. Monday 4 January 2027, in paise.
+// M78, with the example in docs/features.md. Monday 4 January 2027, in paise.
 const today = "2027-01-04", WED = "2027-01-06", THU = "2027-01-07", FRI = "2027-01-08", LATER = "2027-01-20";
 const rs = (n: number) => Math.round(n * 100);
 const credit = (outstanding: number, limit: number | null) =>

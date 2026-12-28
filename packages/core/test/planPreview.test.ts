@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, previewPlan, renderPlanRequest, type OpenBill, type Outgoing, type Split } from "../src";
 
-// The shared example of docs/15-collections-roadmap.md. Monday 4 January 2027, in paise.
+// The figures in docs/demo-script.md. Monday 4 January 2027, in paise.
 const today = "2027-01-04", THU = "2027-01-07", FRI = "2027-01-08", MON = "2027-01-11";
 const rs = (n: number) => Math.round(n * 100);
 const bill: OpenBill = { invoiceId: 1, invoiceNumber: "SF-118", buyerCode: "M", buyerName: "Mehta Garments", owed: 200000, dueDate: "2026-12-20", expectedOn: null, band: "HIGH", promised: false, disputed: false };

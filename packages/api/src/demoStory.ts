@@ -1,6 +1,6 @@
 /**
- * M75: the made-up business behind the three-minute demo (docs/demo-script.md). Every figure is the shared example in
- * docs/15-collections-roadmap.md, with dates counted from today, so the screens match the script on any day.
+ * M75: the made-up business behind the three-minute demo (docs/demo-script.md). Dates are counted
+ * from today, so the screens match the script on any day.
  * It goes through the same functions as real use: imports, reminders, promises, disputes and plan requests.
  */
 import { randomBytes } from "node:crypto";

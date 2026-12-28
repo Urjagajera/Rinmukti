@@ -6,7 +6,7 @@ Small businesses lose working capital to invoices that are paid late. Rinmukti r
 
 Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: *Smart collections for small businesses*.
 
-![Today: money owed, money overdue, money received, days to get paid, and who to call today](docs/images/overview.png)
+![Today: how much cash will be short and on which day, what money is coming, and which late buyers could cover the gap](docs/images/overview.png)
 
 ## What it does
 
@@ -15,7 +15,7 @@ Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: 
 | **Predict who will pay late** | Scores every open bill from that buyer's own history, gives the reasons in plain words and estimates the payment date. The owner can check how often past warnings would have been right. |
 | **Automate follow-ups** | Plans reminders from the risk, sends one message per buyer in English, Hindi or Gujarati, and respects working hours, weekly limits, disputes, promises and opt-outs. Hard cases become calls for the owner. |
 | **Offer convenient digital payment** | Every reminder has one link. The buyer opens it on a phone without an account, then pays all or some bills, promises a date, asks for installments or reports a problem. |
-| **Shorten the cash cycle** | Shows days to get paid before and since reminders, what came before each payment, and whether cash will run short if buyers pay late. |
+| **Shorten the cash cycle** | Shows days to get paid before and since reminders, what came before each payment, and whether cash will run short if buyers pay late. Before the owner accepts a payment plan or a new order on credit, it shows what that does to their cash. |
 
 It also has setup for a new business, imports from Excel, CSV, Tally and scanned bills, a read-only link to Tally or Zoho Books (not yet tried with real bills), team roles and invites, bank statement matching, statements for the accountant, a phone home-screen version with private alerts, and backup and download of all records. [How each part works](docs/features.md).
 
@@ -25,9 +25,9 @@ It also has setup for a new business, imports from Excel, CSV, Tally and scanned
 
 ![Prediction check: late bills it warned about, wrong warnings and typical error, next to a simple guess](docs/images/prediction.png)
 
-**Will I run short?** Move the slider to see what happens if buyers pay later.
+**Will I run short, and whom should I call?** Each line shows what changes if only that buyer pays before the shortage. Further down, a slider shows what happens if buyers pay later.
 
-![Cash forecast with a slider that delays buyer payments](docs/images/cash.png)
+![Cash forecast: the first day cash runs short, and the late buyers ranked by how much each payment would help](docs/images/cash.png)
 
 **Am I being paid sooner?** The page says so when it is too early to tell.
 
@@ -128,10 +128,8 @@ npm run test:amplify                        # production build of the dashboard
 
 ## Read more
 
-- [M72–M81 roadmap and team tracker](docs/15-collections-roadmap.md#team-tracker), including installment decisions, order acceptance and buyer relationship protection
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)
-- [Owner interviews](docs/owner-interviews.md): the script. None done yet
 - [Three-minute demo script](docs/demo-script.md) and [prediction report](docs/prediction-report.md)
 - [Why the warnings use rules and not a trained model](docs/model-decision.md)
 - [How many bills it can hold](docs/scale-report.md): tested up to 100,000

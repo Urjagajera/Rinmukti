@@ -4,7 +4,7 @@ import { fromPglite, getPlanCash, migrate, mockGateway, verifyAuditLog, type Cas
 import { createApp } from "../src";
 import { buildDemoStory, DEMO_LOGIN } from "../src/demoStory";
 
-// The shared example in docs/15-collections-roadmap.md: Monday 4 January 2027.
+// The figures in docs/demo-script.md, on Monday 4 January 2027.
 const now = new Date("2027-01-04T10:30:00+05:30");
 let db: Db, app: ReturnType<typeof createApp>, auth = "", story: Awaited<ReturnType<typeof buildDemoStory>>;
 const post = (path: string, body: Record<string, string>) => app.request(path, { method: "POST", body: new URLSearchParams(body) });

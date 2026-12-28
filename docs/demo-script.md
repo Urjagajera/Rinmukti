@@ -127,15 +127,3 @@ The public sample at `/sample` is a second fallback. It needs no sign-in and sho
 4. Put "Made-up business, simulated payments" on screen for the whole recording.
 5. Watch it once with the sound off. The story should still be clear.
 6. Keep a copy on the presenting computer, not only online.
-
-## Rehearsals
-
-Fill this in. Until then nobody can say that the demo fits in three minutes.
-
-| Check | Date | Who | Result |
-|---|---|---|---|
-| Timed run 1 | | | |
-| Timed run 2 | | | |
-| Buyer's page and Installments on a phone | | | |
-| Full run with Wi-Fi off | | | |
-| Recording watched to the end | | | |
