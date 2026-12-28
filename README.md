@@ -48,7 +48,7 @@ A fresh copy runs entirely on your computer, with made-up data. It needs no acco
 | Score, reminder plan, contact rules, cash forecast, reports | Real | Real |
 | Payments | Practice checkout that sends signed events through the real payment code | Razorpay test mode. We completed a test payment, and its receipt was issued after Razorpay confirmed it |
 | Email reminders | Recorded and shown, not sent | Resend. We sent one reminder for a made-up bill and it arrived |
-| Phone reminders | Simulated call | Twilio. Covered by tests with a fake dialer. We have not placed a real call |
+| Phone reminders | Simulated call | Twilio. We placed two real calls in English to people who had agreed, about made-up bills. Both were answered, and the key each person pressed was saved. Hindi, Gujarati and spoken replies are tested only with a fake dialer |
 | WhatsApp and SMS | Recorded and shown, not sent. The owner can open WhatsApp with the message already written and send it themselves | Automatic sending is not built. It needs an approved WhatsApp Business account, or registered SMS templates in India |
 | Ask Rinmukti | Fixed questions answered from the records | Groq, Gemini or OpenRouter can match a typed question to one of them. They never supply amounts |
 
