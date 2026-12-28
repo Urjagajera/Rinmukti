@@ -19,6 +19,8 @@ import {
   handleGatewayWebhook,
   reportDispute,
   proposePlan,
+  answerPlan,
+  MAX_INSTALLMENTS,
   makePromise,
   mockLinkState,
   NotFoundError,
@@ -203,7 +205,7 @@ export function createApp(opts: ApiOptions) {
     const form = await c.req.parseBody();
     const page = await getBuyerPage(db, token, now());
     if (!page) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
-    const entries = [1, 2, 3, 4].map(k => ({
+    const entries = Array.from({ length: MAX_INSTALLMENTS }, (_, n) => n + 1).map(k => ({
       date: String(form[`date${k}`] ?? ""), amount: String(form[`amount${k}`] ?? "").trim()
     })).filter(s => s.date || s.amount);
     try {
@@ -211,6 +213,23 @@ export function createApp(opts: ApiOptions) {
       if (!Number.isSafeInteger(invoice) || invoice <= 0) throw new RuleError("Choose an invoice.");
       await proposePlan(db, token, invoice, entries.map(s => s.date), entries.map(s => s.amount), now());
       return c.redirect(`/b/${encodeURIComponent(token)}`, 303);
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e;
+      return c.html(buyerPage(buyerReader(c, page.language), token, page, istDate(now()), e.message), 400);
+    }
+  });
+
+  // The buyer's answer to a plan the business offered.
+  app.post("/b/:token/installments/:id", async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody();
+    const page = await getBuyerPage(db, token, now());
+    if (!page) return c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
+    try {
+      const id = Number(c.req.param("id"));
+      if (!Number.isSafeInteger(id) || id <= 0 || (form.answer !== "yes" && form.answer !== "no")) throw new RuleError("This request is unavailable or already reviewed.");
+      await answerPlan(db, token, id, form.answer === "yes", now());
+      return c.redirect(`/b/${encodeURIComponent(token)}#plans`, 303);
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
       return c.html(buyerPage(buyerReader(c, page.language), token, page, istDate(now()), e.message), 400);

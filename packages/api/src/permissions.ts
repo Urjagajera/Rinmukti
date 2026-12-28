@@ -13,7 +13,7 @@ const TABLE: Record<Permission, string[]> = {
   contacts: ["POST /buyers/:code/contact"],
   collect: ["GET /buyers/:code/access", "POST /buyers/:code/access", "POST /buyers/:code/access/:id/end", "POST /reminders/run", "POST /deliveries/:id/retry", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler
-  approve: ["GET /installments/:id/cash", "POST /installments/:id"],
+  approve: ["GET /installments/:id/cash", "POST /installments/:id", "GET /installments/bills", "POST /installments", "POST /installments/:id/cancel"],
   accounts: ["GET /statements", "GET /statements/csv", "GET /buyers/:code/statement/csv"],
   // The briefing contains the cash outlook.
   cashRead: ["GET /cash", "GET /briefing"],

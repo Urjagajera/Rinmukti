@@ -35,7 +35,7 @@ function wordsFor({ lang }: Reader) {
 }
 
 /** Puts back what was typed after a change of language or an error. Kept in this tab only, and dropped at the next page. The code is never kept. */
-const KEEP = `<script>(()=>{const s=sessionStorage,k="rmk:"+location.pathname.replace(/\\/(pay|dispute|installments|promise)$/,""),f=()=>[...document.querySelectorAll("input:not([type=hidden]):not([name=code]),select,textarea")],d=()=>[...document.querySelectorAll("details")];
+const KEEP = `<script>(()=>{const s=sessionStorage,k="rmk:"+location.pathname.replace(/\\/(pay|dispute|installments(\\/\\d+)?|promise)$/,""),f=()=>[...document.querySelectorAll("input:not([type=hidden]):not([name=code]),select,textarea")],d=()=>[...document.querySelectorAll("details")];
 const save=()=>{try{s.setItem(k,JSON.stringify([f().map(e=>e.type=="checkbox"?e.checked:e.value),d().map(e=>e.open)]))}catch{}};
 try{const v=JSON.parse(s.getItem(k)||"null");s.removeItem(k);const e=f(),o=d();if(v&&v[0].length==e.length&&v[1].length==o.length&&(/[?&]lang=/.test(location.search)||document.querySelector("[role=alert]"))){e.forEach((x,i)=>x.type=="checkbox"?x.checked=v[0][i]:x.value=v[0][i]);o.forEach((x,i)=>x.open=v[1][i])}}catch{}
 document.querySelectorAll("form").forEach(x=>x.addEventListener("submit",save));document.querySelectorAll(".langs a").forEach(x=>x.addEventListener("click",save))})()</script>`;
@@ -241,18 +241,22 @@ function installmentCards(w: Reader, token: string, v: BuyerPageView, today: str
   const { t, day } = wordsFor(w);
   const choices = v.invoices.filter(i => i.payable && !i.promisedOn && i.outstandingPaise >= 200 &&
     !v.plans.some(p => p.invoice === i.id && ["pending","active"].includes(p.status)));
-  const cards = v.plans.map(p => {
+  const list = v.plans.map(p => {
     const index = p.schedule.findIndex(s => s.remaining > 0);
     const next = p.schedule[index];
     const active = p.status === "active";
     const bill = v.invoices.find(i => i.id === p.invoice);
     return `<section class="card"><div class="muted">${esc(p.bill)} · ${t("Request #{n}", { n: p.id })}</div>
       <h2>${t("Installments · {status}", { status: t(p.status as BuyerKey) })}</h2>
-      ${p.status==="pending" ? `<p class="muted">${t("Waiting for the seller. Reminders continue until approval.")}</p>` : ""}
+      ${p.status!=="pending" ? "" : p.proposedBy==="buyer" ? `<p class="muted">${t("Waiting for the seller. Reminders continue until approval.")}</p>`
+        : `<p><b>${t("{seller} offers you these installments. Do you accept?", { seller: v.sellerName })}</b></p>`}
       ${p.note ? `<p>${t("Seller response")} · ${esc(p.note)}</p>` : ""}
       ${p.missed ? `<p class="err">${t("The {date} payment was missed. Contact the seller to arrange new terms.", { date: day(p.missed) })}</p>` : ""}
       <table>${p.schedule.map(s => `<tr><td>${esc(day(s.date))}</td><td class="num">${rupees(s.paise)}
         ${active ? `<br><span class="muted">${s.remaining ? t("{amount} left", { amount: rupees(s.remaining) }) : t("Paid")}</span>` : ""}</td></tr>`).join("")}</table>
+      ${p.status==="pending" && p.proposedBy==="owner" ? `<form method="post" action="/b/${esc(token)}/installments/${p.id}">
+        <button name="answer" value="yes">${t("Accept these dates")}</button><button class="secondary" name="answer" value="no">${t("Decline")}</button></form>
+        <p class="muted">${t("Accepting promises these payments. The original invoice due date stays the same. If you decline, you can ask for your own dates below.")}</p>` : ""}
       ${active && next && bill?.payable ? `<form method="post" action="/b/${esc(token)}/pay">
         <input type="hidden" name="invoice" value="${p.invoice}"><input type="hidden" name="plan" value="${p.id}">
         <input type="hidden" name="step" value="${index}"><input type="hidden" name="remaining" value="${next.remaining}">
@@ -260,15 +264,18 @@ function installmentCards(w: Reader, token: string, v: BuyerPageView, today: str
         <p class="muted">${t("Reminders pause while you stay on schedule. You can also pay the full balance above.")}</p>` : ""}
     </section>`;
   }).join("");
+  const cards = list && `<div id="plans">${list}</div>`;
   if (!choices.length) return { cards, form: "" };
+  const field = (k: number) => `<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">
+      <label class="field">${t(k > 2 ? "Date {n} (optional)" : "Date {n}", { n: k })}<input type="date" name="date${k}" min="${addDays(today,1)}" max="${addDays(today,365)}" ${k<3?"required":""}></label>
+      <label class="field">${t("Amount {n}", { n: k })}<input type="number" name="amount${k}" step="0.01" min="1" placeholder="${t("Auto")}"></label>
+    </div>`;
   return { cards, form: `<details class="card"><summary><b>${t("Request an installment plan")}</b></summary>
     <form method="post" action="/b/${esc(token)}/installments">
     <label class="field">${t("Invoice")}<select name="invoice" required>${choices.map(i => `<option value="${i.id}">${esc(i.number)} · ${rupees(i.outstandingPaise)}</option>`).join("")}</select></label>
-    <p class="muted">${t("Pick two to four dates within a year. Leave amounts blank for an equal split, or enter the exact amounts in rupees. The last payment includes rounding.")}</p>
-    ${[1,2,3,4].map(k=>`<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">
-      <label class="field">${t(k > 2 ? "Date {n} (optional)" : "Date {n}", { n: k })}<input type="date" name="date${k}" min="${addDays(today,1)}" max="${addDays(today,365)}" ${k<3?"required":""}></label>
-      <label class="field">${t("Amount {n}", { n: k })}<input type="number" name="amount${k}" step="0.01" min="1" placeholder="${t("Auto")}"></label>
-    </div>`).join("")}
+    <p class="muted">${t("Pick 2 to 12 dates within a year. Leave amounts blank for an equal split, or enter the exact amounts in rupees. The last payment includes rounding.")}</p>
+    ${[1,2,3,4].map(field).join("")}
+    <details><summary>${t("More dates")}</summary>${[5,6,7,8,9,10,11,12].map(field).join("")}</details>
     <p class="muted">${t("The seller must approve your request. The original invoice due date stays the same.")}</p>
     <button>${t("Send for approval")}</button></form></details>` };
 }

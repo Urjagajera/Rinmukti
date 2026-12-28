@@ -39,6 +39,9 @@ export const HISTORY_LINES: Record<string, Line> = {
   "whatsapp.*": ["reminders", "Practice WhatsApp message handled", "अभ्यास WhatsApp संदेश पर काम हुआ", "અભ્યાસ WhatsApp સંદેશ પર કામ થયું"],
 
   "plan.requested": ["agreements", "Buyer asked to pay in {n} installments", "ख़रीदार ने {n} किस्तों में भुगतान माँगा", "ખરીદદારે {n} હપ્તામાં ચુકવવા વિનંતી કરી"],
+  "plan.offered": ["agreements", "Installment plan added with {n} payments", "{n} भुगतानों की किस्त योजना जोड़ी गई", "{n} ચુકવણીની હપ્તા યોજના ઉમેરાઈ"],
+  "plan.accepted": ["agreements", "Buyer accepted the installments", "ख़रीदार ने किस्तें मान लीं", "ખરીદદારે હપ્તા સ્વીકાર્યા"],
+  "plan.refused": ["agreements", "Buyer declined the installments", "ख़रीदार ने किस्तें नहीं मानीं", "ખરીદદારે હપ્તા નકાર્યા"],
   "plan.approved": ["agreements", "Installments approved", "किस्तें मंज़ूर हुईं", "હપ્તા મંજૂર થયા"],
   "plan.declined": ["agreements", "Installments declined", "किस्तें नामंज़ूर हुईं", "હપ્તા નામંજૂર થયા"],
   "plan.cancelled": ["agreements", "Installments cancelled", "किस्तें रद्द हुईं", "હપ્તા રદ થયા"],

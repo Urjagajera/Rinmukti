@@ -125,6 +125,9 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .month .weekday { display:none }
 .month .entry { display:block; margin-top:4px; padding:4px 8px; border-radius:8px; background:var(--come-tint); color:var(--come-ink); font-size:14px; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .month .entry.late { background:var(--late-tint); color:var(--late-ink) }
+.month .entry:is(.paid,.next) { background:light-dark(#dcefdc,#12472e); color:light-dark(#14532d,#b9efcb) }
+.month .entry:is(.paid,.next,.late,.off) small { white-space:normal }
+.month .entry.off { background:none; border:1px dashed var(--axis); color:var(--text-2) }
 .month .entry:hover { text-decoration:underline }
 .month .entry small { display:block }
 .month summary { margin-top:4px; font-size:14px }

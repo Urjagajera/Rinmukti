@@ -225,7 +225,7 @@ Simulation is the default. For opt-in phone delivery see [M34](#m34-twilio-voice
 Run the local owner demo, API and dashboard from the quick start with the mock gateway. Restart the API after upgrading so it applies the migration.
 
 1. Under **Collections → Payments & reminders**, copy a fictional buyer's payment URL from a reminder. Open it in another tab. Anyone with the URL can act as that buyer, so keep real links private.
-2. Open **Request an installment plan** on an eligible invoice. Pick two to four increasing dates from tomorrow through day 365 in India. Leave amounts blank for equal shares or enter every amount (at least ₹1 each). The last equal share absorbs rounding. The total must match the unpaid balance.
+2. Open **Request an installment plan** on an eligible invoice. Pick 2 to 12 increasing dates from tomorrow through day 365 in India. Leave amounts blank for equal shares or enter every amount (at least ₹1 each). The last equal share absorbs rounding. The total must match the unpaid balance.
 3. Under **Collections → Installments**, approve the plan or decline with suggested changes. The buyer can refresh their link to read the reply and submit a revised request after a decline. A pending request does not suspend reminders. Only one request or plan can be open per invoice.
 4. Refresh the buyer page and pay the first installment through test checkout. The next installment appears after payment confirmation. The buyer can settle the full balance early. Payments apply to the earliest unpaid installment first.
 5. The existing reminder run checks for missed payments. An approved plan pauses reminders while current. The first missed date ends the plan and returns an unpaid invoice to **Calls**. The original invoice due date stays unchanged.
@@ -1046,3 +1046,21 @@ The calculation is `packages/core/src/paidSooner.ts`. Run `npm test -- paidSoone
 **Known limits.** Entries made before a feature kept its log are not there. A native speaker has not checked the Hindi and Gujarati.
 
 The sentences are `packages/core/src/history.ts`, the query `packages/db/src/history.ts`. Run `npm test -- history members`.
+
+## M83 Installments from both sides, with a timeline
+
+**Add a plan.** Under **Collections, Installments**, press **Add installments**, choose an unpaid bill, then the number of payments (2 to 12), the first date and how often. Dates and amounts are filled in and can be changed. They must add up to the unpaid balance.
+
+- **The buyer accepts first.** The plan waits on the buyer's payment page with **Accept these dates** and **Decline**. Nothing is sent, and nothing changes on the bill before the answer.
+- **Already agreed?** Tick the box and the plan starts at once.
+- **Cancel** your own waiting offer or a running plan. The bill is open again. Payments already made still count.
+
+**One card for each plan**, two in a row: how much came in, what happened after the last answer, and what comes next. The timeline runs from the first date to the last payment. Green is paid or still on time, red is a date that passed with money missing. Each point also says so in words.
+
+**Find a plan** by buyer or bill, or by status: needs your answer, payment due, waiting for the buyer, on time, completed, declined or cancelled.
+
+**Calendar.** Every installment is on **Payment calendar**: paid, due, coming, or dashed when it is not agreed yet. A bill shows its newest plan only. The total at the top counts agreed money only.
+
+**Known limits.** A plan covers one bill. To change the dates of a running plan, cancel it and add a new one. Cash is compared before an answer for a buyer's request of two payments only (M73). A native speaker has not checked the Hindi and Gujarati.
+
+The rules are `packages/db/src/installments.ts`, migration `20261231000025_m83_installments.sql`. Run `npm test -- ownerPlans installments`.

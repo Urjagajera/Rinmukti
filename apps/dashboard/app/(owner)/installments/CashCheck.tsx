@@ -43,6 +43,11 @@ export async function CashCheck({ id, d }: { id: number; d: PlanCash }) {
       : d.verdict === "too_small" ? t("This bill alone cannot cover the shortage before the second payment. Collect from other buyers too, or move a payment.")
       : t("You run short even after this bill is paid in full. Changing the split cannot fix that.")}</p>}
 
+    {(d.oldBalance !== null || d.noOutgoings) && <ul className="hint">
+      {d.oldBalance !== null && <li><strong>{t("Your bank balance is {n} days old.", { n: d.oldBalance })}</strong> <Link href="/cash">{t("Update it")}</Link></li>}
+      {d.noOutgoings && <li><strong>{t("No salaries, rent or other payments are recorded, so a shortage may be missed.")}</strong> <Link href="/cash">{t("Add them")}</Link></li>}
+    </ul>}
+    <details open={Boolean(revised)}><summary>{t("Compare the plans")}</summary>
     <div className="scroll-x" tabIndex={0} role="region" aria-label={t("Plans compared")}><table>
       <thead><tr><th scope="col">{t("Plan")}</th><th scope="col">{t("First payment")}</th><th scope="col">{t("Second payment")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{t("Missing to keep {keep}", { keep: money(d.keep) })}</th></tr></thead>
       <tbody>{rows.map(([name, a, b, r]) => <tr key={name}><th scope="row">{name}</th>{a ? <><td>{a}</td><td>{b}</td></> : <td colSpan={2} className="hint">{t("As forecast now")}</td>}<CashCells r={r} lang={lang}/></tr>)}</tbody>
@@ -50,12 +55,10 @@ export async function CashCheck({ id, d }: { id: number; d: PlanCash }) {
 
     <ul className="hint">
       <li>{t("A forecast until {date}, not a promise. Nothing here is saved or sent.", { date: on(d.until) })}</li>
-      {d.oldBalance !== null && <li><strong>{t("Your bank balance is {n} days old.", { n: d.oldBalance })}</strong> <Link href="/cash">{t("Update it")}</Link></li>}
-      {d.noOutgoings && <li><strong>{t("No salaries, rent or other payments are recorded, so a shortage may be missed.")}</strong> <Link href="/cash">{t("Add them")}</Link></li>}
       {d.sameDay.map((s) => <li key={s.date}>{t("On {date} the money comes in on the same day you pay {names}. It may clear too late.", { date: on(s.date), names: list(s.paying) })}</li>)}
       {d.others.total > 0 && <li>{d.others.likelyLate ? t("Counts {total} from other buyers by {date}, {late} of it from buyers likely to pay late.", { total: money(d.others.total), date: on(second.date), late: money(d.others.likelyLate) })
         : t("Counts {total} from other buyers by {date}.", { total: money(d.others.total), date: on(second.date) })}</li>}
-    </ul>
+    </ul></details>
 
     <details open={revised ? !revised.suggested : false}>
       <summary>{t("Try another split")}</summary>

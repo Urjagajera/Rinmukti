@@ -53,7 +53,7 @@ const PLAN: Record<string, string> = {
   "POST /buyers/:code/contact": "oac",
   "GET /buyers/:code/access": "oc", "POST /buyers/:code/access": "oc", "POST /buyers/:code/access/:id/end": "oc",
   "POST /reminders/run": "oc", "POST /tasks/:id/done": "oc", "POST /voice": "oc", "POST /whatsapp": "oc",
-  "POST /proof": "oac", "POST /disputes/:id/review": "oac", "POST /installments/:id": "o", "GET /installments/:id/cash": "o",
+  "POST /proof": "oac", "POST /disputes/:id/review": "oac", "POST /installments/:id": "o", "GET /installments/:id/cash": "o", "GET /installments/bills": "o", "POST /installments": "o", "POST /installments/:id/cancel": "o",
   "GET /cash": "oav", "GET /briefing": "oav", "POST /cash/balance": "oa", "POST /cash/outgoings": "oa", "POST /cash/outgoings/:id/paid": "oa", "POST /cash/outgoings/:id/remove": "oa",
   "POST /briefing/generate": "oa", "POST /briefing/schedule": "o",
   "GET /credit": "oav", "GET /credit/:code/order": "oav", "POST /credit/:code": "o",

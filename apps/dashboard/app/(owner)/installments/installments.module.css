@@ -1,0 +1,52 @@
+/* Green means money came in or is on time. The rest of the app has one ink and one red; this page was asked for in green and red. */
+.grid, .line { --ok:light-dark(#1d7440,#86dba4); --on-ok:light-dark(#fff7e6,#07281a) }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start }
+.card { min-width:0; display:grid; gap:12px; overflow-wrap:anywhere; scroll-margin-top:80px }
+.card > *, .card p { margin:0 }
+.wide { grid-column:1/-1 }
+.head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:8px }
+.head h2 { margin:0 }
+.pill { padding:4px 12px; border-radius:99px; background:var(--soft); color:var(--text); font-size:14px; font-weight:600; white-space:nowrap }
+.pill.late { background:var(--late-tint); color:var(--late-ink) }
+.pill.ok { background:var(--ok); color:var(--on-ok) }
+.actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.review { display:grid; gap:12px }
+.review label { display:grid; gap:4px; font-size:14px; font-weight:600 }
+.review input { font-weight:400 }
+
+.scroll { overflow-x:auto; scrollbar-width:thin; padding:4px 0 8px; container-type:inline-size }
+.line { list-style:none; display:flex; margin:0; padding:0; min-width:min-content }
+.line li { position:relative; flex:1 0 92px; display:grid; justify-items:center; align-content:start; gap:2px; text-align:center; font-size:14px; font-variant-numeric:tabular-nums; padding:0 4px }
+.line li + li::before { content:""; position:absolute; top:13px; right:calc(50% + 14px); left:calc(-50% + 14px); height:3px; background:var(--dot) }
+.line li { --dot:var(--axis) }
+.line .paid, .line .next { --dot:var(--ok) }
+.line .late { --dot:var(--late) }
+.line i { width:28px; height:28px; box-sizing:border-box; display:grid; place-items:center; border-radius:50%; border:3px solid var(--dot); font:700 14px/1 var(--body); margin-bottom:4px; background:var(--surface); color:var(--text) }
+.line .paid i { background:var(--ok); color:var(--on-ok) }
+.line .late i { background:var(--late); color:var(--on-late) }
+.line .late strong, .line .late small { color:var(--late-ink) }
+.line .next + .next::before { background:repeating-linear-gradient(90deg,var(--ok) 0 6px,transparent 6px 11px) }
+.line small { font-size:14px; color:var(--text-2) }
+/* Narrow card: top to bottom, so nobody has to scroll sideways. */
+@container (max-width:380px) {
+  .line { display:grid; gap:12px }
+  .line li { grid-template-columns:28px auto 1fr auto; justify-items:start; align-items:center; gap:0 12px; text-align:left; padding:0 }
+  .line i { margin:0 }
+  .line small:last-child { grid-column:4 }
+  .line small + small { display:none }
+  .line li + li::before { top:-14px; left:12px; right:auto; width:3px; height:16px }
+}
+@media(max-width:900px) { .grid { grid-template-columns:minmax(0,1fr) } }
+
+.form { display:grid; gap:20px; max-width:760px }
+.form fieldset { border:0; margin:0; padding:0; display:grid; gap:12px }
+.form legend { font-weight:600; padding:0; margin-bottom:8px }
+.trio { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:12px }
+.trio label, .row label { display:grid; gap:4px; font-size:14px; font-weight:600; min-width:0 }
+.form :is(input:not([type=checkbox]),select) { width:100%; box-sizing:border-box; font-weight:400 }
+.row { display:grid; grid-template-columns:28px 1fr 1fr; gap:12px; align-items:end }
+.row > span { min-height:44px; display:grid; place-items:center; font-weight:600 }
+.tick { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; align-items:start }
+.bills { list-style:none; margin:0; padding:0 }
+.bills a { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; padding:12px; border-radius:12px; color:inherit; text-decoration:none; border-bottom:1px solid var(--grid) }
+.bills a:hover { background:var(--hover) }

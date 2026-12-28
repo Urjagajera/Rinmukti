@@ -25,7 +25,7 @@ import {
   buyerCredit, setCreditLimit,
   attachProof, disputeDesk, proofKinds, readProof, reviewDispute,
   whatsappDesk, whatsappTurn,
-  getOrderCash, getPlanCash, listPlans, NO_PROMISES, promiseHistory, reviewPlan,
+  getOrderCash, getPlanCash, listPlans, NO_PROMISES, promiseHistory, reviewPlan, billsForPlan, cancelPlan, offerPlan, planDates, stepState, MAX_INSTALLMENTS,
   scheduleVoice, finishVoice, voiceDesk, dispatchVoice,
   addOutgoing,
   completeOwnerTask,
@@ -528,7 +528,25 @@ export function registerOwnerRoutes(
   o.get("/api/owner/installments", async c => {
     const { sellerId } = c.get("owner");
     const [plans, promises] = await Promise.all([listPlans(db, sellerId), promiseHistory(db, sellerId, today())]);
-    return c.json(plans.map((p) => (p.status === "pending" ? { ...p, promises: promises.get(p.buyer) ?? NO_PROMISES } : p)));
+    return c.json(plans.map((p) => ({
+      ...p, schedule: p.schedule.map((s) => ({ ...s, state: stepState(p.status, s, today()) })),
+      ...(p.status === "pending" && p.proposedBy === "buyer" ? { promises: promises.get(p.buyer) ?? NO_PROMISES } : {}),
+    })));
+  });
+  o.get("/api/owner/installments/bills", async (c) => {
+    const q = z.object({ q: z.string().trim().max(80).default(""), id: idParam.optional() }).parse(c.req.query());
+    return c.json(await billsForPlan(db, c.get("owner").sellerId, q.q, q.id));
+  });
+  o.post("/api/owner/installments", async (c) => {
+    const body = z.object({
+      invoice: z.number().int().positive(), agreed: z.boolean(),
+      dates: z.array(z.string().max(10)).max(MAX_INSTALLMENTS), amounts: z.array(z.string().trim().max(20)).max(MAX_INSTALLMENTS),
+    }).strict().parse(await c.req.json());
+    return c.json(await offerPlan(db, c.get("owner").sellerId, { ...body, amounts: body.amounts.map((a) => a.replace(/[₹,\s]/g, "")) }, now(), actor(c.get("owner"))));
+  });
+  o.post("/api/owner/installments/:id/cancel", async (c) => {
+    await cancelPlan(db, c.get("owner").sellerId, idParam.parse(c.req.param("id")), now(), actor(c.get("owner")));
+    return c.json({ ok: true });
   });
   /** What a requested plan does to the owner's cash. Needs both rights: to decide on plans, and to see cash. */
   o.get("/api/owner/installments/:id/cash", async (c) => {
@@ -643,7 +661,7 @@ export function registerOwnerRoutes(
     const first = `${month}-01`;
     const next = addDays(first, 31).slice(0, 7);
     const last = addDays(`${next}-01`, -1);
-    return c.json({ today: today(), month, first, last, items: await getAgenda(db, c.get("owner").sellerId, today(), first, last) });
+    return c.json({ today: today(), month, first, last, items: await getAgenda(db, c.get("owner").sellerId, today(), first, last), plans: await planDates(db, c.get("owner").sellerId, today(), first, last) });
   });
 
   o.get("/api/owner/me", (c) => {

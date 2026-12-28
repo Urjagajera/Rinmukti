@@ -55,7 +55,7 @@ export async function contactAdvice(db: Db, sellerId: number, now: Date, codes: 
                     and not exists (select 1 from invoice_reminders t join invoices x on x.id = t.invoice_id
                                      where x.buyer_id = b.id and t.owner_done_at > v.attempted_at)
                  union all
-                 select 'plan', p.requested_at from installment_plans p where p.buyer_id = b.id and p.status = 'pending'
+                 select 'plan', p.requested_at from installment_plans p where p.buyer_id = b.id and p.status = 'pending' and p.proposed_by = 'buyer'
                ) r where r.at > $4::timestamptz - interval '${replyDays} days' and r.at <= $4 order by r.at desc limit 1) as reply,
               coalesce((select json_agg(c order by c.at desc) from (${RECENT_CONTACTS}) c where c.buyer_id = b.id and c.at > $5 and c.at <= $4), '[]') as recent,
               coalesce((select json_agg(h) from (

@@ -19,7 +19,7 @@ export async function getPlanCash(db: Db, sellerId: number, planId: number, toda
               (i.status in ('open', 'part_paid') and i.buyer_id = p.buyer_id and i.amount_paid * 100 = p.base_paid
                 and (i.amount - i.amount_paid) * 100 = p.total_paise) as same
          from installment_plans p join invoices i on i.id = p.invoice_id join buyers b on b.id = i.buyer_id
-        where i.seller_id = $1 and p.id = $2 and p.status = 'pending'`, [sellerId, planId])).rows[0];
+        where i.seller_id = $1 and p.id = $2 and p.status = 'pending' and p.proposed_by = 'buyer'`, [sellerId, planId])).rows[0];
     if (!p) throw new RuleError("This request is unavailable or already reviewed.");
     // The same test as approval: a plan that could not be approved is not worth comparing.
     if (!p.same || p.schedule[0]!.date < today) return { ready: false, reason: "changed" };
