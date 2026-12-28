@@ -1875,6 +1875,8 @@ const ROWS = [
   ["Show older", "पुराने दिखाएँ", "જૂના બતાવો"],
   ["Download CSV", "CSV डाउनलोड करें", "CSV ડાઉનલોડ કરો"],
   ["Loading…", "लोड हो रहा है…", "લોડ થાય છે…"],
+  // M82: unknown actor
+  ["Not known", "पता नहीं", "ખબર નથી"],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];

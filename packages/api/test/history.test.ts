@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { describeHistory, HISTORY_LINES, historyLine } from "@rinmukti/core";
+import { describeHistory, historyActor, HISTORY_LINES, historyLine } from "@rinmukti/core";
 import { appendAudit, fromPglite, ingestInvoiceCsv, migrate, mockGateway, setOwnerPin, upsertSeller, type Db } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import { createApp } from "../src";
@@ -67,7 +67,7 @@ it("downloads the same entries as a file", async () => {
   expect(r.headers.get("content-disposition")).toMatch(/change-history-2026-12-24\.csv/);
   const text = await r.text();
   expect(text.trim().split("\r\n")).toHaveLength(2);
-  expect(text).toContain("2026-12-20 23:59:00,Asha Rao,Bill corrected");
+  expect(text).toContain("2026-12-20 23:59:00,Team 7 Asha Rao,Bill corrected");
 });
 
 it("the menu numbers equal the ones on Today and the notifications page", async () => {
@@ -94,4 +94,16 @@ it("every kind of entry the code writes has a sentence in three languages", () =
     expect([action, /[\u0900-\u097F]/.test(hi), /[\u0A80-\u0AFF]/.test(gu)]).toEqual([action, true, true]);
     expect(describeHistory(action, {}, "en").text).not.toMatch(/undefined|NaN|\{/);
   }
+});
+
+it("a chosen name cannot pass for the owner or the system", async () => {
+  expect(historyActor("member:7 Owner")).toEqual({ kind: "member", name: "Owner", id: 7 });
+  for (const name of ["A\u2028B", "A\nB", " "]) expect(historyActor(`member:7 ${name}`).kind).toBe("member");
+  expect(historyActor("member:")).toEqual({ kind: "member", name: null, id: null });
+  expect(historyActor("someone").kind).toBe("unknown");
+  for (const a of ["system:plans", "scheduler", "operator:test-call", "demo"]) expect(historyActor(a).kind).toBe("system");
+  const add = async (name: string, phone: string) => (await app.request("/api/owner/team", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokens.ONE}` }, body: JSON.stringify({ name, phone, role: "VIEWER", pin: "482913" }) })).status;
+  expect(await add("Asha\u2028Rao", "9876500011")).toBe(400);
+  expect(await add("Asha\u202eRao", "9876500011")).toBe(400);
+  expect(await add("\u0915\u094d\u200d\u0937 Rao", "9876500012")).toBeLessThan(300);
 });

@@ -125,11 +125,15 @@ export function describeHistory(action: string, payload: Record<string, unknown>
   return { text, detail: changed.join(". ") || null };
 }
 
-export type HistoryActor = { kind: "owner" | "member" | "buyer" | "gateway" | "system"; name: string | null };
-/** Who did it, from the actor the log keeps. The database adds a buyer's name. */
+export type HistoryActor = { kind: "owner" | "member" | "buyer" | "gateway" | "system" | "unknown"; name: string | null; /** The team member's number: two people can share a name. */ id: number | null };
+/** Who did it, from the actor the log keeps. The prefix alone decides the kind, because people choose their own names. */
 export function historyActor(actor: string): HistoryActor {
-  const member = /^member:\d+ (.+)$/.exec(actor);
-  if (member) return { kind: "member", name: member[1]! };
-  const kind = /^(owner|buyer|gateway):/.exec(actor)?.[1] as "owner" | "buyer" | "gateway" | undefined;
-  return { kind: kind ?? (actor === "twilio" ? "gateway" : "system"), name: null };
+  const [, kind, rest] = /^([a-z]+)(?::([\s\S]*))?$/.exec(actor) ?? [];
+  if (kind === "member") {
+    const [, id, name] = /^(\d+)(?: ([\s\S]+))?$/.exec(rest ?? "") ?? [];
+    return { kind, name: name?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ") ?? null, id: id ? Number(id) : null };
+  }
+  if (kind === "owner" || kind === "buyer" || kind === "gateway") return { kind, name: null, id: null };
+  if (kind === "twilio") return { kind: "gateway", name: null, id: null };
+  return { kind: ["system", "scheduler", "operator", "demo"].includes(kind ?? "") ? "system" : "unknown", name: null, id: null };
 }

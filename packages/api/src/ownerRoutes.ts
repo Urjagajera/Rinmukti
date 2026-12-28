@@ -132,7 +132,8 @@ const asMember = (owner: OwnerProfile, m: Member): SignedIn => ({ ...owner, sess
 const teamRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]);
 
 const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/), phone: z.string().trim().max(20).optional() });
-const oneLine = (max: number) => z.string().trim().min(2).max(max).regex(/^[^\p{Cc}<>]+$/u);
+/** No line breaks or invisible characters, except the two joiners that Hindi and Gujarati spelling needs. */
+const oneLine = (max: number) => z.string().trim().min(2).max(max).regex(/^(?:[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|[\u200c\u200d])+$/u);
 const registerBody = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/),
   legalName: oneLine(120),

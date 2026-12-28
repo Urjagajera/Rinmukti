@@ -113,13 +113,13 @@ export function statementsCsv(all: Statements): string {
 
 // ponytail: the newest 10,000 entries in one file. The dates on the page reach older ones.
 export const HISTORY_CSV_ROWS = 10_000;
-const WHO = { owner: "Owner", member: "Team", buyer: "Buyer", gateway: "Payment or phone company", system: "Rinmukti" };
+const WHO = { owner: "Owner", member: "Team", buyer: "Buyer", gateway: "Payment or phone company", system: "Rinmukti", unknown: "Not known" };
 export function historyCsv(rows: HistoryRow[]): string {
   return "\ufeff" + Papa.unparse({
     fields: ["Time (IST)", "Who", "What happened", "Details", "Buyer code", "Buyer name", "Bill"],
     data: rows.map((r) => {
       const [who, { text, detail }] = [historyActor(r.actor), describeHistory(r.action, r.payload, "en")];
-      return [new Date(r.at).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }), who.name ?? WHO[who.kind], text, detail ?? "", r.buyerCode ?? "", r.buyerName ?? "", r.invoiceNumber ?? ""];
+      return [new Date(r.at).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }), [WHO[who.kind], who.id, who.name].filter(Boolean).join(" "), text, detail ?? "", r.buyerCode ?? "", r.buyerName ?? "", r.invoiceNumber ?? ""];
     }),
   }, { escapeFormulae: FORMULA, newline: "\r\n" });
 }

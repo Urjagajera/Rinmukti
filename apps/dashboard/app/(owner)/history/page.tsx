@@ -8,7 +8,7 @@ import { ownerGet } from "@/lib/ownerApi";
 const GROUP: Record<HistoryGroup, Key> = {
   bills: "Bills", payments: "Payments and promises", reminders: "Reminders and calls", agreements: "Installments and disputes", buyers: "Buyers", cash: "Cash", account: "Team, rules and account",
 };
-const WHO: Record<HistoryActor["kind"], Key> = { owner: "Owner", member: "Team", buyer: "Buyer", gateway: "Payment or phone company", system: "Rinmukti, automatic" };
+const WHO: Record<HistoryActor["kind"], Key> = { owner: "Owner", member: "Team", buyer: "Buyer", gateway: "Payment or phone company", system: "Rinmukti, automatic", unknown: "Not known" };
 interface Item {
   seq: number; at: string; who: HistoryActor; group: HistoryGroup; text: Record<Lang, { text: string; detail: string | null }>;
   buyerCode: string | null; buyerName: string | null; invoiceNumber: string | null;
@@ -54,7 +54,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <td data-label={t("When")} style={{ whiteSpace: "nowrap" }}>{ist(i.at, true, LOCALE[lang])}</td>
           <td data-label={t("What happened")}>{i.text[lang].text}{i.text[lang].detail && <div className="hint" style={{ overflowWrap: "anywhere" }}>{i.text[lang].detail}</div>}</td>
           <td data-label={t("Buyer and bill")}>{i.buyerCode ? <Link href={`/buyers/${encodeURIComponent(i.buyerCode)}`}>{i.buyerName}</Link> : "–"}{i.invoiceNumber && <div className="hint">{i.invoiceNumber}</div>}</td>
-          <td data-label={t("Who")}>{i.who.name ?? t(WHO[i.who.kind])}</td>
+          <td data-label={t("Who")}>{i.who.name && <div style={{ overflowWrap: "anywhere" }}>{i.who.name}</div>}<span className={i.who.name ? "hint" : undefined}>{t(WHO[i.who.kind])}{i.who.id !== null && ` ${i.who.id}`}</span></td>
         </tr>)}</tbody>
       </table></div>}
     {(more || before) && <p style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
