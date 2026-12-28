@@ -25,7 +25,9 @@ import {
 } from "@rinmukti/core";
 import { eligibleForVoice } from "./voice";
 import { batches } from "./batches";
+import { changeBuyer } from "./buyerDetails";
 import type { Db } from "./client";
+import { NotFoundError } from "./errors";
 import { outreachHeld } from "./hold";
 import { loadSellerSettings } from "./loadSettings";
 import { rulesApproved } from "./setup";
@@ -390,25 +392,20 @@ export async function setBuyerContactPreference(
   actor: string,
   at = new Date(),
 ): Promise<void> {
+  const { phone, email, language, ...choices } = pref;
   await db.transaction(async (tx) => {
+    const details = Object.fromEntries(Object.entries({ phone, email, language }).filter(([, v]) => v !== undefined));
+    if (Object.keys(details).length) await changeBuyer(tx, sellerId, buyerCode, details, actor, at);
+    if (choices.optedOut === undefined && choices.whatsappOptIn === undefined) return;
     const r = await tx.query<{ id: number }>(
       `update buyers set
          opted_out_at = case when $3::boolean is null then opted_out_at when $3 then coalesce(opted_out_at, $5) else null end,
-         whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in),
-         phone = coalesce($6::text, phone), preferred_language = coalesce($7::text, preferred_language),
-         email = coalesce($8::text, email), updated_at = now()
+         whatsapp_opt_in = coalesce($4::boolean, whatsapp_opt_in), updated_at = now()
        where seller_id = $1 and buyer_code = $2 returning id`,
-      [sellerId, buyerCode.toUpperCase(), pref.optedOut ?? null, pref.whatsappOptIn ?? null, at, pref.phone ?? null, pref.language ?? null, pref.email ?? null],
+      [sellerId, buyerCode.toUpperCase(), choices.optedOut ?? null, choices.whatsappOptIn ?? null, at],
     );
-    if (!r.rows[0]) throw new Error(`unknown buyer ${buyerCode}`);
-    await appendAudit(tx, {
-      actor,
-      action: "buyer.contact_preference",
-      entityType: "buyer",
-      entityId: Number(r.rows[0].id),
-      payload: { ...pref, ...(pref.phone ? { phone: "changed" } : {}), ...(pref.email ? { email: "changed" } : {}) }, // no contact details in the log
-      at,
-    });
+    if (!r.rows[0]) throw new NotFoundError("No such buyer");
+    await appendAudit(tx, { actor, action: "buyer.contact_preference", entityType: "buyer", entityId: Number(r.rows[0].id), payload: choices, at });
   });
 }
 

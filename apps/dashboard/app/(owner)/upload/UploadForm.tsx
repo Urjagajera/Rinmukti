@@ -88,6 +88,7 @@ export function UploadForm({ lang }: { lang: Lang }) {
           {t("Saved: {added} added, {updated} updated, {same} left as they were, {out} left out. Risk and reminders are up to date.",
             { added: done.invoicesCreated, updated: done.invoicesUpdated, same: done.skipped.length, out: done.rejected.length })}{" "}
           <Link href="/receivables">{t("See your bills")}</Link>
+          {done.buyerChanges > 0 && <p>{t("Some buyer details differ from what you have saved. Nothing was replaced.")} <Link href="/buyers">{t("Review {n}", { n: done.buyerChanges })}</Link></p>}
           <Problems lang={lang} list={[...done.rejected, ...done.skipped.filter((s) => !s.reason.startsWith("invoice already"))]} />
         </div>
       )}

@@ -61,7 +61,7 @@ export function TodayCash({ f, contacts, mayCollect, numbers }: { f: CashForecas
             {mayCollect && blocked === "no_consent" && <small>{t("No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under Buyers.")}</small>}
           </p>
           <div>
-            {mayCollect && (contact?.phone ? <a className="button" href={`tel:${contact.phone}`}>{t("Call {name}", { name: buyer.buyerName })}</a> : <Link className="button" href="/buyers">{t("Add a phone number for {name}", { name: buyer.buyerName })}</Link>)}
+            {mayCollect && (contact?.phone ? <a className="button" href={`tel:${contact.phone}`}>{t("Call {name}", { name: buyer.buyerName })}</a> : <Link className="button" href={`/buyers/${encodeURIComponent(buyer.buyerCode)}?edit=1`}>{t("Add a phone number for {name}", { name: buyer.buyerName })}</Link>)}
             {mayCollect && contact?.whatsapp && "url" in contact.whatsapp && <a className="button ghost" href={contact.whatsapp.url} target="_blank" rel="noreferrer">{t("Send on WhatsApp")}</a>}
             <Link className={mayCollect ? "button ghost" : "button"} href={`/buyers/${encodeURIComponent(buyer.buyerCode)}`}>{t("Open buyer")}</Link>
             <button type="button" className={`ghost ${css.clear}`} onClick={() => setPicked(null)}>{c("Choose someone else")}</button>

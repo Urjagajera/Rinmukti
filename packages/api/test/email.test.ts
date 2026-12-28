@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import {
-  canEmail, createInvoicePaymentLink, fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setBuyerContactPreference, setEmailReminders, setOwnerPin, simulateMockPayment, upsertSeller,
+  answerBuyerChange, listBuyerChanges, canEmail, createInvoicePaymentLink, fromPglite, ingestInvoiceCsv, memoryOutbox, migrate, mockGateway, runRemindersFor, setBuyerContactPreference, setEmailReminders, setOwnerPin, simulateMockPayment, upsertSeller,
   verifyAuditLog, type Db, type EmailSender,
 } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
@@ -218,7 +218,7 @@ it("never retries to an address the owner corrected, and retires a link a strang
   expect((await app.request(`/b/${first}`)).status).toBe(404);
 });
 
-it("retires the link when an import corrects the address, and the old email can still be stopped", async () => {
+it("retires the link when an address from an import is accepted, and the old email can still be stopped", async () => {
   await run();
   const stop = new URL(sent[0]!.body.headers["List-Unsubscribe"].slice(1, -1)).pathname;
   const buyer = async () => (await db.query<any>("select pay_token, opted_out_at from buyers where buyer_code = 'B1'")).rows[0];
@@ -228,6 +228,9 @@ A9,B1,Buyer B1,+919876543210,${email},en,Surat,2026-12-20,2027-02-01,500,0,`;
   await ingestInvoiceCsv(db, seller, "same.csv", file("mehta@buyer.in"), "2026-12-24");
   expect((await buyer()).pay_token).not.toBeNull();
   await ingestInvoiceCsv(db, seller, "new.csv", file("shah@buyer.in"), "2026-12-24");
+  expect((await buyer()).pay_token).not.toBeNull(); // the new address waits for the owner (M84)
+  const [change] = await listBuyerChanges(db, seller, "B1");
+  await answerBuyerChange(db, seller, change!.id, true, "shah@buyer.in", "owner:TAPI", AT);
   expect((await buyer()).pay_token).toBeNull();
 
   // The stranger who got the first email can stop it, without silencing the real buyer.

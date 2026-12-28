@@ -154,6 +154,8 @@ export interface ImportResult {
   skipped: Array<{ rowNumber: number; invoiceNumber: string; reason: string }>;
   rejected: Array<{ rowNumber: number; reason: string }>;
   scored: number;
+  /** Buyer details waiting for the owner, from this file and earlier ones. */
+  buyerChanges: number;
   duplicateOfBatchId: number | null;
 }
 

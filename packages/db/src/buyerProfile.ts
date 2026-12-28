@@ -21,10 +21,10 @@ const EVENTS_SHOWN = 100;
 
 export async function getBuyerProfile(db: Db, sellerId: number, code: string, today: string) {
   const buyer = (await db.query<{
-    id: number; code: string; name: string; contact: string | null; phone: string | null; email: string | null; city: string | null;
+    id: number; code: string; name: string; contact: string | null; phone: string | null; email: string | null; city: string | null; gstin: string | null;
     language: string; whatsappOptIn: boolean; optedOut: boolean; paidBills: number; since: string | null;
   }>(
-    `select b.id::int, b.buyer_code as code, b.name, b.contact_name as contact, b.phone, b.email, b.city,
+    `select b.id::int, b.buyer_code as code, b.name, b.contact_name as contact, b.phone, b.email, b.city, b.gstin,
             b.preferred_language as language, b.whatsapp_opt_in as "whatsappOptIn", b.opted_out_at is not null as "optedOut",
             (select count(*)::int from invoices i where i.buyer_id = b.id and i.status = 'paid') as "paidBills",
             (select min(i.invoice_date)::text from invoices i where i.buyer_id = b.id) as since

@@ -8,11 +8,14 @@ import { Icon, type SymbolName } from "@/components/Icon";
 import { inr } from "@/lib/format";
 import { mayI } from "@/lib/me";
 import { promiseNotes } from "@/lib/promiseWords";
+import { BuyerChanges } from "@/components/BuyerChanges";
+import { DetailsForm, type DetailsState } from "./DetailsForm";
 import { HistoryAccess, type MadeCode } from "./HistoryAccess";
 import { revalidatePath } from "next/cache";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, STATUS_LABEL } from "@/lib/ownerTypes";
 import type { BuyerProfile } from "../../../../../../packages/db/src/buyerProfile";
+import type { BuyerChange } from "../../../../../../packages/db/src/buyerDetails";
 import type { BuyerAccessRow } from "../../../../../../packages/db/src/buyerAccess";
 
 const EVENTS: Record<BuyerProfile["events"][number]["kind"], [string, SymbolName]> = {
@@ -27,11 +30,14 @@ const when = (at: string) =>
   new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
   (at.length > 10 ? `, ${at.slice(11)}` : "");
 
-async function saveEmail(code: string, fd: FormData) {
+const DETAILS = ["name", "contact", "phone", "email", "gstin", "city", "language"] as const;
+async function saveDetails(code: string, _: DetailsState, fd: FormData): Promise<DetailsState> {
   "use server";
-  const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/contact`, { email: String(fd.get("email") ?? "") });
+  const values = Object.fromEntries(DETAILS.map((f) => [f, String(fd.get(f) ?? "")]));
+  const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/details`, values);
+  if (!r.ok) return { error: r.message ?? "Not saved", values };
   revalidatePath("/", "layout");
-  redirect(`/buyers/${encodeURIComponent(code)}?email=${r.ok ? "saved" : "wrong"}`);
+  redirect(`/buyers/${encodeURIComponent(code)}?saved=1`);
 }
 
 async function makeCode(code: string): Promise<{ made?: MadeCode; error?: string }> {
@@ -47,12 +53,12 @@ async function endAccess(code: string, id: number): Promise<{ error?: string }> 
   return r.ok || r.status === 404 ? {} : { error: r.message ?? "Try again." }; // ended already is what they wanted
 }
 
-export default async function BuyerPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ email?: string }> }) {
+export default async function BuyerPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ saved?: string; edit?: string; answered?: string; error?: string }> }) {
   const { lang, t, say } = await getLabels();
-  const { email: saved } = await searchParams;
+  const sp = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
-  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null }>(`/api/owner/buyers/${code}`);
+  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
   const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
   const promised = p.bills.filter((i) => i.promisedOn);
@@ -69,22 +75,21 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
           </p>
         </div>
         <div className="quick">
-          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a> : <Link className="button ghost" href="/buyers">{t("Add phone")}</Link>}
+          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a> : <Only may="contacts"><Link className="button ghost" href={`/buyers/${encodeURIComponent(b.code)}?edit=1`}>{t("Add phone")}</Link></Only>}
           <Link className="button ghost" href={`/statements?buyer=${encodeURIComponent(b.code)}`}><Icon name="file"/>{t("Statement")}</Link>
           <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>{t("Add bill")}</Link></Only>
         </div>
       </div>
 
-      <Only may="contacts"><details className="contact" open={saved === "wrong"}>
-        <summary>{b.email ? t("Email: {email}", { email: b.email }) : t("No email address. Add one to send reminders by email.")}</summary>
-        <form action={saveEmail.bind(null, b.code)}>
-          <input type="email" name="email" required maxLength={200} defaultValue={b.email ?? ""} aria-label={t("Email address of {name}", { name: b.name })} />
-          <button className="ghost" type="submit">{t("Save")}</button>
-        </form>
+      {sp.saved && <div role="status" className="banner good">{t("Saved. Every page shows the new details.")}</div>}
+      {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
+      {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
+      <BuyerChanges changes={p.changes} back={`/buyers/${encodeURIComponent(b.code)}`}/>
+      <Only may="contacts"><details className="contact" open={sp.edit === "1"} key={sp.edit ?? ""}>
+        <summary><strong>{t("Edit details")}</strong> <span className="hint">{[b.email ?? t("No email address"), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(" · ")}</span></summary>
+        <DetailsForm initial={{ name: b.name, contact: b.contact, phone: b.phone, email: b.email, gstin: b.gstin, city: b.city, language: b.language }} save={saveDetails.bind(null, b.code)}/>
       </details></Only>
       {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
-      {saved === "saved" && <div role="status" className="banner good">{t("Email address saved.")}</div>}
-      {saved === "wrong" && <div role="alert" className="banner critical">{t("Enter a full email address, such as name@business.in.")}</div>}
 
       <dl className="facts">
         <div><dt>{t("Owed")}</dt><dd><b>{inr(p.outstanding)}</b><span>{t(p.bills.length === 1 ? "{n} unpaid bill" : "{n} unpaid bills", { n: p.bills.length })}</span></dd></div>

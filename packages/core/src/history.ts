@@ -52,6 +52,8 @@ export const HISTORY_LINES: Record<string, Line> = {
   "dispute.resolved": ["agreements", "Buyer's problem closed", "ख़रीदार की समस्या बंद हुई", "ખરીદદારની સમસ્યા બંધ થઈ"],
 
   "buyer.contact_preference": ["buyers", "Buyer's contact details or choices changed", "ख़रीदार की संपर्क जानकारी या पसंद बदली", "ખરીદદારની સંપર્ક વિગતો કે પસંદગી બદલાઈ"],
+  "buyer.details_changed": ["buyers", "Buyer's details changed", "ख़रीदार की जानकारी बदली", "ખરીદદારની વિગતો બદલાઈ"],
+  "buyer.details_kept": ["buyers", "Kept the buyer's details as they are here, although {source} differs", "{source} में अलग होने पर भी ख़रीदार की जानकारी यहाँ जैसी थी वैसी रखी गई", "{source} માં અલગ હોવા છતાં ખરીદદારની વિગતો અહીં જેવી હતી તેવી રાખી"],
   "buyer.credit_limit": ["buyers", "Credit limit changed from {before} to {after}", "उधार सीमा {before} से {after} हुई", "ઉધાર મર્યાદા {before} થી {after} થઈ"],
   "buyer_access.code": ["buyers", "Code created for the buyer to see their history", "ख़रीदार के लिए इतिहास देखने का कोड बना", "ખરીદદાર માટે ઇતિહાસ જોવાનો કોડ બન્યો"],
   "buyer_access.opened": ["buyers", "Buyer opened their history", "ख़रीदार ने अपना इतिहास खोला", "ખરીદદારે પોતાનો ઇતિહાસ ખોલ્યો"],
@@ -105,6 +107,13 @@ const FIELD: Record<string, readonly [string, string, string]> = {
   amount: ["Amount", "रकम", "રકમ"], invoiceDate: ["Bill date", "बिल की तारीख़", "બિલની તારીખ"], dueDate: ["Due date", "देय तिथि", "ચૂકવવાની તારીખ"],
 };
 
+/** A buyer's details by name. The log never has their values. */
+const DETAIL: Record<string, readonly [string, string, string]> = {
+  name: ["Name", "नाम", "નામ"], contact: ["Contact person", "संपर्क व्यक्ति", "સંપર્ક વ્યક્તિ"], phone: ["Phone", "फ़ोन", "ફોન"], email: ["Email", "ईमेल", "ઇમેઇલ"],
+  gstin: ["GSTIN", "GSTIN", "GSTIN"], city: ["City", "शहर", "શહેર"], language: ["Language", "भाषा", "ભાષા"],
+};
+const FROM = ["From {source}", "{source} से", "{source} માંથી"] as const;
+
 /** One entry as the owner reads it: what happened, and the reason or the old and new values when the log has them. */
 export function describeHistory(action: string, payload: Record<string, unknown>, lang: Lang): { text: string; detail: string | null } {
   const col = { en: 0, hi: 1, gu: 2 }[lang];
@@ -113,7 +122,7 @@ export function describeHistory(action: string, payload: Record<string, unknown>
     ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "?");
   const values: Record<string, string> = {
     action, amount: money(payload.amountPaise), before: money(payload.previousPaise), after: money(payload.limitPaise),
-    receipt: String(payload.receiptNo ?? "?"), file: String(payload.fileName ?? "?"), name: String(payload.name ?? "?"), account: String(payload.account ?? "?"),
+    source: String(payload.source ?? "?"), receipt: String(payload.receiptNo ?? "?"), file: String(payload.fileName ?? "?"), name: String(payload.name ?? "?"), account: String(payload.account ?? "?"),
     created: String(payload.invoicesCreated ?? 0), updated: String(payload.invoicesUpdated ?? 0), rejected: String(payload.rejected ?? 0),
     date: date(payload.promisedOn ?? payload.missed), n: String(Array.isArray(payload.schedule) ? payload.schedule.length : "?"),
   };
@@ -122,6 +131,10 @@ export function describeHistory(action: string, payload: Record<string, unknown>
   const show = (k: string, v: unknown) => (k === "amount" ? money(Math.round(Number(v) * 100)) : date(v));
   const changed = action === "invoice.corrected" && before && after
     ? Object.keys(FIELD).filter((k) => before[k] !== after[k]).map((k) => `${FIELD[k]![col]}: ${show(k, before[k])} → ${show(k, after[k])}`) : [];
+  if (action.startsWith("buyer.details_") && Array.isArray(payload.fields)) {
+    changed.push(payload.fields.map((f) => DETAIL[String(f)]?.[col] ?? "?").join(", "));
+    if (action === "buyer.details_changed" && payload.source) changed.push(FROM[col]!.replace("{source}", () => values.source ?? "?"));
+  }
   // What a person typed. A web address in it could open something, so it is left out.
   const typed = action.startsWith("voice_") || action === "buyer.contact_preference" ? null : payload.reason ?? payload.note ?? payload.response;
   if (typeof typed === "string" && typed.trim()) changed.push(typed.replace(/https?:\/\/\S+/g, "[link removed]"));

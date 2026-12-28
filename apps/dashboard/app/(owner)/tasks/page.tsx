@@ -54,7 +54,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </h2>
                     <p className="sub">
                       {task.invoiceNumber} · {t("Due {date}", { date: day(task.dueDate, lang) })} · {t("phone")}{" "}
-                      <a href={task.buyerPhone ? `tel:${task.buyerPhone}` : "/buyers"} style={{ whiteSpace: "nowrap" }}>
+                      <a href={task.buyerPhone ? `tel:${task.buyerPhone}` : `/buyers/${encodeURIComponent(task.buyerCode)}?edit=1`} style={{ whiteSpace: "nowrap" }}>
                         {task.buyerPhone ?? t("not saved, add it")}
                       </a>{" "}
                       · <Link href={`/receivables?buyer=${encodeURIComponent(task.buyerCode)}`}>{t("all their invoices")}</Link>

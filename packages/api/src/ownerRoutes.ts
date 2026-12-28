@@ -15,7 +15,7 @@ import type { Context, Hono } from "hono";
 import { decodeJwt, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, GSTIN, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -107,7 +107,7 @@ import {
   undoPayment,
   previewStatement,
   recordStatement,
-  setBuyerContactPreference,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, type BuyerDetails,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -165,6 +165,16 @@ const contactBody = z
   .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(),
     email: z.string().trim().max(200).regex(EMAIL_ADDRESS).optional(), language: z.enum(LANGUAGES).optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
+const emptyOr = <T extends z.ZodType>(schema: T) => z.union([z.string().trim().length(0), schema]);
+/** All the details of one buyer. An empty one is cleared; the name and the language always have a value. */
+const detailsBody = z.object({
+  name: oneLine(200), contact: emptyOr(oneLine(120)), phone: z.string().trim().max(40), email: emptyOr(z.string().trim().max(200).regex(EMAIL_ADDRESS)),
+  gstin: emptyOr(z.string().trim().toUpperCase().regex(GSTIN)), city: emptyOr(oneLine(60)), language: z.enum(LANGUAGES),
+}).partial().strict();
+const DETAIL_ERROR: Record<string, string> = {
+  name: "Enter the buyer's name.", contact: "Check the contact person's name.", email: "Enter a full email address, such as name@business.in.",
+  gstin: "Enter the 15-character GSTIN, or leave it empty.", city: "Check the city.",
+};
 /** Typed as people write it, such as 1,25,000 or ₹ 500. */
 const amountText = z.string().max(40).transform((s, ctx) => {
   const n = parseLooseAmount(s);
@@ -774,9 +784,9 @@ export function registerOwnerRoutes(
   o.get("/api/owner/overview", async (c) => c.json({ ...await getOwnerOverview(db, c.get("owner").sellerId, today()), service: await ownerNotices(db), records: await dataNotices(db, c.get("owner").sellerId) }));
 
   o.get("/api/owner/menu", async (c) => {
-    const { sellerId, memberId } = c.get("owner");
-    const [work, notices] = await Promise.all([openWork(db, sellerId), getNotices(db, sellerId, today(), memberId)]);
-    return c.json({ calls: work.openTasks, disputes: work.openDisputes, unread: notices.unread });
+    const { sellerId, memberId, role } = c.get("owner");
+    const [work, notices, changes] = await Promise.all([openWork(db, sellerId), getNotices(db, sellerId, today(), memberId), can(role, "approve") ? listBuyerChanges(db, sellerId) : []]);
+    return c.json({ calls: work.openTasks, disputes: work.openDisputes, unread: notices.unread, buyerChanges: changes.length });
   });
 
   const history = (c: Context<Env>, limit: number) => getHistory(db, c.get("owner").sellerId, { ...historyQ.parse(c.req.query()), limit });
@@ -819,12 +829,37 @@ export function registerOwnerRoutes(
     return c.json({ ok: true });
   });
 
-  o.get("/api/owner/buyers", async (c) => c.json({ buyers: await getOwnerBuyers(db, c.get("owner").sellerId, today()) }));
+  o.get("/api/owner/buyers", async (c) => {
+    const { sellerId } = c.get("owner");
+    const [buyers, changes] = await Promise.all([getOwnerBuyers(db, sellerId, today()), listBuyerChanges(db, sellerId)]);
+    return c.json({ buyers, changes });
+  });
 
   o.get("/api/owner/buyers/:code", async (c) => {
     c.header("Cache-Control", "private, no-store");
-    const profile = await getBuyerProfile(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), today());
-    return c.json(can(c.get("owner").role, "creditRead") ? profile : { ...profile, credit: null });
+    const { sellerId, role } = c.get("owner"), code = buyerCode.parse(c.req.param("code"));
+    const [profile, changes] = await Promise.all([getBuyerProfile(db, sellerId, code, today()), listBuyerChanges(db, sellerId, code)]);
+    return c.json({ ...profile, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
+  });
+
+  // M84: one form for a buyer's details, and the owner's answer to details that came from a file or the books.
+  o.post("/api/owner/buyers/:code/details", bodyLimit({ maxSize: 8192 }), async (c) => {
+    const me = c.get("owner");
+    const body = detailsBody.safeParse(await c.req.json());
+    if (!body.success) {
+      const message = DETAIL_ERROR[String(body.error.issues[0]?.path[0])];
+      if (!message) throw body.error;
+      return c.json({ error: "invalid", message }, 400);
+    }
+    const phone = body.data.phone && parseLoosePhone(body.data.phone);
+    if (phone === null) return c.json({ error: "invalid", message: "Enter a 10-digit phone number, or leave it empty." }, 400);
+    return c.json({ changed: await setBuyerDetails(db, me.sellerId, buyerCode.parse(c.req.param("code")), { ...body.data, ...(phone === undefined ? {} : { phone }) } as Partial<BuyerDetails>, actor(me), now()) });
+  });
+  o.post("/api/owner/buyer-changes/:id", async (c) => {
+    const me = c.get("owner");
+    const body = z.object({ use: z.boolean(), value: z.string().min(1).max(500) }).strict().parse(await c.req.json());
+    await answerBuyerChange(db, me.sellerId, idParam.parse(c.req.param("id")), body.use, body.value, actor(me), now());
+    return c.json({ ok: true });
   });
 
   /** Codes that let a buyer see their own history (M59). The code is in this answer and nowhere else. */
@@ -849,12 +884,7 @@ export function registerOwnerRoutes(
       if (!phone) return c.json({ error: "invalid_phone", message: "Enter a 10-digit phone number." }, 400);
       body.phone = phone;
     }
-    try {
-      await setBuyerContactPreference(db, me.sellerId, buyerCode.parse(c.req.param("code")), body, actor(me), now());
-    } catch (e) {
-      if (e instanceof Error && e.message.startsWith("unknown buyer")) return c.json({ error: "not_found", message: e.message }, 404);
-      throw e;
-    }
+    await setBuyerContactPreference(db, me.sellerId, buyerCode.parse(c.req.param("code")), body, actor(me), now());
     return c.json({ ok: true });
   });
 
@@ -1066,7 +1096,7 @@ export function registerOwnerRoutes(
       const file = { name: f.body.fileName, sha256: createHash("sha256").update(f.buf).digest("hex") };
       const result = await importInvoices(db, me.sellerId, file, f.parsed, today(), actor(me));
       await saveImportLayout(db, me.sellerId, f.headers, f.mapping, f.options);
-      return c.json(result);
+      return c.json({ ...result, buyerChanges: (await listBuyerChanges(db, me.sellerId)).length });
     } catch (e) {
       if (e instanceof RuleError) return c.json({ error: "bad_file", message: e.message }, 400);
       throw e;

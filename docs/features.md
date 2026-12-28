@@ -1064,3 +1064,19 @@ The sentences are `packages/core/src/history.ts`, the query `packages/db/src/his
 **Known limits.** A plan covers one bill. To change the dates of a running plan, cancel it and add a new one. Cash is compared before an answer for a buyer's request of two payments only (M73). A native speaker has not checked the Hindi and Gujarati.
 
 The rules are `packages/db/src/installments.ts`, migration `20261231000025_m83_installments.sql`. Run `npm test -- ownerPlans installments`.
+
+## M84 One place for a buyer's details, and changes you approve
+
+**Edit a buyer.** Open the buyer and press **Edit details**: name, contact person, phone, email, GSTIN, city and the language for reminders. Every page, statement and the next reminder read the same record. Owners, accountants and collections staff can edit. Change history says which details changed and who did it, never the values.
+
+**Nothing is replaced silently.** When a file or your accounting software brings a different detail, what you saved stays. The new one waits under **Changes to review** on the Buyers page and on the buyer, with where it came from. The owner presses **Use new** or **Keep saved**. The menu shows how many wait.
+
+- A detail that was empty is filled in at once.
+- The same name written differently, such as "M/s. OM TEXTILES", is not a change.
+- A value you already answered, or had before, is not asked about again.
+- After a rename, files and books that still use the old name find the same buyer.
+- A buyer renamed in Zoho Books keeps one entry here, and the new name waits for you.
+
+**Known limits.** Zoho Books and Tally give bills with the buyer's name only, so phone, email and GSTIN changes come from files. Tally has no fixed number for a bill, so a buyer renamed there is treated as a new one. Each change is answered one at a time. A native speaker has not checked the Hindi and Gujarati.
+
+The rules are `packages/db/src/buyerDetails.ts`, migration `20261231000026_m84_buyer_changes.sql`. Run `npm test -- buyerDetails books`.

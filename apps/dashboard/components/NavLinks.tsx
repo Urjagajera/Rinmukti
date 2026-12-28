@@ -33,9 +33,9 @@ const account: [string,Key,SymbolName] = ["/account", "Account and devices", "ph
 const inside: (typeof settings)[] = [["/settings/books", "Your books", "bill"], ["/settings/usage", "Plan and usage", "settings"]];
 const pages = [...groups.flatMap(([, entries]) => entries), team, settings, account, ...inside];
 
-export function Navigation({ company, owner, code, theme, calls, disputes, unread, lang, hidden, children }: {
+export function Navigation({ company, owner, code, theme, calls, disputes, unread, buyerChanges, lang, hidden, children }: {
   company: string; owner: string; code: string; theme: "light" | "dark";
-  calls: number; disputes: number; unread: number; lang: Lang; /** Pages this person's role does not include. */ hidden: string[]; children: React.ReactNode;
+  calls: number; disputes: number; unread: number; buyerChanges: number; lang: Lang; /** Pages this person's role does not include. */ hidden: string[]; children: React.ReactNode;
 }) {
   const t = translator(lang);
   const path = usePathname();
@@ -62,7 +62,7 @@ export function Navigation({ company, owner, code, theme, calls, disputes, unrea
     }, 200);
     return () => { clearTimeout(timer); abort.abort(); };
   }, [q]);
-  const counts: Record<string, number> = { "/tasks": calls, "/disputes": disputes, "/notifications": unread };
+  const counts: Record<string, number> = { "/tasks": calls, "/buyers": buyerChanges, "/disputes": disputes, "/notifications": unread };
   function close() {
     drawer.current?.close();
     finder.current?.close();

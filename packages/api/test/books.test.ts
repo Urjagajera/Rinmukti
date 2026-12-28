@@ -256,3 +256,27 @@ it("practice books work for the demo business and remind nobody by themselves", 
   expect(await n("reminder_messages")).toBe(0);
   await runScheduledReminders(db, clock, memoryOutbox(), "http://test");
 });
+
+it("a buyer renamed in the books keeps the name here until the owner answers, and gets no second entry", async () => {
+  await started();
+  const buyers = () => n(`buyers where seller_id = ${ids.TAPI}`), before = await buyers();
+  const changes = async () => (await call("/buyers")).body.changes as Array<{ id: number; field: string; saved: string; value: string; source: string }>;
+  books = [bill(1, { customer_name: "Buyer One LLP" }), books[1]!, books[2]!];
+  await later();
+  expect(await changes()).toMatchObject([{ field: "name", saved: "Buyer 1", value: "Buyer One LLP", source: "Zoho Books" }]);
+  expect((await view()).latest.differences).toEqual([]);
+  // A new bill under the new name is the same buyer's.
+  books = [...books, bill(8, { customer_id: "c1", customer_name: "Buyer One LLP" })];
+  await later();
+  expect(await buyers()).toBe(before);
+  const [c] = await changes();
+  await call(`/buyer-changes/${c!.id}`, { use: true, value: c!.value });
+  await later();
+  expect(await changes()).toEqual([]);
+  expect((await call("/search?q=INV8")).body.bills[0].buyerName).toBe("Buyer One LLP");
+  // One bill moved to somebody new, while the buyer is still in the books, is not a rename.
+  books = [bill(1, { customer_id: "c9", customer_name: "Somebody Else" }), ...books.slice(1)];
+  await later();
+  expect(await changes()).toEqual([]);
+  expect((await view()).latest.differences.map((d: any) => d.kind)).toEqual(["buyer"]);
+});

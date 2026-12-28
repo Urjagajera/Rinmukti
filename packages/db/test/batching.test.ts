@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { addDays, INVOICE_COLUMNS, planReminders, type RiskBand } from "@rinmukti/core";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import {
-  dispatchReminders, fromPglite, ingestInvoiceCsv, loadSellerSettings, memoryOutbox, migrate, planInvoiceReminders,
+  dispatchReminders, fromPglite, ingestInvoiceCsv, listBuyerChanges, loadSellerSettings, memoryOutbox, migrate, planInvoiceReminders,
   saveSellerSettings, scoreOpenInvoices, upsertSeller, type Db,
 } from "../src";
 
@@ -125,7 +125,9 @@ describe("importing many bills at a time", () => {
     const saved = { name: "Buyer Uno", contact_name: "Asha", phone: "+910000000001", email: "one@example.com", city: "Pune", preferred_language: "hi" };
     expect(await buyer()).toEqual([saved]);
     await ingestInvoiceCsv(db, seller, "b.csv", csv([row("N4", { buyer_phone: "+910000000002", buyer_language: "hi" })]), TODAY);
-    expect(await buyer()).toEqual([{ ...saved, name: "Buyer 1", phone: "+910000000002" }]);
+    // M84: a later file never replaces what is saved. It waits for the owner.
+    expect(await buyer()).toEqual([saved]);
+    expect((await listBuyerChanges(db, seller)).map((c) => [c.field, c.saved, c.value, c.source])).toEqual([["name", "Buyer Uno", "Buyer 1", "b.csv"], ["phone", "+910000000001", "+910000000002", "b.csv"]]);
   });
 });
 

@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { buyerNameKey, parseTable, type ImportField } from "@rinmukti/core";
 import { appendAudit } from "./audit";
+import { otherNames } from "./buyerDetails";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { importInvoices } from "./invoiceImport";
@@ -59,8 +60,11 @@ export async function createBill(db: Db, sellerId: number, bill: NewBill, submis
   const before = await saved();
   if (before) return before;
   if (bill.newBuyer) {
+    const other = await otherNames(db, sellerId);
     // The same firm typed again must not become a second buyer, and must not be merged without the owner knowing.
-    const same = known.find((b) => buyerNameKey(b.name) === buyerNameKey(buyer.name));
+    const key = buyerNameKey(buyer.name);
+    const same = known.find((b) => buyerNameKey(b.name) === key)
+      ?? known.find((b) => other.some((o) => o.code === b.code && buyerNameKey(o.name) === key));
     if (same) throw new RuleError(`You already have ${same.name} (${same.code}). Choose them from the list.`);
   }
   try {

@@ -2,21 +2,20 @@ import { Only } from "@/components/Only";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { BuyerChanges } from "@/components/BuyerChanges";
 import { BandStatus, day } from "@/components/owner";
 import { inr } from "@/lib/format";
 import { getLabels } from "@/lib/lang";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, type BuyerRow } from "@/lib/ownerTypes";
+import type { BuyerChange } from "../../../../../packages/db/src/buyerDetails";
 
 async function setContact(formData: FormData) {
   "use server";
   const code = String(formData.get("code") ?? "");
   const field = String(formData.get("field"));
   const value = formData.get("value") === "true";
-  const body =
-    field === "phone" ? { phone: String(formData.get("phone") ?? "") }
-    : field === "optedOut" ? { optedOut: value }
-    : { whatsappOptIn: value };
+  const body = field === "optedOut" ? { optedOut: value } : { whatsappOptIn: value };
   const r = await ownerPost(`/api/owner/buyers/${encodeURIComponent(code)}/contact`, body);
   revalidatePath("/buyers");
   redirect(r.ok ? `/buyers?saved=${encodeURIComponent(code)}` : `/buyers?error=${encodeURIComponent(r.message ?? "Not saved")}`);
@@ -35,10 +34,10 @@ function Toggle({ code, field, on, onLabel, offLabel }: { code: string; field: s
   );
 }
 
-export default async function BuyersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function BuyersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; answered?: string }> }) {
   const sp = await searchParams;
   const { lang, t } = await getLabels();
-  const { buyers } = await ownerGet<{ buyers: BuyerRow[] }>("/api/owner/buyers");
+  const { buyers, changes } = await ownerGet<{ buyers: BuyerRow[]; changes: BuyerChange[] }>("/api/owner/buyers");
   return (
     <>
       <div className="topbar">
@@ -48,8 +47,10 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
         </div>
         <Only may="creditRead"><Link className="button" href="/credit">{t("Review buyer credit")}</Link></Only>
       </div>
-      {sp.saved && <div className="banner good">{t("{code}: saved. The change is in the audit log.", { code: sp.saved })}</div>}
+      {sp.saved && <div className="banner good">{t("{code}: saved. The change is in Change history.", { code: sp.saved })}</div>}
       {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
+      {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
+      <BuyerChanges changes={changes} back="/buyers" named/>
       <Only may="contacts" locked><div className="sheet records buyers">
         <table>
           <thead>
@@ -73,18 +74,7 @@ export default async function BuyersPage({ searchParams }: { searchParams: Promi
                     {b.buyerCode} · {b.city ? `${b.city} · ` : ""}{LANG_LABEL[b.language] ?? b.language}
                   </div>
                   <Only may="creditRead"><Link className="hint" href={`/credit?buyer=${encodeURIComponent(b.buyerCode)}`}>{t("Check credit")} →</Link></Only>
-                  <details open={!b.phone}>
-                    <summary className="hint">{b.phone ?? t("No phone: reminders are waiting")}</summary>
-                    <form action={setContact} style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                      <input type="hidden" name="code" value={b.buyerCode} />
-                      <input type="hidden" name="field" value="phone" />
-                      <input
-                        name="phone" type="tel" required maxLength={20} defaultValue={b.phone ?? ""} placeholder={t("10-digit number")}
-                        aria-label={t("Phone number of {name}", { name: b.name })} style={{ width: 150, padding: "4px 8px" }}
-                      />
-                      <button type="submit" className="ghost" style={{ padding: "3px 10px", fontSize: 14 }}>{t("Save")}</button>
-                    </form>
-                  </details>
+                  <div className="hint">{b.phone ?? t("No phone: reminders are waiting")} · <Link href={`/buyers/${encodeURIComponent(b.buyerCode)}?edit=1`} aria-label={t("Edit the details of {name}", { name: b.name })}>{b.phone ? t("Edit details") : t("Add phone")}</Link></div>
                 </td>
                 <td data-label={t("Owed")} className="num">
                   {inr(b.outstanding)}

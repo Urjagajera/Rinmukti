@@ -33,6 +33,12 @@ export function dayText(iso: string, lang: Lang = "en") {
 const months = (text: string, lang: Lang) => text.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)t?\b/g, (_, d: string, m: string) => `${d} ${MONTH_NAMES[lang][MONTHS.indexOf(m)]}`);
 
 export const MESSAGES: ReadonlyArray<Row> = [
+  // Buyer details (buyerDetails.ts, ownerRoutes.ts)
+  ["Enter the buyer's name.", "ख़रीदार का नाम भरें।", "ખરીદદારનું નામ લખો."],
+  ["Another buyer already has this name. Add the city or branch to tell them apart.", "इस नाम का एक ख़रीदार पहले से है। पहचान के लिए शहर या शाखा जोड़ें।", "આ નામનો એક ખરીદદાર પહેલેથી છે. ઓળખવા માટે શહેર કે શાખા ઉમેરો."],
+  ["Check the contact person's name.", "संपर्क व्यक्ति का नाम जाँचें।", "સંપર્ક વ્યક્તિનું નામ તપાસો."],
+  ["Enter the 15-character GSTIN, or leave it empty.", "15 अक्षरों का GSTIN भरें, या खाली छोड़ दें।", "15 અક્ષરનો GSTIN લખો, અથવા ખાલી રાખો."],
+  ["Check the city.", "शहर का नाम जाँचें।", "શહેરનું નામ તપાસો."],
   // Why a bill may be late (invoices.ts)
   ["Pays {n} days late on average", "औसतन {n} दिन देर से चुकाते हैं", "સરેરાશ {n} દિવસ મોડું ચૂકવે છે"],
   ["{n} of last {m} invoices paid late", "पिछले {m} में से {n} बिल देर से चुकाए", "છેલ્લાં {m} માંથી {n} બિલ મોડાં ચૂકવ્યાં"],

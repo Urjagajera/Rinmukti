@@ -8,6 +8,7 @@ import {
   bookNumber, compareBill, istDate, parseBooks, type BookBill, type BookVerdict, type ParsedTable, type SavedBill,
 } from "@rinmukti/core";
 import { appendAudit } from "./audit";
+import { holdRenames } from "./buyerDetails";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
 import { importInvoices, resolveBuyers, type ResolvedRow } from "./invoiceImport";
@@ -135,6 +136,8 @@ interface Compared {
   differences: BookDifference[];
   rejected: Array<{ number: string; buyerName: string; reason: string }>;
   owedInBooks: number;
+  /** Buyers the books call something new, seen on bills already linked to them. */
+  renames: Array<{ code: string; name: string }>;
 }
 
 type Saved = SavedBill & { id: number; number: string; buyerName: string; acceptance: string; agreed: string | null };
@@ -143,7 +146,7 @@ async function compare(db: Db, c: BookConnection): Promise<Compared> {
   const bills = c.snapshot ?? [];
   const { creditDays, language } = (await loadSellerSettings(db, c.sellerId)).billing;
   const parsed = parseBooks(bills, { ...(creditDays !== null ? { creditDays } : {}), ...(language ? { language } : {}) });
-  const { rows, rejected } = await resolveBuyers(db, c.sellerId, parsed);
+  const { rows, rejected, byCode } = await resolveBuyers(db, c.sellerId, parsed);
   const saved = new Map((await db.query<Saved>(
     `select i.id::int, i.invoice_number as number, b.buyer_code as "buyerCode", b.name as "buyerName", i.invoice_date::text as date, i.due_date::text as due,
             i.acceptance_date::text as acceptance, i.agreed_due_date::text as agreed, (i.amount * 100)::float8 as amount, (i.amount_paid * 100)::float8 as paid, i.status::text as status,
@@ -153,7 +156,7 @@ async function compare(db: Db, c: BookConnection): Promise<Compared> {
     "select source_id as id, invoice_number as number, kept from book_bills where connection_id = $1", [c.id])).rows.map((k) => [k.id, k]));
 
   const out: Compared = {
-    parsed, safe: [], fresh: 0, paid: 0, same: 0, differences: [], owedInBooks: 0,
+    parsed, safe: [], fresh: 0, paid: 0, same: 0, differences: [], owedInBooks: 0, renames: [],
     rejected: rejected.map((r) => { const b = bills[r.rowNumber - 2]; return { number: b?.number ?? "", buyerName: b?.buyer ?? "", reason: r.reason }; }),
   };
   const differ = (kind: BookDifference["kind"], sourceId: string, s: Saved, r: ResolvedRow | null) => {
@@ -167,6 +170,20 @@ async function compare(db: Db, c: BookConnection): Promise<Compared> {
       can: kind === "details" && open && !(r!.pendingOnly && r!.amount * 100 > s.amount) ? "use-books" : kind === "missing" && open ? "mark-paid" : null,
     });
   };
+
+  // A name nobody here has, on bills that all belong to one buyer whose saved name is gone from the books: that buyer was renamed.
+  const inBooks = new Set(rows.map((r) => r.buyer_code));
+  const owners = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const s = saved.get(known.get(bills[r.rowNumber - 2]!.id)?.number ?? "");
+    if (s && !byCode.has(r.buyer_code) && !inBooks.has(s.buyerCode)) owners.set(r.buyer_code, (owners.get(r.buyer_code) ?? new Set()).add(s.buyerCode));
+  }
+  for (const r of rows) {
+    const codes = [...(owners.get(r.buyer_code) ?? [])];
+    if (codes.length !== 1) continue;
+    r.buyer_code = codes[0]!;
+    if (!out.renames.some((x) => x.code === r.buyer_code)) out.renames.push({ code: r.buyer_code, name: r.buyer_name });
+  }
 
   for (const r of rows) {
     const bill = bills[r.rowNumber - 2]!;
@@ -231,6 +248,7 @@ export async function saveBooks(db: Db, c: Pick<BookConnection, "id" | "secret">
 async function take(db: Db, c: BookConnection, actor: string, at: Date): Promise<BooksResult> {
   const x = await compare(db, c);
   let added = 0, updated = 0;
+  await holdRenames(db, c.sellerId, x.renames, BOOK_NAMES[c.source]);
   if (x.safe.length) {
     const sha256 = createHash("sha256").update(JSON.stringify([c.source, x.safe])).digest("hex");
     const r = await importInvoices(db, c.sellerId, { name: BOOK_NAMES[c.source], sha256 }, { ...x.parsed, rows: x.safe, rejected: [], totalRows: x.safe.length }, istDate(at), actor);

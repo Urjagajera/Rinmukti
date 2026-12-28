@@ -24,6 +24,7 @@ import { expectedTotal, loadCashBills } from "./cashBills";
 import { appendAudit } from "./audit";
 import { settleCommitments } from "./promises";
 import { batches } from "./batches";
+import { saveImportedBuyers, type ImportedBuyer } from "./buyerDetails";
 import { planInvoiceReminders } from "./reminders";
 import { lockBusiness } from "./lockBusiness";
 import { loadSellerSettings } from "./loadSettings";
@@ -75,6 +76,7 @@ export interface InvoiceIntakeResult {
  * - invalid rows and in-file repeats are rejected with a reason and stored for review;
  * - an invoice already paid or written off in Rinmukti is never changed by intake;
  * - amount paid never goes down (a confirmed payment is not undone by an older export);
+ * - a buyer detail that differs from the saved one waits for the owner (buyerDetails.ts);
  * - settled history (paid_on) is recorded once as a books_import payment;
  * - every open invoice of the seller is rescored in the same transaction;
  * - the whole file applies in one transaction.
@@ -117,7 +119,7 @@ export async function ingestParsed(
     let updated = 0;
     const skipped: InvoiceIntakeResult["skipped"] = [];
     const outcomes: Outcome[] = [];
-    for (const batch of batches(parsed.rows)) outcomes.push(...await upsertInvoices(tx, sellerId, batch));
+    for (const batch of batches(parsed.rows)) outcomes.push(...await upsertInvoices(tx, sellerId, batch, fileName));
     for (const [i, row] of parsed.rows.entries()) {
       const outcome = outcomes[i]!;
       // A concurrent spreadsheet may have inserted the number since preview. Roll back the whole scan.
@@ -163,7 +165,7 @@ export async function ingestParsed(
 type Outcome = "created" | "updated" | { skipped: string };
 
 /** Saves a group of rows and says what happened to each, in the same order. The readers refuse a bill number that repeats in a file. */
-async function upsertInvoices(tx: Db, sellerId: number, rows: SavableRow[]): Promise<Outcome[]> {
+async function upsertInvoices(tx: Db, sellerId: number, rows: SavableRow[], source: string): Promise<Outcome[]> {
   const existing = new Map((await tx.query<{ invoice_number: string; status: string; amount: string; invoice_date: string; buyer_code: string; in_dispute: boolean }>(
     `select i.invoice_number, i.status::text as status, i.amount::text, i.invoice_date::text, b.buyer_code,
             exists (select 1 from invoice_disputes d where d.invoice_id = i.id and d.resolved_at is null) as in_dispute
@@ -184,27 +186,15 @@ async function upsertInvoices(tx: Db, sellerId: number, rows: SavableRow[]): Pro
   const keep = rows.filter((r) => !skipped.get(r.invoice_number));
 
   // One entry per buyer, read from all their rows in order: the last name wins, and a blank never erases an earlier value.
-  const buyers = new Map<string, Record<"code" | "name" | "gstin" | "contact" | "phone" | "email" | "language" | "first_language" | "city", string | undefined>>();
+  const buyers = new Map<string, ImportedBuyer>();
   for (const r of keep) {
     const b = buyers.get(r.buyer_code);
     buyers.set(r.buyer_code, {
       code: r.buyer_code, name: r.buyer_name, gstin: r.buyer_gstin ?? b?.gstin, contact: r.buyer_contact ?? b?.contact, phone: r.buyer_phone ?? b?.phone,
-      email: r.buyer_email ?? b?.email, language: r.buyer_language ?? b?.language, first_language: b ? b.first_language : r.newBuyerLanguage, city: r.buyer_city ?? b?.city,
+      email: r.buyer_email ?? b?.email, language: r.buyer_language ?? b?.language, firstLanguage: b ? b.firstLanguage : r.newBuyerLanguage, city: r.buyer_city ?? b?.city,
     });
   }
-  await tx.query(
-    `insert into buyers (seller_id, buyer_code, name, gstin, contact_name, phone, email, preferred_language, city)
-     select $1, r.code, r.name, r.gstin, r.contact, r.phone, r.email,
-            -- What the file says, else what is saved, else the choice for new buyers.
-            coalesce(r.language, (select b.preferred_language from buyers b where b.seller_id = $1 and b.buyer_code = r.code), r.first_language, 'en'), r.city
-       from jsonb_to_recordset($2::jsonb) as r(code text, name text, gstin text, contact text, phone text, email text, language text, first_language text, city text)
-     -- A blank in the file never erases what is saved.
-     on conflict (seller_id, buyer_code) do update set name = excluded.name, gstin = coalesce(excluded.gstin, buyers.gstin),
-       contact_name = coalesce(excluded.contact_name, buyers.contact_name), phone = coalesce(excluded.phone, buyers.phone),
-       email = coalesce(excluded.email, buyers.email), preferred_language = excluded.preferred_language,
-       city = coalesce(excluded.city, buyers.city), updated_at = now()`,
-    [sellerId, JSON.stringify([...buyers.values()])],
-  );
+  await saveImportedBuyers(tx, sellerId, [...buyers.values()], source);
 
   const bills = keep.map((r) => {
     const saved = existing.get(r.invoice_number);

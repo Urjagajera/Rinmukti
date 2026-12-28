@@ -113,8 +113,16 @@ a.icon-btn.bell:hover { background:var(--hover) }
 .email-switch input { width:100%; font-weight:400 }
 .email-switch p { margin:0 }
 .contact { margin:-8px 0 16px }
-.contact form { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
-.contact input { flex:0 1 280px; min-width:0 }
+.buyer-changes { margin-bottom:20px }
+.buyer-changes :is(h2,p) { margin:0 }
+.buyer-changes ul { list-style:none; margin:8px 0 0; padding:0 }
+.buyer-changes li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; padding:16px 0; border-top:1px solid var(--grid) }
+.buyer-changes li:last-child { padding-bottom:0 }
+.buyer-changes li>div { flex:1 1 320px; min-width:0; overflow-wrap:anywhere }
+.buyer-changes dl { display:flex; flex-wrap:wrap; gap:4px 32px; margin:4px 0 }
+.buyer-changes dt { font-size:14px; color:var(--text-2) }
+.buyer-changes dd { margin:0 }
+.buyer-changes form { display:flex; flex-wrap:wrap; gap:8px }
 .status.off .dot { background:var(--axis) }
 .weekdays,.month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px }
 .weekdays { font-size:14px; font-weight:600; color:var(--muted); margin-bottom:8px }

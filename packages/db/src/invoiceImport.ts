@@ -1,6 +1,7 @@
 /** M17: saves invoices read from any Excel or Tally file (see core tableImport.ts for how it is read). */
 import { createHash } from "node:crypto";
 import { buyerNameKey, type ImportMapping, type ImportOptions, type ImportRow, type ParsedTable, type RejectedRow } from "@rinmukti/core";
+import { otherNames } from "./buyerDetails";
 import type { Db } from "./client";
 import { ingestParsed, type InvoiceIntakeResult } from "./invoices";
 import { loadSellerSettings } from "./loadSettings";
@@ -18,23 +19,30 @@ function codeFromName(name: string): string {
 export type ResolvedRow = ImportRow & { buyer_code: string };
 interface KnownBuyer { buyer_code: string; name: string; phone: string | null }
 
-/** Finds each row's buyer by code, else by name. Two saved buyers with one name: the row is left out, not guessed. */
+/** Finds each row's buyer by code, else by name, else by a name they had before. Two saved buyers with one name: the row is left out, not guessed. */
 export async function resolveBuyers(db: Db, sellerId: number, parsed: ParsedTable) {
   const known = (await db.query<KnownBuyer>("select buyer_code, name, phone from buyers where seller_id = $1", [sellerId])).rows;
   const byCode = new Map(known.map((b) => [b.buyer_code, b]));
   const byName = new Map<string, KnownBuyer[]>();
   for (const b of known) byName.set(buyerNameKey(b.name), [...(byName.get(buyerNameKey(b.name)) ?? []), b]);
 
+  // An earlier name counts only when no buyer is called that now.
+  const before = new Map<string, KnownBuyer[]>();
+  for (const o of await otherNames(db, sellerId)) {
+    const key = buyerNameKey(o.name), b = byCode.get(o.code)!, list = before.get(key) ?? [];
+    if (!byName.has(key) && !list.includes(b)) before.set(key, [...list, b]);
+  }
+
   const rows: ResolvedRow[] = [];
   const rejected: RejectedRow[] = [...parsed.rejected];
   for (const r of parsed.rows) {
     const key = buyerNameKey(r.buyer_name);
     const generated = codeFromName(r.buyer_name);
-    const same = byName.get(key) ?? [];
+    const same = byName.get(key) ?? before.get(key) ?? [];
     let code: string;
     if (r.buyer_code) {
       // First uploaded by name only, now with a code: still the same buyer.
-      code = !byCode.has(r.buyer_code) && byCode.has(generated) && buyerNameKey(byCode.get(generated)!.name) === key ? generated : r.buyer_code;
+      code = !byCode.has(r.buyer_code) && byCode.has(generated) && same.includes(byCode.get(generated)!) ? generated : r.buyer_code;
     } else if (same.length === 1) {
       code = same[0]!.buyer_code;
     } else if (same.length > 1) {

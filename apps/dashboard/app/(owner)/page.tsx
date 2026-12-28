@@ -120,7 +120,7 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
                   <Icon name="phone" size={16}/>
                 </a>
               ) : (
-                <Link className="button ghost" href="/buyers" aria-label={t("Add a phone number for {name}", { name: task.buyerName })}>
+                <Link className="button ghost" href={`/buyers/${encodeURIComponent(task.buyerCode)}?edit=1`} aria-label={t("Add a phone number for {name}", { name: task.buyerName })}>
                   {t("Add phone")}
                 </Link>
               )}
