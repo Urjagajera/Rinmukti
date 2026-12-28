@@ -8,7 +8,7 @@ How to use each feature, its rules, its known limits and the tests that cover it
 - **Shorten the cash cycle:** [Cash cycle, reminders on schedule](#m12-cash-cycle-reminders-on-schedule), [The cash cycle story](#m55-the-cash-cycle-story), [Cash ahead](#m18-cash-ahead-will-i-run-short), [Advanced cash flow forecasting](#m25-advanced-cash-flow-forecasting), [Which call helps most?](#m80-which-call-helps-most), [Can I take this order?](#m78-can-i-take-this-order), [Being paid sooner](#m76-what-would-being-paid-sooner-be-worth), [The Today line](#m19-the-today-line-our-own-design)
 - **Bring in and take out records:** [Upload any Excel or Tally file](#m17-upload-any-excel-or-tally-file), [Smart invoice imports](#m28-smart-invoice-imports), [Statements and accounting files](#m60-statements-and-accounting-files), [Tally and Zoho Books](#m61-tally-and-zoho-books), [Backup, recovery and your records](#m63-backup-recovery-and-your-records)
 - **Run the business:** [Owner dashboard](#m11-owner-dashboard), [Settings](#m14-settings-no-business-rule-fixed-in-code), [Ask Rinmukti](#m27-ask-rinmukti), [Daily business briefing](#m29-daily-business-briefing), [Owner dashboard redesign](#m39-owner-dashboard-redesign), [Owner workspace](#m40m47-owner-workspace), [Members and roles](#m49-members-and-roles), [Invites](#m50-invites), [Business setup](#m51-business-setup), [Role home pages and tour](#m52-role-home-pages-and-tour), [Account and devices](#m56-account-and-devices), [Plan and usage](#m64-plan-and-usage), [On your phone](#m66-on-your-phone), [Introduction, sample business and help](#m65-introduction-sample-business-and-help), [Languages and accessibility](#m67-languages-and-accessibility)
-- **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Three-minute demo](#m75-three-minute-demo), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts)
+- **Run the service:** [Audit log](#audit-log), [End-to-end collections testing](#m30-end-to-end-collections-testing), [Provider configuration and spending controls](#m31-provider-configuration-and-spending-controls), [AWS Amplify, Cloud Run and Supabase](#m32-aws-amplify-cloud-run-and-supabase), [AI question matching and fallback](#m33-ai-question-matching-and-fallback), [Supabase Cron and reliable scheduled execution](#m36-supabase-cron-and-reliable-scheduled-execution), [Demo release checks](#m37-demo-release-checks), [Three-minute demo](#m75-three-minute-demo), [Read-only deployment verification](#m38-read-only-deployment-verification), [Service alerts](#m62-service-alerts), [Many bills at a time](#m68-many-bills-at-a-time), [How many bills can it hold?](#m69-how-many-bills-can-it-hold)
 
 ## Payments: paid only when the gateway confirms
 - An online payment counts **only** from a signature-verified gateway event. Nothing a buyer does or says can mark a bill paid.
@@ -869,6 +869,33 @@ Rinmukti can sit on the home screen of a phone or computer and open like an app.
 **Known limits.** No native speaker has checked the Hindi and Gujarati, and nobody who uses a screen reader has tried the app. Both are needed before claiming full support.
 
 Run `npm test -- words dashboardLabels publicPages buyerLanguages`.
+
+## M68 Many bills at a time
+
+Importing a register, scoring open bills and planning reminders used to ask the database once or more for every bill. They now send bills in groups of 250. The results are the same.
+
+| Work | Database calls before | Now |
+|---|---:|---:|
+| Import 296 bills, 65 of them open | 1,711 | 35 |
+| Score 65 open bills again and plan their reminders | 584 | 19 |
+
+The [prediction check](#m54-prediction-check) now sorts each buyer's bills once. For 3,000 bills from 10 buyers it took 2.8 seconds and takes about 0.1.
+
+- **One transaction, as before.** If the connection is lost halfway, nothing of that import or scoring is kept.
+- **Same rules for buyers.** In one file, the last name wins and a blank never erases a saved phone or email.
+- **A fix found on the way.** When an ordinary reminder and the legal notice for a bill fell on the same day, only one goes out, and which one was left to chance. It is now always the legal notice.
+
+**How it was compared.** The old and the new code ran side by side on the same made-up records: a month of daily use for three businesses, 140 random import files with 16,097 rows, and 480 random payment histories. Everything they stored matched, apart from that fix and internal buyer numbers.
+
+**Tests:** `packages/db/test/batching.test.ts` checks 0, 1, 249, 250, 251 and 501 bills, a connection lost halfway, corrected due dates, and that another business is not touched.
+
+## M69 How many bills can it hold?
+
+`npm run scale` fills an empty database with one large made-up business, times what an owner does, and checks that every amount is still right. With 50,000 bills, **Today** opens in about a third of a second on our computer. The [report](scale-report.md) has all the times, what was slow, what was fixed and what has not been measured.
+
+**Known limits.** Measured on one computer with the built-in database, not on the live site.
+
+**Tests:** `packages/api/test/scale.test.ts` runs the same check on 600 bills, for many small buyers and for a few large ones.
 
 ## M73 Can I wait for this money?
 

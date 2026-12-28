@@ -134,6 +134,7 @@ npm run test:amplify                        # production build of the dashboard
 - [Owner interviews](docs/owner-interviews.md): the script. None done yet
 - [Three-minute demo script](docs/demo-script.md) and [prediction report](docs/prediction-report.md)
 - [Why the warnings use rules and not a trained model](docs/model-decision.md)
+- [How many bills it can hold](docs/scale-report.md): tested up to 100,000
 - [Hosting guide](deploy/README.md)
 - [Incident runbook](docs/13-incident-runbook.md) and [records runbook](docs/14-records-runbook.md)
 - Round 1: [deck](docs/submission/Rinmukti_Round1_Deck.pdf) and [project document](docs/submission/Rinmukti_Round1_Project_Document.pdf)

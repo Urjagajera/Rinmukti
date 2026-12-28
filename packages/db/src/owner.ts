@@ -258,12 +258,15 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
             min(case i.late_band when 'HIGH' then 0 when 'MEDIUM' then 1 when 'LOW' then 2 end) as worst,
             min(i.due_date)::text as oldest,
             (select max(m.sent_on)::text from reminder_messages m where m.buyer_id = b.id) as last_msg,
-            (select coalesce(sum(p.amount), 0)::text from invoice_payments p join invoices pi on pi.id = p.invoice_id
-              where pi.buyer_id = b.id and p.paid_on > $2::date - 90 and p.paid_on <= $2::date) as paid90
+            coalesce(recent.total, 0)::text as paid90
        from buyers b
        left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off')
+       -- Added up once for the whole business: once per buyer reads every payment again each time (M69).
+       left join (select pi.buyer_id, sum(p.amount) as total from invoice_payments p join invoices pi on pi.id = p.invoice_id
+                   where pi.seller_id = $1 and p.paid_on > $2::date - 90 and p.paid_on <= $2::date
+                   group by pi.buyer_id) recent on recent.buyer_id = b.id
       where b.seller_id = $1
-      group by b.id
+      group by b.id, recent.total
       order by coalesce(sum(i.amount - i.amount_paid) filter (where i.due_date < $2::date), 0) desc,
                coalesce(sum(i.amount - i.amount_paid), 0) desc, b.buyer_code`,
     [sellerId, asOf],
