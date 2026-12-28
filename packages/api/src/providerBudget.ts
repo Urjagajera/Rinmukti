@@ -9,7 +9,8 @@ function validAmount(n: number) {
  * Never hold a DB transaction across network I/O. Ambiguous failures keep their reservation.
  */
 export function providerBudget(db: Db, config: ProviderConfig, now = () => new Date()) {
-  async function reserve(provider: MeteredProvider, id: string, maximumMicros: number) {
+  /** With `half`, requests whose ID starts with it may use only half of each limit, so one business cannot use up everyone's. */
+  async function reserve(provider: MeteredProvider, id: string, maximumMicros: number, half?: string) {
     if (!config.paid || !(provider === "twilio" ? config.voice === "twilio" : provider === "sarvam" ? config.speech
       : config.aiRoute.includes("openrouter"))) return "disabled";
     if (!validAmount(maximumMicros) || !maximumMicros || !/^[a-zA-Z0-9:_-]{1,128}$/.test(id)) {
@@ -26,18 +27,20 @@ export function providerBudget(db: Db, config: ProviderConfig, now = () => new D
           usage as (
             select coalesce(sum(coalesce(charged_micros,reserved_micros)),0) as total,
               coalesce(sum(coalesce(charged_micros,reserved_micros)) filter (where business_day=today.day),0) as daily,
+              coalesce(sum(coalesce(charged_micros,reserved_micros)) filter (where starts_with(request_id,$7)),0) as own_total,
+              coalesce(sum(coalesce(charged_micros,reserved_micros)) filter (where starts_with(request_id,$7) and business_day=today.day),0) as own_daily,
               bool_or(request_id=$3) as duplicate
             from provider_spend, today where provider=$1
           ), decision as (
             select case when duplicate then 'duplicate'
-              when total + $4::bigint > $5 then 'total'
-              when daily + $4::bigint > $6 then 'daily'
+              when total + $4::bigint > $5 or ($7::text is not null and (own_total + $4::bigint) * 2 > $5) then 'total'
+              when daily + $4::bigint > $6 or ($7::text is not null and (own_daily + $4::bigint) * 2 > $6) then 'daily'
               else 'reserved' end as status from usage
           ), recorded as (
             insert into provider_spend(provider,request_id,business_day,reserved_micros)
               select $1,$3,today.day,$4 from today, decision where status='reserved'
           ) select status from decision`,
-        [provider, day, id, maximumMicros, cap.totalMicros, cap.dailyMicros],
+        [provider, day, id, maximumMicros, cap.totalMicros, cap.dailyMicros, half ?? null],
       );
       return result.rows[0]!.status;
     });
@@ -58,9 +61,9 @@ export function providerBudget(db: Db, config: ProviderConfig, now = () => new D
   // Use for synchronous billed requests. Async calls settle later from a verified callback.
   async function run<T>(
     provider: MeteredProvider, id: string, maximumMicros: number,
-    send: () => Promise<{ value: T; chargedMicros: number }>,
+    send: () => Promise<{ value: T; chargedMicros: number }>, half?: string,
   ) {
-    const status = await reserve(provider, id, maximumMicros);
+    const status = await reserve(provider, id, maximumMicros, half);
     if (status !== "reserved") return { status } as const;
     const { value, chargedMicros } = await send();
     const { overrun } = await settle(provider, id, chargedMicros);

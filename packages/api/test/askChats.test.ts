@@ -93,9 +93,14 @@ it("stops at the spending limit, and stays off without permission to spend", asy
   status = 503;
   expect(await (await speak(WEBM)).json()).toMatchObject({ message: "Voice is not available now. Type your question." });
   status = 200; heard = "हाँ";
+  // Half the day's limit is the most one business can use, also when it asks many times at once.
+  await db.query("delete from provider_spend");
+  const answers = await Promise.all(Array.from({ length: 40 }, () => speak(WEBM)));
+  expect(answers.filter((r) => r.status === 200)).toHaveLength(31);
+  expect((await speak(WEBM, "hi", other)).status).toBe(200);
   await db.query("insert into provider_spend (provider, request_id, business_day, reserved_micros, charged_micros) values ('sarvam', 'full', (now() at time zone 'Asia/Kolkata')::date, 250000, 250000)");
   const before = sarvam.mock.calls.length;
-  expect((await speak(WEBM)).status).toBe(409);
+  expect((await speak(WEBM, "hi", other)).status).toBe(409);
   expect(sarvam.mock.calls.length).toBe(before);
   expect(createSpeech(db, providerConfig({ SARVAM_API_KEY: "k" } as unknown as NodeJS.ProcessEnv), {} as NodeJS.ProcessEnv)).toBeUndefined();
 });

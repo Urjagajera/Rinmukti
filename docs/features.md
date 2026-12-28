@@ -1141,7 +1141,7 @@ The rules are in `packages/db/src/paymentProofs.ts`. A hosted database needs `np
 
 **What leaves Rinmukti.** Only the recording or the typed question. Never bills, buyers or answers. Sarvam keeps what it receives until its workspace owner sets **No retention** under Settings, Workspace, Data policy.
 
-**Setup.** `SARVAM_API_KEY` and `ALLOW_PAID_PROVIDERS=on`. Without them the page works with typed questions and has no microphone button. `SARVAM_DAILY_USD` and `SARVAM_TOTAL_USD` limit spending for all businesses together, and each business gets 60 uses a day. A hosted database needs `npm run db:migrate`.
+**Setup.** `SARVAM_API_KEY` and `ALLOW_PAID_PROVIDERS=on`. Without them the page works with typed questions and has no microphone button. `SARVAM_DAILY_USD` and `SARVAM_TOTAL_USD` limit spending for all businesses together, and one business can use at most half of each. A hosted database needs `npm run db:migrate`.
 
 **Limits.** Nine questions and one buyer's balance, not open conversation. Recognition was tried with a computer voice in Hindi, not with many speakers or in a noisy shop. A buyer is still asked for by code.
 

@@ -13,7 +13,6 @@ const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 export const MAX_AUDIO = 1_500_000;
 // Millionths of a dollar, rounded up with GST: 30 seconds at ₹0.49 a minute, and one character at ₹2 per 1,000.
 const SPEECH_COST = 4_000, CHARACTER_COST = 30;
-const PER_BUSINESS_PER_DAY = 60;
 
 /** What a recording is by its first bytes. Browsers record WebM (Chrome, Firefox) or MP4 (Safari). */
 export function audioType(b: Buffer): string | null {
@@ -31,14 +30,11 @@ export function createSpeech(db: Db, config: ProviderConfig, env: NodeJS.Process
   /** Empty when nothing was said. Undefined when a limit is reached or the service does not answer. Its errors, the recording and the text are never logged. */
   async function run(seller: number, id: string, cost: number, path: string, init: RequestInit, field: string): Promise<string | undefined> {
     try {
-      const used = (await db.query<{ n: number }>(
-        "select count(*)::int as n from provider_spend where provider = 'sarvam' and business_day = (now() at time zone 'Asia/Kolkata')::date and request_id like $1", [`ask:${seller}:%`])).rows[0]!.n;
-      if (used >= PER_BUSINESS_PER_DAY) return;
       const r = await budget.run("sarvam", `ask:${seller}:${id}`, cost, async () => {
         const res = await send(`https://api.sarvam.ai/${path}`, { ...init, method: "POST", redirect: "error", signal: AbortSignal.timeout(12_000), headers: { ...init.headers, "api-subscription-key": key } });
         if (!res.ok) { console.warn(`[sarvam] ${path} answered ${res.status}`); throw new Error("Provider unavailable"); }
         return { value: ((await res.json()) as Record<string, unknown>)[field], chargedMicros: cost };
-      });
+      }, `ask:${seller}:`);
       if ("value" in r && typeof r.value === "string") return r.value.replace(/\s+/g, " ").trim();
     } catch { /* the caller says that it did not work */ }
   }
