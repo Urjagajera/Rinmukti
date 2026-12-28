@@ -184,6 +184,8 @@ export async function dispatchReminders(
       where i.seller_id = $1 and r.status = 'planned' and r.planned_for <= $2::date
         and i.status not in ('paid','written_off')
         and not exists (select 1 from invoice_disputes d where d.invoice_id = i.id and d.resolved_at is null)
+        -- The buyer says it is paid: wait until the business has checked.
+        and not exists (select 1 from payment_proofs f where f.buyer_id = i.buyer_id and f.state = 'waiting' and i.id = any(f.invoice_ids))
         -- The buyer gave a date: wait for it.
         and not exists (select 1 from invoice_promises p where p.invoice_id = i.id and p.status = 'active' and p.promised_on >= $2::date)
       -- The last buyer step of a bill is the one sent. On the same day that is the strongest, so a legal notice is never lost.
@@ -250,9 +252,10 @@ export async function dispatchReminders(
         return;
       }
 
-      // The buyer may have opened a dispute after the due list was read.
+      // The buyer may have opened a dispute after the due list was read, or sent proof of payment that nobody has checked yet.
       const paused = await tx.query<{ id: number }>(
-        "select invoice_id::int as id from invoice_disputes where invoice_id = any($1::bigint[]) and resolved_at is null",
+        `select invoice_id::int as id from invoice_disputes where invoice_id = any($1::bigint[]) and resolved_at is null
+         union select unnest(invoice_ids)::int from payment_proofs where state = 'waiting' and invoice_ids && $1::bigint[]`,
         [steps.map(s => s.invoice_id)],
       );
       const onHold = new Set(paused.rows.map(r => r.id));

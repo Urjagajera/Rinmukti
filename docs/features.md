@@ -703,7 +703,7 @@ Rules are in `packages/core/src/bankStatement.ts`, and recording and undo in `pa
 
 **Past bills and payments need a code too**, because a reminder can be forwarded.
 
-- **From the seller.** Open the buyer, then **Let them see their past bills and payments**, then **Make a code**. Send the link, and tell them the code separately, for example on a call to the number you already have. It works once, within 3 days. A new code replaces an unused one.
+- **From the seller.** Open the buyer, then **Let them open their account page**, then **Make a code**. Send the link, and tell them the code separately, for example on a call to the number you already have. It works once, within 3 days. A new code replaces an unused one.
 - **By email.** When real email is set up, the buyer can ask for a code. It goes only to the address the seller already has on file, never one typed on the page. It lasts 10 minutes, with 3 a day for each buyer.
 - **What opens.** That buyer's latest 100 bills and 100 payments from that one business, for 24 hours, on that device only. Five wrong tries end a code.
 - **Ending it.** The buyer can close it on their device. An owner or a collections person can end it from the buyer's page. Changing the buyer's email or phone ends it too. So does removing the person who made the code, or changing their role or PIN. A PIN recovery ends every code the business made.
@@ -1100,3 +1100,32 @@ The rules are `packages/db/src/buyerDetails.ts`, migration `20261231000026_m84_b
 **Known limits.** The order comes from past payments, so it is an estimate. It has not been measured against real payments. Search on Buyers, Calls, Payments and similar lists covers what is on the page. The PDFs are in English. A native speaker has not checked the Hindi and Gujarati.
 
 The ranking is `packages/core/src/soonest.ts`. Run `npm test -- soonest disputes statements`.
+
+## M86 The buyer's account and proof of payment
+
+A buyer who paid by bank transfer or cash used to have no way to show it. Ticking "I have paid" would let anyone clear a bill, so there is no such button. They send proof, and the seller checks it.
+
+**The buyer, with the link alone**
+
+- **Already paid by bank or cash?** asks which bills, how much, which day, the bank reference, and a photo, screenshot or PDF (up to 5 MB). The balance does not change. Reminders and calls about those bills wait until the seller answers.
+- The page then says whether the proof is waiting, signed, not accepted (with the seller's reason) or taken back.
+
+**The buyer, with a code as well** (M59: from the seller or by email, for 24 hours on one device)
+
+- What they still owe, what they have paid, how many bills they paid on time and how many days they usually take. No score.
+- Past bills and payments, and records of them.
+- Their details. A change waits for the owner under **Changes to review**, like one from a file.
+- Their language. This is their own choice, so it is saved at once and used for reminders and for these pages.
+
+**The seller, on Payments & reminders**
+
+- Each proof shows the file beside what the buyer typed. The menu and the notifications show that one is waiting.
+- **Verify and sign** needs a tick that the money is really there. It records the payment on the chosen bills, oldest first. If the same amount came from this buyer within 10 days, or the reference is already recorded, it asks first. If the bank statement already recorded this transfer, signing uses that payment and does not count it twice.
+- **Money not found** sends the buyer a reason.
+- Owners and accountants can answer. Everyone on the team can look.
+
+**What signing means.** The amount, date, reference, both businesses, the file's fingerprint and the time are signed with the server's secret (HMAC-SHA256). The signed record has its own address, which the buyer can give to an accountant. Each time it opens, the page works the signature out again and says so if a detail was changed or the payment was undone. It is the business's own confirmation inside Rinmukti. It is not a digital signature under the IT Act, and no payment company confirms it. Changing `AUTH_SECRET` makes older records fail this check.
+
+**Limits.** One waiting proof for a bill, 10 proofs a day for a buyer, and the same file only once. Files are recognised by their contents, not their name, and are not scanned for viruses.
+
+The rules are in `packages/db/src/paymentProofs.ts`. A hosted database needs `npm run db:migrate`. Run `npm test -- paymentProofs buyerHistory`.

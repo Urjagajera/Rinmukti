@@ -17,6 +17,9 @@ export const HISTORY_LINES: Record<string, Line> = {
   "invoice_payment.confirmed": ["payments", "Online payment of {amount} received, receipt {receipt}", "{amount} का ऑनलाइन भुगतान मिला, रसीद {receipt}", "{amount} ની ઑનલાઇન ચુકવણી મળી, રસીદ {receipt}"],
   "offline_payment.recorded": ["payments", "Cash or bank payment of {amount} recorded", "{amount} का नकद या बैंक भुगतान दर्ज हुआ", "{amount} ની રોકડ કે બૅન્ક ચુકવણી નોંધાઈ"],
   "offline_payment.undone": ["payments", "Recorded payment of {amount} undone", "{amount} का दर्ज भुगतान वापस लिया गया", "{amount} ની નોંધાયેલી ચુકવણી પાછી લેવાઈ"],
+  "payment_proof.sent": ["payments", "Buyer sent proof of a payment of {amount}", "ख़रीदार ने {amount} के भुगतान का सबूत भेजा", "ખરીદદારે {amount} ની ચુકવણીનો પુરાવો મોકલ્યો"],
+  "payment_proof.verified": ["payments", "Buyer's payment of {amount} checked and signed", "ख़रीदार का {amount} का भुगतान जाँचकर हस्ताक्षर किए गए", "ખરીદદારની {amount} ની ચુકવણી તપાસીને સહી કરાઈ"],
+  "payment_proof.refused": ["payments", "Proof of payment not accepted", "भुगतान का सबूत स्वीकार नहीं हुआ", "ચુકવણીનો પુરાવો સ્વીકારાયો નહીં"],
   "promise.made": ["payments", "Buyer promised to pay by {date}", "ख़रीदार ने {date} तक भुगतान का वादा किया", "ખરીદદારે {date} સુધીમાં ચુકવવાનું વચન આપ્યું"],
   "promise.kept": ["payments", "Buyer paid by the promised date, {date}", "ख़रीदार ने वादे की तारीख़ {date} तक भुगतान किया", "ખરીદદારે વચનની તારીખ {date} સુધીમાં ચુકવ્યું"],
   "promise.broken": ["payments", "Buyer did not pay by the promised date, {date}", "ख़रीदार ने वादे की तारीख़ {date} तक भुगतान नहीं किया", "ખરીદદારે વચનની તારીખ {date} સુધીમાં ચુકવ્યું નહીં"],
@@ -53,6 +56,7 @@ export const HISTORY_LINES: Record<string, Line> = {
 
   "buyer.contact_preference": ["buyers", "Buyer's contact details or choices changed", "ख़रीदार की संपर्क जानकारी या पसंद बदली", "ખરીદદારની સંપર્ક વિગતો કે પસંદગી બદલાઈ"],
   "buyer.details_changed": ["buyers", "Buyer's details changed", "ख़रीदार की जानकारी बदली", "ખરીદદારની વિગતો બદલાઈ"],
+  "buyer.details_asked": ["buyers", "Buyer asked to change their details", "ख़रीदार ने अपनी जानकारी बदलने को कहा", "ખરીદદારે પોતાની વિગતો બદલવા કહ્યું"],
   "buyer.details_kept": ["buyers", "Kept the buyer's details as they are here, although {source} differs", "{source} में अलग होने पर भी ख़रीदार की जानकारी यहाँ जैसी थी वैसी रखी गई", "{source} માં અલગ હોવા છતાં ખરીદદારની વિગતો અહીં જેવી હતી તેવી રાખી"],
   "buyer.credit_limit": ["buyers", "Credit limit changed from {before} to {after}", "उधार सीमा {before} से {after} हुई", "ઉધાર મર્યાદા {before} થી {after} થઈ"],
   "buyer_access.code": ["buyers", "Code created for the buyer to see their history", "ख़रीदार के लिए इतिहास देखने का कोड बना", "ખરીદદાર માટે ઇતિહાસ જોવાનો કોડ બન્યો"],

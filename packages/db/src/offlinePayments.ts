@@ -1,6 +1,7 @@
 /**
  * M58: money that did not come through a payment link: cash, or a deposit seen in the bank account.
- * - Only a person who has the money, or a line of the bank's own statement, records it. A buyer saying they paid never does.
+ * - Only a person who has the money, or a line of the bank's own statement, records it. A buyer saying they paid never does:
+ *   they send proof (paymentProofs.ts) and a person checks it.
  * - One receipt can cover several bills of one buyer. What is left over stays visible on the receipt.
  * - Undoing removes the money from the bills and keeps the receipt with who undid it and why.
  * Locks go business, payment links, bills: links before bills, as when the gateway confirms a payment.
@@ -34,7 +35,7 @@ interface Receipt {
 interface Context { gateway: PaymentGateway; sellerId: number; actor: string; at: Date }
 
 /** Saves one receipt. Every refusal comes before the first write, so a caller may go on with the next receipt. */
-async function post(tx: Db, ctx: Context, r: Receipt) {
+export async function post(tx: Db, ctx: Context, r: Receipt) {
   const ids = r.allocations.map((a) => a.invoiceId);
   const used = r.allocations.reduce((n, a) => n + a.paise, 0);
   if (!ids.length || new Set(ids).size !== ids.length || r.allocations.some((a) => !Number.isSafeInteger(a.paise) || a.paise <= 0)) {
@@ -122,6 +123,23 @@ export interface TypedPayment {
   separate?: boolean;
 }
 
+/** Why this may be money that is already counted, or null. An online payment is refused outright: it always is. */
+export async function alreadyCounted(
+  tx: Db, sellerId: number, buyerCode: string, bills: number[], p: { paise: number; paidOn: string; reference: string | null; separate?: boolean },
+): Promise<string | null> {
+  if (p.reference && (await onlinePaymentIds(tx, sellerId)).includes(p.reference)) throw new RuleError("This online payment is already recorded.");
+  if (p.separate) return null;
+  const twin = (await knownPayments(tx, sellerId, p.paidOn, p.paidOn)).find((k) => k.buyerCode === buyerCode && k.paise === p.paise);
+  if (twin) return `This buyer already has a payment of ${rupees(p.paise)} dated ${twin.paidOn.split("-").reverse().join("-")}.`;
+  if (p.reference && (await tx.query("select 1 from offline_payments where seller_id = $1 and reference = $2 and undone_at is null", [sellerId, p.reference])).rows.length) {
+    return "A payment with this reference number is already recorded.";
+  }
+  const b = (await tx.query<{ date: string; undated: number }>(
+    `select min(i.invoice_date)::text as date, coalesce(sum(${UNDATED}), 0)::float8 as undated from invoices i where i.seller_id = $1 and i.id = any($2::bigint[])`, [sellerId, bills])).rows[0]!;
+  if (b.undated > 0) return `Your books already show ${rupees(b.undated)} received on this bill, without a date.`;
+  return p.paidOn < b.date ? "This date is before the bill was made." : null;
+}
+
 /** One payment typed on a bill. Returns a question instead when it looks like money that is already counted. */
 export async function recordPayment(
   db: Db, gateway: PaymentGateway, sellerId: number, invoiceId: number, p: TypedPayment, submission: string, today: string, actor: string, at: Date,
@@ -135,22 +153,12 @@ export async function recordPayment(
     // Also when it was undone since: sending the same form again is never a new payment.
     const before = (await tx.query<{ id: number }>("select id::int from offline_payments where seller_id = $1 and once_key = $2", [sellerId, onceKey])).rows[0];
     if (before) return before;
-    const bill = (await tx.query<{ code: string; date: string; undated: number }>(
-      `select b.buyer_code as code, i.invoice_date::text as date, ${UNDATED} as undated
-         from invoices i join buyers b on b.id = i.buyer_id where i.id = $1 and i.seller_id = $2`, [invoiceId, sellerId],
+    const bill = (await tx.query<{ code: string }>(
+      `select b.buyer_code as code from invoices i join buyers b on b.id = i.buyer_id where i.id = $1 and i.seller_id = $2`, [invoiceId, sellerId],
     )).rows[0];
     if (!bill) throw new NotFoundError("No such bill");
-    if (reference && (await onlinePaymentIds(tx, sellerId)).includes(reference)) throw new RuleError("This online payment is already recorded.");
-    if (!p.separate) {
-      const known = await knownPayments(tx, sellerId, p.paidOn, p.paidOn);
-      const twin = known.find((k) => k.buyerCode === bill.code && k.paise === p.paise);
-      if (twin) return { question: `This buyer already has a payment of ${rupees(p.paise)} dated ${twin.paidOn.split("-").reverse().join("-")}.` };
-      const reused = reference && (await tx.query(
-        "select 1 from offline_payments where seller_id = $1 and reference = $2 and undone_at is null", [sellerId, reference])).rows.length;
-      if (reused) return { question: "A payment with this reference number is already recorded." };
-      if (bill.undated > 0) return { question: `Your books already show ${rupees(bill.undated)} received on this bill, without a date.` };
-      if (p.paidOn < bill.date) return { question: "This date is before the bill was made." };
-    }
+    const question = await alreadyCounted(tx, sellerId, bill.code, [invoiceId], { ...p, reference });
+    if (question) return { question };
     const saved = await post(tx, { gateway, sellerId, actor, at }, {
       method: p.method, paise: p.paise, paidOn: p.paidOn, reference, details: p.note?.trim() || null, onceKey, allocations: [{ invoiceId, paise: p.paise }],
     });
@@ -187,14 +195,14 @@ function readStatement(sheets: Array<{ rows: string[][] }>, today: string) {
 async function recordedLines(db: Db, sellerId: number, lines: Array<BankLine & { key: string }>) {
   const saved = (await db.query<{ key: string; reference: string | null; paise: number; undo: string | null }>(
     `select once_key as key, reference, amount_paise::float8 as paise, undo_reason as undo from offline_payments
-      where seller_id = $1 and (once_key = any($2::text[]) or (once_key like 'form:%' and reference = any($3::text[]))) order by id`,
+      where seller_id = $1 and (once_key = any($2::text[]) or (once_key ~ '^(form|proof):' and reference = any($3::text[]))) order by id`,
     [sellerId, lines.map((l) => l.key), lines.flatMap((l) => l.reference ?? [])],
   )).rows;
   const online = await onlinePaymentIds(db, sellerId);
   const done = new Map<string, string>();
   const undone = new Map<string, string>();
   for (const l of lines) {
-    const same = saved.filter((s) => s.key === l.key || (s.key.startsWith("form:") && s.reference === l.reference && s.paise === l.paise));
+    const same = saved.filter((s) => s.key === l.key || (/^(form|proof):/.test(s.key) && s.reference === l.reference && s.paise === l.paise));
     const text = squash(`${l.details} ${l.reference ?? ""}`);
     if (same.some((s) => s.undo === null)) done.set(l.key, "Already recorded.");
     else if (online.some((id) => text.includes(id))) done.set(l.key, "Already recorded as an online payment.");

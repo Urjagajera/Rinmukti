@@ -61,7 +61,7 @@ it("knows every table, so a new one cannot be forgotten in the download or a del
   expect([...OWNED.map((o) => o.table), ...SHARED].sort()).toEqual(tables.sort());
   // Anything that looks like a key must be named as secret, or its table left out.
   const risky = (await db.query<{ t: string; c: string }>("select table_name as t, column_name as c from information_schema.columns where table_schema = 'public' and column_name ~ '(hash|token|digest|secret|_url|key)$'")).rows;
-  const harmless = ["delivery_evidence.digest", "seller_settings.key"]; // a fingerprint of the owner's own file; the name of a rule
+  const harmless = ["delivery_evidence.digest", "payment_proofs.digest", "seller_settings.key"]; // fingerprints of files the business has; the name of a rule
   for (const { t, c } of risky) {
     const o = OWNED.find((x) => x.table === t);
     if (o?.file && !harmless.includes(`${t}.${c}`)) expect([t, c, o.secret?.includes(c)]).toEqual([t, c, true]);

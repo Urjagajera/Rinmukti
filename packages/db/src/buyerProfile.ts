@@ -6,7 +6,7 @@ import { getReceivables } from "./invoices";
 import { NO_PROMISES, promiseHistory } from "./promiseHistory";
 
 export type BuyerEventKind =
-  | "bill" | "payment" | "reminder" | "call" | "whatsapp" | "task" | "promise" | "promise_result" | "plan" | "dispute" | "dispute_resolved";
+  | "bill" | "payment" | "reminder" | "call" | "whatsapp" | "task" | "promise" | "promise_result" | "plan" | "dispute" | "dispute_resolved" | "proof";
 
 export interface BuyerEvent {
   /** IST, "YYYY-MM-DD" when only the date is known, else "YYYY-MM-DD HH:MM". */
@@ -79,6 +79,10 @@ export async function getBuyerProfile(db: Db, sellerId: number, code: string, to
        union all
        select ${ist("d.resolved_at")}, 'dispute_resolved', coalesce(d.response, ''), i.invoice_number, null, d.id
          from invoice_disputes d join invoices i on i.id = d.invoice_id where d.buyer_id = $1 and d.resolved_at is not null
+       union all
+       select ${ist("f.sent_at")}, 'proof', case f.state when 'waiting' then 'Waiting for your check' when 'verified' then 'Verified' else 'Not accepted' end,
+              (select string_agg(i.invoice_number, ', ' order by i.id) from invoices i where i.id = any(f.invoice_ids)), f.amount_paise / 100.0, f.id
+         from payment_proofs f where f.buyer_id = $1
      ) history order by stamp desc, id desc limit ${EVENTS_SHOWN + 1}`,
     [id],
   )).rows;

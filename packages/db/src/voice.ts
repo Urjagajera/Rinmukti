@@ -26,7 +26,8 @@ type Finish = {
 export const eligibleForVoice = `i.status in ('open','part_paid') and i.amount > i.amount_paid
   and b.opted_out_at is null and not b.voice_stopped and b.phone is not null
   and not exists (select 1 from invoice_disputes d where d.invoice_id=i.id and d.resolved_at is null)
-  and not exists (select 1 from invoice_promises p where p.invoice_id=i.id and p.status='active')`;
+  and not exists (select 1 from invoice_promises p where p.invoice_id=i.id and p.status='active')
+  and not exists (select 1 from payment_proofs f where f.buyer_id=i.buyer_id and f.state='waiting' and i.id=any(f.invoice_ids))`;
 const source = "invoices i join buyers b on b.id=i.buyer_id and b.seller_id=i.seller_id";
 const calls = source + " join voice_calls v on v.invoice_id=i.id";
 

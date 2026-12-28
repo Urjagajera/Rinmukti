@@ -13,6 +13,7 @@ import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import type { PaymentGateway, WebhookResult } from "./payments";
 import { PaymentError } from "./payments";
+import { buyerProofs, type BuyerProofView } from "./paymentProofs";
 import { buyerDisputes } from "./disputes";
 import { listPlans } from "./installments";
 import { settlePromises } from "./promises";
@@ -52,6 +53,8 @@ export interface BuyerPageView {
   /** Dates the buyer may choose from. */
   promise: { from: string; until: string };
   /** The last 30 days only. This link may have been forwarded, and older payments need a code (buyerAccess.ts). */
+  /** Sent or answered in the same 30 days, and every one still waiting. */
+  proofs: BuyerProofView[];
   receipts: Array<{ receiptNo: string; token: string; amountPaise: number; paidAt: string }>;
   /** A checkout that was opened and has no result yet. */
   started: { url: string; amountPaise: number; at: string } | null;
@@ -117,6 +120,7 @@ export async function getBuyerPage(db: Db, token: string, now = new Date()): Pro
   return {
     started: started ? { url: started.url, amountPaise: Number(started.amount), at: new Date(started.at).toISOString() } : null,
     disputes: await buyerDisputes(db, Number(b.id)),
+    proofs: await buyerProofs(db, Number(b.id), new Date(now.getTime() - 30 * 86_400_000)),
     plans,
     language: b.language,
     sellerName: b.legal_name,

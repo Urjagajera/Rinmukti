@@ -27,13 +27,13 @@ export async function BuyerChanges({ changes, back, named }: { changes: BuyerCha
   const show = (c: BuyerChange, v: string | null) => (v === null ? "–" : c.field === "language" ? say(LANG_LABEL[v] ?? v) : v);
   return <section className="card buyer-changes" aria-labelledby="buyer-changes">
     <h2 id="buyer-changes">{t("Changes to review")}</h2>
-    <p className="hint">{owner ? t("These details came from a file or your accounting software. What you have saved stays until you choose.") : t("These details came from a file or the accounting software. An owner decides which to use.")}</p>
+    <p className="hint">{owner ? t("These details came from a file, your accounting software or the buyer. What you have saved stays until you choose.") : t("These details came from a file, the accounting software or the buyer. An owner decides which to use.")}</p>
     <ul>{changes.slice(0, SHOWN).map((c) => <li key={c.id}>
       <div>
         {named && <Link href={`/buyers/${encodeURIComponent(c.code)}`}><strong>{c.name}</strong></Link>}
         <dl><div><dt>{t("{detail} now", { detail: t(LABEL[c.field]) })}</dt><dd>{show(c, c.saved)}</dd></div>
           <div><dt>{t("New")}</dt><dd><strong>{show(c, c.value)}</strong></dd></div></dl>
-        <span className="hint">{t("From {source}, {date}", { source: c.source, date: day(c.seenOn, lang) })}</span>
+        <span className="hint">{t("From {source}, {date}", { source: say(c.source), date: day(c.seenOn, lang) })}</span>
       </div>
       {owner && <form action={answer.bind(null, c.id, c.value, back)}>
         <button name="use" value="yes" aria-label={t("Use the new {detail} for {name}", { detail: t(LABEL[c.field]), name: c.name })}>{t("Use new")}</button>

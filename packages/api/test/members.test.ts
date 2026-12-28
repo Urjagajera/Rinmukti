@@ -44,7 +44,7 @@ afterAll(() => db.close());
 const PLAN: Record<string, string> = {
   "GET /me": "oacv", "POST /me/pin": "oacv", "GET /me/devices": "oacv", "POST /me/devices/:id/end": "oacv", "POST /me/devices/end-others": "oacv", "POST /me/signout": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
   "GET /overview": "oacv", "GET /menu": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
-  "GET /tasks": "oacv", "GET /payments": "oacv", "GET /deliveries": "oacv", "POST /deliveries/:id/retry": "oc", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
+  "GET /tasks": "oacv", "GET /payments": "oacv", "GET /payment-proofs": "oacv", "GET /payment-proofs/:id/file": "oacv", "POST /payment-proofs/:id/verify": "oa", "POST /payment-proofs/:id/refuse": "oa", "GET /deliveries": "oacv", "POST /deliveries/:id/retry": "oc", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
   "GET /buyers/:code/statement": "oacv", "GET /buyers/:code/statement/pdf": "oacv",
   "GET /statements": "oav", "GET /statements/csv": "oav", "GET /buyers/:code/statement/csv": "oav",

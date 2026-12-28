@@ -4,12 +4,12 @@ import type { Permission } from "@rinmukti/core";
 const TABLE: Record<Permission, string[]> = {
   self: ["GET /me", "POST /me/pin", "POST /me/tour", "GET /me/devices", "POST /me/devices/:id/end", "POST /me/devices/end-others", "POST /me/signout", "POST /notices/read", "GET /me/alerts", "POST /me/alerts", "POST /me/alerts/keep", "POST /me/alerts/stop", "GET /notices/latest"],
   read: [
-    "GET /overview", "GET /menu", "GET /receivables", "GET /search", "GET /buyers", "GET /buyers/:code", "GET /bills/:id", "GET /tasks", "GET /payments",
+    "GET /overview", "GET /menu", "GET /receivables", "GET /search", "GET /buyers", "GET /buyers/:code", "GET /bills/:id", "GET /tasks", "GET /payments", "GET /payment-proofs", "GET /payment-proofs/:id/file",
     "GET /deliveries", "GET /cash-cycle", "GET /prediction", "GET /notices", "GET /calendar", "GET /disputes", "GET /proof/:id", "GET /installments",
     "GET /recovery", "GET /recovery/:id/pdf", "GET /buyers/:code/statement", "GET /buyers/:code/statement/pdf", "GET /voice", "GET /whatsapp",
     "POST /ask", // answers about cash and credit are checked again in the handler
   ],
-  bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import", "GET /books", "POST /books/read", "POST /books/approve", "POST /books/settle"],
+  bills: ["POST /bills", "POST /bills/:id/correct", "POST /bills/:id/payments", "POST /payments/:id/undo", "POST /payment-proofs/:id/verify", "POST /payment-proofs/:id/refuse", "POST /payments/statement/preview", "POST /payments/statement", "POST /invoices/scan", "POST /invoices/scan/review", "POST /invoices/preview", "POST /invoices/import", "GET /books", "POST /books/read", "POST /books/approve", "POST /books/settle"],
   contacts: ["POST /buyers/:code/contact", "POST /buyers/:code/details"],
   collect: ["GET /buyers/:code/access", "POST /buyers/:code/access", "POST /buyers/:code/access/:id/end", "POST /reminders/run", "POST /deliveries/:id/retry", "POST /tasks/:id/done", "POST /voice", "POST /whatsapp"],
   prepare: ["POST /proof", "POST /disputes/:id/review"], // resolving is checked again in the handler

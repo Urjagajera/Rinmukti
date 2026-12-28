@@ -33,6 +33,26 @@ export function dayText(iso: string, lang: Lang = "en") {
 const months = (text: string, lang: Lang) => text.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)t?\b/g, (_, d: string, m: string) => `${d} ${MONTH_NAMES[lang][MONTHS.indexOf(m)]}`);
 
 export const MESSAGES: ReadonlyArray<Row> = [
+  // Proof of payment (paymentProofs.ts, app.ts)
+  ["Add a photo, screenshot or PDF of the payment (JPEG, PNG or PDF).", "भुगतान की फ़ोटो, स्क्रीनशॉट या PDF जोड़ें (JPEG, PNG या PDF)।", "ચુકવણીનો ફોટો, સ્ક્રીનશૉટ કે PDF ઉમેરો (JPEG, PNG કે PDF)."],
+  ["Enter the amount you paid.", "चुकाई हुई रकम भरें।", "તમે ચૂકવેલી રકમ લખો."],
+  ["Choose the day you paid.", "भुगतान का दिन चुनें।", "ચુકવણીનો દિવસ પસંદ કરો."],
+  ["Enter the reference (UTR) or cheque number of your payment.", "अपने भुगतान का संदर्भ नंबर (UTR) या चेक नंबर भरें।", "તમારી ચુકવણીનો સંદર્ભ નંબર (UTR) કે ચેક નંબર લખો."],
+  ["Choose the bills you paid.", "चुकाए हुए बिल चुनें।", "તમે ચૂકવેલાં બિલ પસંદ કરો."],
+  ["One of these bills is already settled. Reload the page.", "इनमें से एक बिल पहले ही चुकता है। पेज फिर से खोलें।", "આમાંનું એક બિલ પહેલેથી ચૂકતે છે. પેજ ફરી ખોલો."],
+  ["A proof for one of these bills is already waiting to be checked.", "इनमें से एक बिल का सबूत पहले से जाँच में है।", "આમાંના એક બિલનો પુરાવો પહેલેથી તપાસમાં છે."],
+  ["You have sent many proofs today. Try again tomorrow.", "आपने आज बहुत सबूत भेजे हैं। कल फिर कोशिश करें।", "તમે આજે ઘણા પુરાવા મોકલ્યા છે. કાલે ફરી પ્રયાસ કરો."],
+  ["This file was already sent.", "यह फ़ाइल पहले ही भेजी जा चुकी है।", "આ ફાઇલ પહેલેથી મોકલાઈ છે."],
+  ["This file is too large. Send a screenshot or a smaller photo.", "यह फ़ाइल बहुत बड़ी है। स्क्रीनशॉट या छोटी फ़ोटो भेजें।", "આ ફાઇલ બહુ મોટી છે. સ્ક્રીનશૉટ કે નાનો ફોટો મોકલો."],
+  ["This proof already has an answer.", "इस सबूत का जवाब पहले ही दिया जा चुका है।", "આ પુરાવાનો જવાબ અપાઈ ચૂક્યો છે."],
+  ["These bills are already settled. Say so in your answer to the buyer.", "ये बिल पहले ही चुकता हैं। ख़रीदार को जवाब में यह बताएँ।", "આ બિલ પહેલેથી ચૂકતે છે. ખરીદદારને જવાબમાં આ જણાવો."],
+  ["Tell the buyer why in 3 to 300 characters.", "ख़रीदार को 3 से 300 अक्षरों में कारण बताएँ।", "ખરીદદારને 3 થી 300 અક્ષરમાં કારણ જણાવો."],
+  ["Payment proof sent", "भुगतान का सबूत भेजा गया", "ચુકવણીનો પુરાવો મોકલાયો"],
+  ["Payment proof to check", "भुगतान का सबूत जाँचना है", "ચુકવણીનો પુરાવો તપાસવાનો છે"],
+  ["Waiting for your check", "आपकी जाँच बाकी है", "તમારી તપાસ બાકી છે"],
+  ["Verified", "जाँचा गया", "તપાસાયું"],
+  ["Not accepted", "स्वीकार नहीं हुआ", "સ્વીકારાયું નથી"],
+  ["the buyer's page", "ख़रीदार का पेज", "ખરીદદારનું પેજ"],
   // Buyer details (buyerDetails.ts, ownerRoutes.ts)
   ["Enter the buyer's name.", "ख़रीदार का नाम भरें।", "ખરીદદારનું નામ લખો."],
   ["Another buyer already has this name. Add the city or branch to tell them apart.", "इस नाम का एक ख़रीदार पहले से है। पहचान के लिए शहर या शाखा जोड़ें।", "આ નામનો એક ખરીદદાર પહેલેથી છે. ઓળખવા માટે શહેર કે શાખા ઉમેરો."],

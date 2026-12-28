@@ -3,17 +3,21 @@ import { createHmac } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { istDate } from "@rinmukti/core";
+import { isLang, istDate } from "@rinmukti/core";
 import {
-  canEmailCode, closeBuyerHistory, emailBuyerCode, getBuyerHistory, getBuyerPage, historyBuyer, HISTORY_HOURS, openBuyerHistory, plain,
-  type AccessDigest, type Db, type EmailSender,
+  askBuyerChange, canEmailCode, closeBuyerHistory, emailBuyerCode, getBuyerHistory, getBuyerPage, historyBuyer, HISTORY_HOURS, openBuyerHistory, plain,
+  type AccessDigest, type Db, type EmailSender, type Sign,
 } from "@rinmukti/db";
+import { readDetails } from "./detailsBody";
 import { historyPage, historyGatePage, notFoundPage, offlineReceiptPage, readerOf } from "./pages";
 
 const COOKIE = "rmk_history";
 
 export const buyerDigest = (secret: Uint8Array): AccessDigest => (buyerId, code) =>
   createHmac("sha256", secret).update(`buyer:${buyerId}:${plain(code)}`).digest("hex");
+
+/** Signs the record of a payment the business verified (paymentProofs.ts). */
+export const paymentSign = (secret: Uint8Array): Sign => (text) => createHmac("sha256", secret).update(`payment-record:${text}`).digest("base64url");
 
 export function registerBuyerHistory(app: Hono, opts: { db: Db; authSecret: Uint8Array; now: () => Date; email?: EmailSender; publicBaseUrl: string }) {
   const { db, now } = opts;
@@ -36,7 +40,29 @@ export function registerBuyerHistory(app: Hono, opts: { db: Db; authSecret: Uint
     const buyer = await allowed(c);
     if (!buyer) return gate(c);
     const h = await getBuyerHistory(db, buyer);
-    return c.html(historyPage(readerOf(c, h.language), c.req.param("token"), h, istDate(now())));
+    return c.html(historyPage(readerOf(c, h.language), c.req.param("token"), h, istDate(now()), { saved: c.req.query("saved") }));
+  });
+  // The buyer's own choice: it changes only what they read and the reminders they get.
+  app.post(`${root}/language`, async (c) => {
+    const buyer = await allowed(c);
+    if (!buyer) return gate(c);
+    const { language } = await c.req.parseBody();
+    if (!isLang(language)) return c.redirect(home(c), 303);
+    await askBuyerChange(db, buyer, { language }, now());
+    return c.redirect(`${home(c)}?lang=${language}&saved=language`, 303); // this device follows as well
+  });
+  // Everything else waits for the business, which may have to check it against a tax record.
+  app.post(`${root}/details`, async (c) => {
+    const buyer = await allowed(c);
+    if (!buyer) return gate(c);
+    const { contact, phone, email, gstin, city } = await c.req.parseBody();
+    const read = readDetails({ contact, phone, email, gstin, city });
+    if (!("message" in read)) {
+      await askBuyerChange(db, buyer, read.details, now());
+      return c.redirect(`${home(c)}?saved=details#details`, 303);
+    }
+    const h = await getBuyerHistory(db, buyer);
+    return c.html(historyPage(readerOf(c, h.language, home(c)), c.req.param("token"), h, istDate(now()), { error: read.message }), 400);
   });
   app.post(`${root}/open`, async (c) => {
     const { code } = await c.req.parseBody();

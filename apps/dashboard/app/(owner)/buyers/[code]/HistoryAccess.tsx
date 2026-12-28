@@ -25,11 +25,11 @@ export function HistoryAccess({ buyer, access, make, end }: {
       setSay("The connection was lost. Try again.");
     }
   });
-  const message = made && `${t("See your bills and payments with {business}: {link}", { business: made.businessName, link: made.link })}\n${t("Ask us for the code.")}`;
+  const message = made && `${t("Your account with {business}: {link}", { business: made.businessName, link: made.link })}\n${t("Ask us for the code.")}`;
   return <details className="contact" open={made || note ? true : undefined}>
-    <summary>{t("Let {buyer} see their past bills and payments", { buyer })}</summary>
+    <summary>{t("Let {buyer} open their account page", { buyer })}</summary>
     <div className="invite">
-      <p className="hint">{t("They need a code as well as their link, because a link can be forwarded. A code works once, for 3 days, and opens their history for 24 hours. They never see scores, notes or your team.")}</p>
+      <p className="hint">{t("They need a code as well as their link, because a link can be forwarded. A code works once, for 3 days, and opens their account for 24 hours: past bills and payments, how they pay, their details and language. They never see scores, notes or your team.")}</p>
       {note && <div role="alert" className="banner critical">{say(note)}</div>}
       {made && message && <div className="invite" role="status">
         <p>{rich(t("Code, shown only now: {link}"), { link: <strong className="code">{made.code}</strong> })}</p>
@@ -42,7 +42,7 @@ export function HistoryAccess({ buyer, access, make, end }: {
       </div>}
       <div><button type="button" className="ghost" disabled={busy} onClick={() => act(make)}>{busy ? t("Working…") : made ? t("Make another code") : t("Make a code")}</button></div>
       {access.length > 0 && <ul className="devices">{access.map((a) => <li key={a.id}>
-        <div><strong>{a.openedAt ? t("History open on a device") : t("Code not used yet")}</strong>
+        <div><strong>{a.openedAt ? t("Account open on a device") : t("Code not used yet")}</strong>
           <p className="hint">{t(a.sentBy === "email" ? "Code sent to their email · {x} · until {until} IST" : "Code from your business · {x} · until {until} IST", { x: a.openedAt ? t("opened {openedAt} IST", { openedAt: ist(a.openedAt) }) : t("made {createdAt} IST", { createdAt: ist(a.createdAt) }), until: ist(a.until) })}</p></div>
         <button type="button" className="ghost" disabled={busy} onClick={() => act(() => end(a.id))}>{t("End access")}</button>
       </li>)}</ul>}

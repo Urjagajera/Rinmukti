@@ -8,14 +8,15 @@ import { integrationStatus } from "./integrations";
 import { exportZip } from "./dataExport";
 import { ownerNotices } from "./monitor";
 import { permissionFor } from "./permissions";
-import { buyerDigest } from "./buyerHistory";
+import { readDetails, oneLine } from "./detailsBody";
+import { buyerDigest, paymentSign } from "./buyerHistory";
 import { bodyLimit } from "hono/body-limit";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { decodeJwt, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, GSTIN, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -103,11 +104,16 @@ import {
   correctBill,
   getOwnerBill,
   getBillPayments,
+  countWaitingProofs,
+  listPaymentProofs,
+  readPaymentProof,
+  refusePaymentProof,
+  verifyPaymentProof,
   recordPayment,
   undoPayment,
   previewStatement,
   recordStatement,
-  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, type BuyerDetails,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -132,8 +138,6 @@ const asMember = (owner: OwnerProfile, m: Member): SignedIn => ({ ...owner, sess
 const teamRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]);
 
 const loginBody = z.object({ code: z.string().min(2).max(20), pin: z.string().regex(/^\d{4,8}$/), phone: z.string().trim().max(20).optional() });
-/** No line breaks or invisible characters, except the two joiners that Hindi and Gujarati spelling needs. */
-const oneLine = (max: number) => z.string().trim().min(2).max(max).regex(/^(?:[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|[\u200c\u200d])+$/u);
 const registerBody = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/),
   legalName: oneLine(120),
@@ -165,16 +169,6 @@ const contactBody = z
   .object({ optedOut: z.boolean().optional(), whatsappOptIn: z.boolean().optional(), phone: z.string().max(40).optional(),
     email: z.string().trim().max(200).regex(EMAIL_ADDRESS).optional(), language: z.enum(LANGUAGES).optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
-const emptyOr = <T extends z.ZodType>(schema: T) => z.union([z.string().trim().length(0), schema]);
-/** All the details of one buyer. An empty one is cleared; the name and the language always have a value. */
-const detailsBody = z.object({
-  name: oneLine(200), contact: emptyOr(oneLine(120)), phone: z.string().trim().max(40), email: emptyOr(z.string().trim().max(200).regex(EMAIL_ADDRESS)),
-  gstin: emptyOr(z.string().trim().toUpperCase().regex(GSTIN)), city: emptyOr(oneLine(60)), language: z.enum(LANGUAGES),
-}).partial().strict();
-const DETAIL_ERROR: Record<string, string> = {
-  name: "Enter the buyer's name.", contact: "Check the contact person's name.", email: "Enter a full email address, such as name@business.in.",
-  gstin: "Enter the 15-character GSTIN, or leave it empty.", city: "Check the city.",
-};
 /** Typed as people write it, such as 1,25,000 or ₹ 500. */
 const amountText = z.string().max(40).transform((s, ctx) => {
   const n = parseLooseAmount(s);
@@ -225,6 +219,7 @@ const paymentBody = z.object({
   received: z.literal(true, { error: "Confirm that you have this money. A message or screenshot from the buyer is not enough." }),
   separate: z.boolean().optional(),
 });
+const proofPaymentBody = paymentBody.omit({ submission: true, note: true });
 const allocation = z.object({ invoiceId: z.number().int().positive(), paise: z.number().int().positive() });
 const download = (c: Context, body: string | Uint8Array<ArrayBuffer>, type: string, name: string) => c.body(body, 200, {
   "Content-Type": type,
@@ -508,14 +503,15 @@ export function registerOwnerRoutes(
     if (bytes.length > maxProof) throw new RuleError("File exceeds the upload limit.");
     return c.json(await attachProof(db, c.get("owner").sellerId, body.invoice, body.kind, body.name, bytes, now(), actor(c.get("owner"))));
   });
+  const proofFile = (file: { mime: string; content: Uint8Array }, name: string) =>
+    new Response(new Uint8Array(file.content), { headers: {
+      "Content-Type": file.mime, "Content-Disposition": `attachment; filename="${name}.${file.mime === "application/pdf" ? "pdf" : file.mime === "image/png" ? "png" : "jpg"}"`,
+      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    }});
   o.get("/api/owner/proof/:id", async c => {
     const id = idParam.parse(c.req.param("id"));
     const file = await readProof(db, c.get("owner").sellerId, id);
-    const ext = file.mime === "application/pdf" ? "pdf" : file.mime === "image/png" ? "png" : "jpg";
-    return new Response(new Uint8Array(file.content), { headers: {
-      "Content-Type": file.mime, "Content-Disposition": `attachment; filename="delivery-${id}.${ext}"`,
-      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-    }});
+    return proofFile(file, `delivery-${id}`);
   });
 
   o.get("/api/owner/whatsapp", async c => {
@@ -785,8 +781,9 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/menu", async (c) => {
     const { sellerId, memberId, role } = c.get("owner");
-    const [work, notices, changes] = await Promise.all([openWork(db, sellerId), getNotices(db, sellerId, today(), memberId), can(role, "approve") ? listBuyerChanges(db, sellerId) : []]);
-    return c.json({ calls: work.openTasks, disputes: work.openDisputes, unread: notices.unread, buyerChanges: changes.length });
+    const [work, notices, changes, proofs] = await Promise.all([
+      openWork(db, sellerId), getNotices(db, sellerId, today(), memberId), can(role, "approve") ? listBuyerChanges(db, sellerId) : [], countWaitingProofs(db, sellerId)]);
+    return c.json({ calls: work.openTasks, disputes: work.openDisputes, unread: notices.unread, buyerChanges: changes.length, paymentProofs: proofs });
   });
 
   const history = (c: Context<Env>, limit: number) => getHistory(db, c.get("owner").sellerId, { ...historyQ.parse(c.req.query()), limit });
@@ -845,15 +842,9 @@ export function registerOwnerRoutes(
   // M84: one form for a buyer's details, and the owner's answer to details that came from a file or the books.
   o.post("/api/owner/buyers/:code/details", bodyLimit({ maxSize: 8192 }), async (c) => {
     const me = c.get("owner");
-    const body = detailsBody.safeParse(await c.req.json());
-    if (!body.success) {
-      const message = DETAIL_ERROR[String(body.error.issues[0]?.path[0])];
-      if (!message) throw body.error;
-      return c.json({ error: "invalid", message }, 400);
-    }
-    const phone = body.data.phone && parseLoosePhone(body.data.phone);
-    if (phone === null) return c.json({ error: "invalid", message: "Enter a 10-digit phone number, or leave it empty." }, 400);
-    return c.json({ changed: await setBuyerDetails(db, me.sellerId, buyerCode.parse(c.req.param("code")), { ...body.data, ...(phone === undefined ? {} : { phone }) } as Partial<BuyerDetails>, actor(me), now()) });
+    const body = readDetails(await c.req.json());
+    if ("message" in body) return c.json({ error: "invalid", message: body.message }, 400);
+    return c.json({ changed: await setBuyerDetails(db, me.sellerId, buyerCode.parse(c.req.param("code")), body.details, actor(me), now()) });
   });
   o.post("/api/owner/buyer-changes/:id", async (c) => {
     const me = c.get("owner");
@@ -999,6 +990,23 @@ export function registerOwnerRoutes(
     const paise = Math.round(amount * 100);
     if (paise <= 0) throw new RuleError("Enter an amount above zero.");
     return c.json(await recordPayment(db, opts.gateway, me.sellerId, idParam.parse(c.req.param("id")), { ...p, paise }, submission, today(), actor(me), now()));
+  });
+  /** M86: proof a buyer sent of a payment made outside the link. Only this answer records the money. */
+  o.get("/api/owner/payment-proofs", async (c) => c.json({ today: today(), proofs: await listPaymentProofs(db, c.get("owner").sellerId) }));
+  o.get("/api/owner/payment-proofs/:id/file", async (c) => {
+    const id = idParam.parse(c.req.param("id"));
+    return proofFile(await readPaymentProof(db, c.get("owner").sellerId, id), `payment-${id}`);
+  });
+  o.post("/api/owner/payment-proofs/:id/verify", async (c) => {
+    const me = c.get("owner");
+    const { amount, received: _, ...p } = proofPaymentBody.parse(await c.req.json());
+    return c.json(await verifyPaymentProof(db, opts.gateway, me.sellerId, idParam.parse(c.req.param("id")), { ...p, paise: Math.round(amount * 100) }, paymentSign(authSecret), today(), actor(me), now()));
+  });
+  o.post("/api/owner/payment-proofs/:id/refuse", async (c) => {
+    const me = c.get("owner");
+    const { answer } = z.object({ answer: z.string().max(400) }).strict().parse(await c.req.json());
+    await refusePaymentProof(db, me.sellerId, idParam.parse(c.req.param("id")), answer, actor(me), now());
+    return c.json({ ok: true });
   });
   o.post("/api/owner/payments/:id/undo", async (c) => {
     const me = c.get("owner");

@@ -67,7 +67,27 @@ async function holdBuyerChanges(tx: Db, waits: Seen[], source: string) {
   await tx.query("delete from buyer_changes c using jsonb_to_recordset($1::jsonb) as r(buyer bigint, field text) where c.waiting and c.buyer_id = r.buyer and c.field = r.field", [rows]);
   await tx.query(
     `insert into buyer_changes (buyer_id, field, value, waiting, source)
-     select r.buyer, r.field, r.value, true, $2 from jsonb_to_recordset($1::jsonb) as r(buyer bigint, field text, value text)`, [rows, source.slice(0, 200)]);
+     select r.buyer, r.field, r.value, true, $2 from jsonb_to_recordset($1::jsonb) as r(buyer bigint, field text, value text)
+     on conflict (buyer_id, field, value) do update set waiting = true, source = excluded.source, seen_at = now()`, [rows, source.slice(0, 200)]);
+}
+
+/** The source of what a buyer asked for on their own page. */
+export const BUYERS_PAGE = "the buyer's page";
+
+/** Details as the buyer wants them. The language they read is theirs to choose; everything else waits for the business. */
+export async function askBuyerChange(db: Db, buyerId: number, to: Partial<BuyerDetails>, at: Date): Promise<BuyerField[]> {
+  return db.transaction(async (tx) => {
+    const b = (await tx.query<{ seller: number; code: string }>("select seller_id::int as seller, buyer_code as code from buyers where id = $1", [buyerId])).rows[0]!;
+    await lockBusiness(tx, b.seller);
+    if (to.language) await changeBuyer(tx, b.seller, b.code, { language: to.language }, `buyer:${buyerId}`, at);
+    const old = (await tx.query<BuyerDetails>(`select ${SELECT} from buyers b where b.id = $1 for update`, [buyerId])).rows[0]!;
+    const asked = BUYER_FIELDS.filter((f) => f !== "language" && to[f] && !(old[f] && same(f, old[f], to[f])));
+    const waiting = await listBuyerChanges(tx, b.seller, b.code);
+    const fresh = asked.filter((f) => !waiting.some((w) => w.field === f && w.value === to[f]));
+    await holdBuyerChanges(tx, fresh.map((field) => ({ buyer: buyerId, field, value: to[field]! })), BUYERS_PAGE);
+    if (fresh.length) await appendAudit(tx, { actor: `buyer:${buyerId}`, action: "buyer.details_asked", entityType: "buyer", entityId: buyerId, payload: { fields: fresh }, at });
+    return fresh;
+  });
 }
 
 /** Names each buyer had, or has in a file or the books, so bills that still carry one find the same buyer. */

@@ -22,7 +22,7 @@ const EVENTS: Record<BuyerProfile["events"][number]["kind"], [string, SymbolName
   bill: ["Bill issued", "bill"], payment: ["Payment", "received"], reminder: ["Reminder", "chat"], call: ["Call", "phone"],
   whatsapp: ["WhatsApp conversation, simulated", "chat"], task: ["You followed up", "people"], promise: ["Promised a date", "calendar"],
   promise_result: ["Promise", "calendar"], plan: ["Installment plan", "calendar"], dispute: ["Dispute raised", "flag"],
-  dispute_resolved: ["Dispute resolved", "flag"],
+  dispute_resolved: ["Dispute resolved", "flag"], proof: ["Payment proof sent", "wallet"],
 };
 
 /** "24 Dec 2026, 12:00" from the API's IST text. */
@@ -106,6 +106,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         <ul>{p.credit.warnings.map((w) => <li key={w}>{say(w)}</li>)}</ul>
       </div>}
       {disputed.length > 0 && <div className="banner">{rich(t(disputed.length === 1 ? "{link}. Collection is on hold for it." : "{link}. Collection is on hold for them."), { link: <Link href="/disputes">{t(disputed.length === 1 ? "{n} bill is in dispute" : "{n} bills are in dispute", { n: disputed.length })}</Link> })}</div>}
+      {p.events.some((e) => e.kind === "proof" && e.detail === "Waiting for your check") && <div className="banner warning"><Link href="/activity#proofs">{t("Check the payment proof they sent")}</Link></div>}
       {promised.length > 0 && <div className="banner good">{t("Promised: {join}.", { join: promised.map((i) => t("{invoiceNumber} by {promisedOn}", { invoiceNumber: i.invoiceNumber, promisedOn: day(i.promisedOn, lang) })).join(", ") })}</div>}
 
       <h2>{t("Unpaid bills")}</h2>

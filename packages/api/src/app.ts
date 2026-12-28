@@ -4,12 +4,13 @@ import { schedulerHealthy, registerScheduler, type createScheduler } from "./sch
 import { registerBooks, type ZohoBooks } from "./books";
 import type { TwilioVoice } from "./twilioVoice";
 import { registerEmailReports } from "./email";
-import { registerBuyerHistory } from "./buyerHistory";
+import { bodyLimit } from "hono/body-limit";
+import { paymentSign, registerBuyerHistory } from "./buyerHistory";
 import type { AskAi } from "./askAi";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { istDate } from "@rinmukti/core";
+import { istDate, parseLooseAmount } from "@rinmukti/core";
 import {
   checkBuyerPayments,
   createInvoicePaymentLink,
@@ -24,6 +25,8 @@ import {
   makePromise,
   mockLinkState,
   NotFoundError,
+  getSignedRecord,
+  sendPaymentProof,
   PaymentError,
   receiptAfterReturn,
   recordLinkOpened,
@@ -38,7 +41,7 @@ import {
   type PaymentGateway,
 } from "@rinmukti/db";
 import { registerOwnerRoutes } from "./ownerRoutes";
-import { buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, readerOf, stopPage, unconfirmedPage } from "./pages";
+import { signedRecordPage, buyerPage, invoiceReceiptPage, mockCheckoutPage, notFoundPage, readerOf, stopPage, unconfirmedPage } from "./pages";
 
 export interface ApiOptions {
   db: Db;
@@ -134,7 +137,7 @@ export function createApp(opts: ApiOptions) {
 
   // ---------- invoice payments: the page behind every reminder link ----------
   // The address is the key to the page, so it is not passed on to a payment site, kept in a shared cache or indexed.
-  for (const path of ["/b/*", "/ir/*", "/paid"]) app.use(path, async (c, next) => {
+  for (const path of ["/b/*", "/ir/*", "/v/*", "/paid"]) app.use(path, async (c, next) => {
     await next();
     c.header("Referrer-Policy", "no-referrer");
     c.header("Cache-Control", "private, no-store");
@@ -236,6 +239,30 @@ export function createApp(opts: ApiOptions) {
     }
   });
 
+  // Proof of a payment made outside this page. The balance stays until the business has seen the money.
+  const maxProof = opts.maxUploadBytes ?? 5_000_000;
+  const proofError = async (c: Context, message: string) => {
+    const token = c.req.param("token")!;
+    const v = await getBuyerPage(db, token, now());
+    return v ? c.html(buyerPage(buyerReader(c, v.language), token, v, istDate(now()), message), 400) : c.html(notFoundPage(readerOf(c), "Payment page not found"), 404);
+  };
+  app.post("/b/:token/proof", bodyLimit({ maxSize: maxProof + 16_384, onError: (c) => proofError(c, "This file is too large. Send a screenshot or a smaller photo.") }), async (c) => {
+    const token = c.req.param("token");
+    const form = await c.req.parseBody({ all: true });
+    const text = (k: string) => (typeof form[k] === "string" ? form[k] : "");
+    const bills = ([] as unknown[]).concat(form.invoice ?? []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    try {
+      await sendPaymentProof(db, token, {
+        bills, method: form.method === "cash" ? "cash" : "bank", paise: Math.round((parseLooseAmount(text("amount")) ?? 0) * 100), paidOn: text("date"), reference: text("reference"),
+        file: form.file instanceof File ? Buffer.from(await form.file.arrayBuffer()) : Buffer.alloc(0),
+      }, now());
+      return c.redirect(`/b/${encodeURIComponent(token)}#proofs`, 303);
+    } catch (e) {
+      if (e instanceof RuleError || e instanceof NotFoundError) return proofError(c, e.message);
+      throw e;
+    }
+  });
+
   // The buyer cannot pay today and gives a date. Due dates and terms stay as they are.
   app.post("/b/:token/promise", async (c) => {
     const token = c.req.param("token");
@@ -263,6 +290,12 @@ export function createApp(opts: ApiOptions) {
     if (!opts.gateway.returnedFrom?.(back)) return c.html(notFoundPage(readerOf(c), "Payment not found"), 404);
     const receipt = await receiptAfterReturn(db, opts.gateway, back.linkId, back.paymentId);
     return receipt ? c.redirect(`/ir/${receipt}`, 303) : c.html(unconfirmedPage(readerOf(c)));
+  });
+
+  // The signed record of a payment the business verified. Its address is the signature.
+  app.get("/v/:signature", async (c) => {
+    const r = await getSignedRecord(db, c.req.param("signature"), paymentSign(authSecret));
+    return r ? c.html(signedRecordPage(readerOf(c, r.language), r)) : c.html(notFoundPage(readerOf(c), "Payment not found"), 404);
   });
 
   app.get("/ir/:token", async (c) => {

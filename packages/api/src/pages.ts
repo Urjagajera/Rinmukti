@@ -3,7 +3,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { addDays, dayText, isLang, LANGS, localize, type Lang } from "@rinmukti/core";
 import { buyerTranslator, type BuyerKey } from "./buyerWords";
 import { disputeReasons } from "@rinmukti/db";
-import type { BuyerHistory, BuyerPageView, BuyerPaymentView, InvoiceReceiptView } from "@rinmukti/db";
+import type { BuyerHistory, BuyerPageView, BuyerPaymentView, BuyerProofView, InvoiceReceiptView, SignedRecord } from "@rinmukti/db";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -35,7 +35,7 @@ function wordsFor({ lang }: Reader) {
 }
 
 /** Puts back what was typed after a change of language or an error. Kept in this tab only, and dropped at the next page. The code is never kept. */
-const KEEP = `<script>(()=>{const s=sessionStorage,k="rmk:"+location.pathname.replace(/\\/(pay|dispute|installments(\\/\\d+)?|promise)$/,""),f=()=>[...document.querySelectorAll("input:not([type=hidden]):not([name=code]),select,textarea")],d=()=>[...document.querySelectorAll("details")];
+const KEEP = `<script>(()=>{const s=sessionStorage,k="rmk:"+location.pathname.replace(/\\/(pay|dispute|installments(\\/\\d+)?|promise|proof|details)$/,""),f=()=>[...document.querySelectorAll("input:not([type=hidden]):not([type=file]):not([name=code]),select,textarea")],d=()=>[...document.querySelectorAll("details")];
 const save=()=>{try{s.setItem(k,JSON.stringify([f().map(e=>e.type=="checkbox"?e.checked:e.value),d().map(e=>e.open)]))}catch{}};
 try{const v=JSON.parse(s.getItem(k)||"null");s.removeItem(k);const e=f(),o=d();if(v&&v[0].length==e.length&&v[1].length==o.length&&(/[?&]lang=/.test(location.search)||document.querySelector("[role=alert]"))){e.forEach((x,i)=>x.type=="checkbox"?x.checked=v[0][i]:x.value=v[0][i]);o.forEach((x,i)=>x.open=v[1][i])}}catch{}
 document.querySelectorAll("form").forEach(x=>x.addEventListener("submit",save));document.querySelectorAll(".langs a").forEach(x=>x.addEventListener("click",save))})()</script>`;
@@ -63,8 +63,8 @@ function page(w: Reader, title: string, body: string) {
   table{width:100%;border-collapse:collapse;font-size:14px}td{padding:12px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
   td.num{text-align:right;white-space:nowrap}label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
   .err,.warn{color:var(--red)}.ok{color:var(--brand)}
-  textarea,input[type=number],input[type=text],select,input[type=date]{width:100%;min-height:48px;padding:12px;border:1px solid var(--edge);border-radius:12px;font:inherit;background:#fffdf7;color:var(--text);margin-top:4px}
-  input[type=text]{font-size:18px;letter-spacing:.08em;text-transform:uppercase}
+  textarea,input:not([type=checkbox]),select{width:100%;min-height:48px;padding:12px;border:1px solid var(--edge);border-radius:12px;font:inherit;background:#fffdf7;color:var(--text);margin-top:4px}
+  input[name=code]{font-size:18px;letter-spacing:.08em;text-transform:uppercase}
   .field{display:block;margin-top:12px}
   dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;text-align:right}
   button,.go{display:block;width:100%;min-height:48px;padding:12px;border:1px solid var(--brand);border-radius:12px;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer;margin-top:12px}
@@ -169,7 +169,7 @@ export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: str
       <button class="secondary">${t("Tell {seller}", { seller })}</button>
       <p class="muted">${t("Latest date: {date}. This does not change the invoice's due date or terms.", { date: day(v.promise.until) })}</p>
     </form></details>` : "";
-  const options = promise + plan.form + dispute.form;
+  const options = proofForm(w, token, v, today) + promise + plan.form + dispute.form;
   return page(w,
     t("Pay {seller}", { seller }),
     `<div class="card">
@@ -199,13 +199,14 @@ export function buyerPage(w: Reader, token: string, v: BuyerPageView, today: str
       ${payAll ? `${v.started ? payAll : ""}<button class="secondary">${t("Pay selected invoices")}</button>` : ""}
       <p class="muted">${t("You pay on the payment gateway's page. An invoice counts as paid only when the gateway confirms the payment; you get a receipt straight away.")}</p>
     </form>` : ""}
+    ${proofCard(w, v.proofs, seller)}
     ${dispute.cards}
     ${plan.cards}
     ${options ? `<h2>${t("Other options")}</h2>${options}` : ""}
     ${v.receipts.length ? `<div class="card"><h2>${t("Receipts from the last 30 days")}</h2><table>${v.receipts.map((r) =>
       `<tr><td><a href="/ir/${esc(r.token)}">${esc(r.receiptNo)}</a><br><span class="muted">${esc(ist(r.paidAt))}</span></td><td class="num">${rupees(r.amountPaise)}</td></tr>`).join("")}</table></div>` : ""}
-    <div class="card"><b>${t("Older bills and payments")}</b><div class="muted">${t("See every bill and payment, including cash and bank transfers. You need a code, because this link may have been forwarded.")}</div>
-      <a class="go" href="/b/${esc(token)}/history">${t("See my history")}</a></div>
+    <div class="card"><b>${t("Your account with {seller}", { seller })}</b><div class="muted">${t("Your payment record, past bills and payments, your details and your language. You need a code, because this link may have been forwarded.")}</div>
+      <a class="go" href="/b/${esc(token)}/history">${t("Open my account")}</a></div>
     <p class="muted">${t("Questions about an invoice? Contact {seller} directly. Reply STOP to their message to stop reminders.", { seller })}</p>`,
   );
 }
@@ -307,19 +308,74 @@ function disputeCards(w: Reader, token: string, v: BuyerPageView) {
   return { cards, form };
 }
 
+const PROOF_STATE = { waiting: "Waiting for {seller} to check", verified: "Checked and signed by {seller}", refused: "Not accepted by {seller}", undone: "Taken back by {seller}" } as const;
+
+/** What the buyer sent and what the business said. */
+function proofCard(w: Reader, proofs: BuyerProofView[], seller: string) {
+  const { t, day } = wordsFor(w);
+  return proofs.length ? `<div class="card" id="proofs"><h2>${t("Payments you told {seller} about", { seller })}</h2><table>${proofs.map((p) => `<tr><td>
+      <b class="${p.state === "refused" || p.state === "undone" ? "warn" : "ok"}">${t(PROOF_STATE[p.state], { seller })}</b>
+      <br><span class="muted">${t("Paid on {date}", { date: day(p.paidOn) })} · ${t("for {bills}", { bills: p.bills.join(", ") })}</span>
+      ${p.state === "refused" ? `<br>${esc(p.answer ?? "")}` : ""}${p.signature ? `<br><a href="/v/${esc(p.signature)}">${t("Signed record")}</a>` : ""}</td><td class="num">${rupees(p.paise)}</td></tr>`).join("")}</table></div>` : "";
+}
+
+/** For money sent outside this page. It is a claim, so it says what happens next. */
+function proofForm(w: Reader, token: string, v: BuyerPageView, today: string) {
+  const { t } = wordsFor(w);
+  const seller = v.sellerName;
+  if (!v.invoices.length) return "";
+  return `<details class="card"><summary><b>${t("Already paid by bank or cash?")}</b></summary>
+    <form method="post" action="/b/${esc(token)}/proof" enctype="multipart/form-data">
+      <p class="muted">${t("Send proof and {seller} checks it. Reminders for these bills wait until then. The balance changes only after {seller} has seen the money.", { seller })}</p>
+      <fieldset style="border:0;padding:0;margin:0"><legend>${t("Which bills?")}</legend>${v.invoices.map((i) =>
+        `<label style="padding:6px 0"><input type="checkbox" name="invoice" value="${i.id}"${v.invoices.length === 1 ? " checked" : ""}><span><b>${esc(i.number)}</b> · ${rupees(i.outstandingPaise)}</span></label>`).join("")}</fieldset>
+      <label class="field">${t("Amount you paid (₹)")}<input type="text" name="amount" inputmode="decimal" maxlength="40" required autocomplete="off"></label>
+      <label class="field">${t("Day you paid")}<input type="date" name="date" max="${today}" required></label>
+      <label class="field">${t("How")}<select name="method"><option value="bank">${t("Bank transfer, UPI or cheque")}</option><option value="cash">${t("Cash")}</option></select></label>
+      <label class="field">${t("Reference (UTR) or cheque number, not needed for cash")}<input type="text" name="reference" maxlength="60" autocomplete="off"></label>
+      <label class="field">${t("Screenshot, photo or PDF, up to 5 MB")}<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+      <button>${t("Send proof")}</button>
+    </form></details>`;
+}
+
+/** What the business signed. Open to whoever has the address, so it can be shown to an accountant. */
+export function signedRecordPage(w: Reader, r: SignedRecord) {
+  const { t, day, ist } = wordsFor(w);
+  const seller = r.sellerName;
+  const good = r.intact && !r.undone;
+  return page(w, t("Signed record"), `<div class="card">
+      ${good ? bridge("whole") : ""}
+      <span class="badge ${good ? "ok" : "warn"}">${good ? t("CHECKED AND SIGNED") : r.undone ? t("TAKEN BACK") : t("CHANGED AFTER SIGNING")}</span>
+      <h1 style="margin-top:12px">${t("Payment record")}</h1>
+      ${good ? "" : `<p class="err" role="alert">${r.undone ? t("{seller} took this payment back after signing it. Ask them why.", { seller }) : t("The details below are not the ones that were signed. Do not rely on this record.")}</p>`}
+      <div class="amount">${rupees(r.paise)}</div>
+      <dl>
+        <dt>${t("Record no.")}</dt><dd>${r.payment}</dd>
+        <dt>${t("Paid to")}</dt><dd>${esc(seller)}</dd>
+        <dt>${t("Paid by")}</dt><dd>${esc(r.buyerName)}</dd>
+        <dt>${t("Paid on")}</dt><dd>${esc(day(r.paidOn))}</dd>
+        <dt>${t("How")}</dt><dd>${t(HOW[r.method])}</dd>
+        ${r.reference ? `<dt>${t("Bank reference")}</dt><dd>${esc(r.reference)}</dd>` : ""}
+        <dt>${t("Signed on")}</dt><dd>${esc(ist(r.signedAt))}</dd>
+      </dl>
+    </div>
+    ${r.bills.length ? `<div class="card"><h2>${t("Bills")}</h2><table>${r.bills.map((b) => `<tr><td>${esc(b.number)}</td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}</table></div>` : ""}
+    <p class="muted">${t("{seller} saw this money and signed this record in Rinmukti. No payment company confirmed it. The page checks the signature each time it opens, so a changed record shows here.", { seller })}</p>`);
+}
+
 /** Asks for the code. The link alone never shows past bills or payments. */
 export function historyGatePage(w: Reader, token: string, seller: string, canEmail: boolean, tell: { error?: string; note?: string }) {
   const { t, say } = wordsFor(w);
   const at = `/b/${esc(token)}/history`;
-  return page(w, t("Your history"), `<div class="card">
+  return page(w, t("Your account"), `<div class="card">
       <div class="muted">${esc(seller)}</div>
-      <h1>${t("See your bills and payments")}</h1>
-      <p class="muted">${t("This link may have been forwarded, so your history needs a code. It opens for 24 hours, on this device only.")}</p>
+      <h1>${t("Open your account")}</h1>
+      <p class="muted">${t("This link may have been forwarded, so your account needs a code. It opens for 24 hours, on this device only.")}</p>
       ${tell.error ? `<p class="err" role="alert">${say(tell.error)}</p>` : ""}${tell.note ? `<p class="ok" role="status">${say(tell.note)}</p>` : ""}
       <form method="post" action="${at}/open">
         <label class="field" for="code">${t("Code")}</label>
         <input id="code" type="text" name="code" required maxlength="20" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">
-        <button>${t("Show my history")}</button>
+        <button>${t("Open my account")}</button>
       </form>
     </div>
     <div class="card"><b>${t("No code?")}</b>
@@ -331,26 +387,52 @@ export function historyGatePage(w: Reader, token: string, seller: string, canEma
 
 const HOW = { online: "Paid online", cash: "Cash", bank: "Bank transfer", books: "In the seller's books" } as const;
 
-export function historyPage(w: Reader, token: string, h: BuyerHistory, today: string) {
-  const { t, day } = wordsFor(w);
+const LABELS = { name: "Business name", contact: "Contact person", phone: "Phone", email: "Email", gstin: "GSTIN", city: "City" } as const;
+const FIELDS = [["contact", "text", 120], ["phone", "tel", 40], ["email", "email", 200], ["gstin", "text", 15], ["city", "text", 60]] as const;
+
+/** The buyer's account: how they pay, every bill and payment, their details and language. Behind the code. */
+export function historyPage(w: Reader, token: string, h: BuyerHistory, today: string, tell: { error?: string; saved?: string } = {}) {
+  const { t, say, day } = wordsFor(w);
   const seller = h.sellerName;
   const at = `/b/${esc(token)}/history`;
   const billState = (b: BuyerHistory["bills"][number]) =>
     b.status === "paid" ? `<span class="ok">${b.paidOn ? t("Paid on {date}", { date: day(b.paidOn) }) : t("Paid")}</span>`
       : `${b.status === "disputed" ? `<b class="warn">${t("On hold, under review")}</b>` : b.dueDate < today ? `<span class="late">${t("Overdue")}</span>` : t("Not due yet")} · ${t("{amount} left", { amount: rupees(b.paise - b.paidPaise) })}${b.paidPaise ? `, ${t("{amount} paid", { amount: rupees(b.paidPaise) })}` : ""}`;
-  return page(w, t("Your history"), `<div class="card">
+  const s = h.stats;
+  const usual = s.avgDays === null ? "" : s.avgDays === 0 ? t("On the due date") : t(s.avgDays > 0 ? (s.avgDays === 1 ? "{n} day after the due date" : "{n} days after the due date") : s.avgDays === -1 ? "{n} day before the due date" : "{n} days before the due date", { n: Math.abs(s.avgDays) });
+  return page(w, t("Your account"), `<div class="card">
       <div class="muted">${esc(seller)}</div>
-      <h1>${t("Bills and payments")}</h1>
+      <h1>${t("Your account")}</h1>
       <div class="muted">${t("for {name}", { name: h.buyerName })}</div>
       <a class="go" href="/b/${esc(token)}">${t("What is due now")}</a>
     </div>
+    ${tell.error ? `<div class="card err" role="alert">${say(tell.error)}</div>` : ""}
+    ${tell.saved === "language" ? `<div class="card ok" role="status">${t("Saved. Your reminders will come in this language.")}</div>` : tell.saved === "details" ? `<div class="card ok" role="status">${t("Sent. {seller} checks your details before they change.", { seller })}</div>` : ""}
+    <div class="card"><h2>${t("How you pay")}</h2><dl>
+      <dt>${t("Still to pay")}</dt><dd><b>${rupees(s.owedPaise)}</b></dd>
+      <dt>${t("Paid so far")}</dt><dd>${rupees(s.paidPaise)}</dd>
+      ${s.billsPaid ? `<dt>${t("Paid on time")}</dt><dd>${t("{k} of {n} bills", { k: s.onTime, n: s.billsPaid })}</dd>
+      <dt>${t("On average")}</dt><dd>${usual}</dd>` : ""}
+    </dl></div>
+    ${proofCard(w, h.proofs, seller)}
     <div class="card"><h2>${t("Payments")}</h2>${h.payments.length ? `<table>${h.payments.map((p) => `<tr><td><b>${esc(day(p.paidOn))}</b> · ${t(HOW[p.how])}
       <br><span class="muted">${p.bills.length ? t("for {bills}", { bills: p.bills.map((b) => b.number).join(", ") }) : ""}${p.unusedPaise ? `${p.bills.length ? " · " : ""}${t("{amount} not used on a bill yet", { amount: rupees(p.unusedPaise) })}` : ""}</span>
       ${p.receiptToken ? `<br><a href="/ir/${esc(p.receiptToken)}">${t("Receipt {no}", { no: p.reference ?? "" })}</a>` : p.offlineId !== null ? `<br><a href="${at}/payment/${p.offlineId}">${t("Payment record")}</a>` : ""}</td><td class="num">${rupees(p.paise)}</td></tr>`).join("")}</table>` : `<p class="muted">${t("No payments yet.")}</p>`}</div>
     <div class="card"><h2>${t("Bills")}</h2>${h.bills.length ? `<table>${h.bills.map((b) => `<tr><td><b>${esc(b.number)}</b><br><span class="muted">${esc(day(b.invoiceDate))} · ${t("due {date}", { date: day(b.dueDate) })}<br>${billState(b)}</span></td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}</table>` : `<p class="muted">${t("No bills yet.")}</p>`}</div>
+    <div class="card" id="details"><h2>${t("Your details")}</h2>
+      ${h.asked.length ? `<p class="ok">${t("Waiting for {seller} to check: {details}.", { seller, details: h.asked.map((f) => t(LABELS[f as keyof typeof LABELS])).join(", ") })}</p>` : ""}
+      <dl><dt>${t("Business name")}</dt><dd>${esc(h.details.name ?? "")}</dd></dl>
+      <form method="post" action="${at}/details">
+        ${FIELDS.map(([f, type, max]) => `<label class="field">${t(LABELS[f])}<input type="${type}" name="${f}" maxlength="${max}" value="${esc(h.details[f] ?? "")}"></label>`).join("")}
+        <button class="secondary">${t("Ask {seller} to change these", { seller })}</button>
+        <p class="muted">${t("The old details stay until {seller} agrees. A new phone or email closes this page, and you will need a new code.", { seller })}</p>
+      </form></div>
+    <div class="card"><h2>${t("Your language")}</h2><form method="post" action="${at}/language">
+      <label class="field">${t("For reminders, answers and these pages")}<select name="language">${(Object.keys(LANGS) as Lang[]).map((l) => `<option value="${l}" lang="${l}"${l === h.language ? " selected" : ""}>${LANGS[l]}</option>`).join("")}</select></label>
+      <button class="secondary">${t("Save language")}</button></form></div>
     ${h.more ? `<p class="muted">${t("Showing the latest 100. Ask {seller} for older ones.", { seller })}</p>` : ""}
     <p class="muted">${t("Something missing or wrong? Tell {seller}.", { seller })}</p>
-    <form method="post" action="${at}/close"><button class="secondary">${t("Close history on this device")}</button></form>`);
+    <form method="post" action="${at}/close"><button class="secondary">${t("Close my account on this device")}</button></form>`);
 }
 
 /** Cash or a bank transfer the business recorded. Not confirmed by a payment company, and it says so. */
@@ -372,5 +454,5 @@ export function offlineReceiptPage(w: Reader, token: string, h: BuyerHistory, p:
     <div class="card"><h2>${t("Bills")}</h2><table>${p.bills.map((b) => `<tr><td>${esc(b.number)}</td><td class="num">${rupees(b.paise)}</td></tr>`).join("")}
       ${p.unusedPaise ? `<tr><td>${t("Not used on a bill yet")}</td><td class="num">${rupees(p.unusedPaise)}</td></tr>` : ""}</table></div>
     <p class="muted">${t("{seller} recorded this payment. No payment company confirmed it.", { seller: h.sellerName })}</p>
-    <a class="go" href="/b/${esc(token)}/history">${t("Back to history")}</a>`);
+    <a class="go" href="/b/${esc(token)}/history">${t("Back to my account")}</a>`);
 }

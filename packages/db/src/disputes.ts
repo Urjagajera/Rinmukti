@@ -7,7 +7,6 @@ export const disputeReasons = [
   "Wrong invoice or amount",
   "Goods not received",
   "Damaged or incomplete delivery",
-  "Payment already made",
   "Other",
 ] as const;
 export const proofKinds = [
@@ -17,6 +16,12 @@ export const proofKinds = [
   "Delivery photo",
   "Other proof",
 ] as const;
+
+/** What a file is by its first bytes, whatever its name says. */
+export const fileType = (bytes: Buffer) =>
+  bytes.subarray(0, 5).toString() === "%PDF-" ? "application/pdf"
+    : bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "image/png"
+      : bytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "image/jpeg" : null;
 
 export async function reportDispute(
   db: Db,
@@ -181,14 +186,7 @@ export async function attachProof(
   now: Date,
   actor = "owner:" + seller,
 ) {
-  const mime =
-    bytes.subarray(0, 5).toString() === "%PDF-"
-      ? "application/pdf"
-      : bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
-        ? "image/png"
-        : bytes.subarray(0, 3).toString("hex") === "ffd8ff"
-          ? "image/jpeg"
-          : null;
+  const mime = fileType(bytes);
   if (!mime || !proofKinds.some((k) => k === kind))
     throw new RuleError("Choose a proof type and upload a PDF, JPEG or PNG.");
   const digest = createHash("sha256").update(bytes).digest("hex");

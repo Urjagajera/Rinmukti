@@ -517,3 +517,12 @@ button.ghost.danger { color:var(--critical-text); border-color:var(--critical-te
 ::view-transition-old(root) { animation:none }
 ::view-transition-new(root) { animation:reveal .5s cubic-bezier(.3,.05,.2,1) }
 @media(prefers-reduced-motion:reduce) { ::view-transition-new(root) { animation:none } }
+/* M86: proofs of payment */
+.proofs { margin-bottom:20px }
+.proofs h2 { margin:0 }
+.proofs ul { list-style:none; margin:8px 0 0; padding:0 }
+.proofs li { display:grid; grid-template-columns:140px minmax(0,1fr); gap:20px; padding:16px 0; border-top:1px solid var(--grid) }
+.proofs li p { margin:0 0 8px; overflow-wrap:anywhere }
+.proof-file { display:grid; place-items:center; align-self:start; min-height:96px; border:1px solid var(--ring); border-radius:12px; overflow:hidden; text-align:center; font-size:14px }
+.proof-file img { display:block; width:100%; max-height:220px; object-fit:cover; object-position:top }
+@media(max-width:600px){ .proofs li { grid-template-columns:minmax(0,1fr) } .proof-file img { max-height:160px } }

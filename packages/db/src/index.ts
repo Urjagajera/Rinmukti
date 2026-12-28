@@ -22,6 +22,7 @@ export * from "./buyerProfile";
 export * from "./buyerDetails";
 export * from "./ownerBills";
 export * from "./offlinePayments";
+export * from "./paymentProofs";
 export * from "./agenda";
 export * from "./accounts";
 export * from "./members";

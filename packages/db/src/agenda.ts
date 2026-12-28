@@ -9,7 +9,7 @@ import { addDays } from "@rinmukti/core";
 import type { Db } from "./client";
 import { listPlans } from "./installments";
 
-export type AgendaKind = "bill" | "promise" | "installment" | "call" | "callback" | "dispute";
+export type AgendaKind = "bill" | "promise" | "installment" | "call" | "callback" | "dispute" | "proof";
 
 export interface AgendaItem {
   /** Names this event. A new due date, or the bill becoming late, is a new event and so unread again. */
@@ -57,6 +57,9 @@ export async function getAgenda(db: Db, sellerId: number, today: string, from: s
        union all
        select 'dispute:' || d.id, 'dispute', (d.opened_at at time zone 'Asia/Kolkata')::date, null, d.invoice_id
          from invoice_disputes d join live on live.id = d.invoice_id where d.resolved_at is null
+       union all
+       select 'proof:' || f.id, 'proof', (f.sent_at at time zone 'Asia/Kolkata')::date, null, f.invoice_ids[1]
+         from payment_proofs f join live on live.id = f.invoice_ids[1] where f.state = 'waiting'
      )
      select items.key, items.kind, items.day::text as date, items.time, live.id::int as "invoiceId", live.invoice_number as "invoiceNumber",
             live.buyer_code as "buyerCode", live.name as "buyerName", live.owed::text as amount

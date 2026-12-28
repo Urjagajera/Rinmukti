@@ -6,6 +6,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { istDate } from "@rinmukti/core";
 import { randomCode } from "./accounts";
 import { appendAudit } from "./audit";
+import { BUYERS_PAGE } from "./buyerDetails";
+import { buyerProofs, type BuyerProofView } from "./paymentProofs";
 import type { Db } from "./client";
 import { outreachHeld } from "./hold";
 import { canEmail, emailsLeftToday, type EmailSender } from "./email";
@@ -168,6 +170,12 @@ export interface BuyerHistory {
   buyerName: string;
   bills: Array<{ number: string; invoiceDate: string; dueDate: string; paise: number; paidPaise: number; status: string; paidOn: string | null }>;
   payments: BuyerPaymentView[];
+  /** The buyer's own record. No score: only what they can count themselves. */
+  stats: { billsPaid: number; onTime: number; /** Average days from due date to payment; below zero is early. */ avgDays: number | null; paidPaise: number; owedPaise: number };
+  details: Record<"name" | "contact" | "phone" | "email" | "gstin" | "city", string | null>;
+  /** Details the buyer asked to change and the business has not answered yet. */
+  asked: string[];
+  proofs: BuyerProofView[];
   more: boolean;
 }
 
@@ -193,7 +201,16 @@ export async function getBuyerHistory(db: Db, buyerId: number): Promise<BuyerHis
        select 'books', null, null, p.paid_on::text, (p.amount * 100)::bigint::text, '0', null, json_build_array(json_build_object('number', i.invoice_number, 'paise', (p.amount * 100)::bigint))
          from invoice_payments p join invoices i on i.id = p.invoice_id where i.buyer_id = $1 and p.gateway_payment_id is null and p.offline_payment_id is null
      ) x order by "paidOn" desc limit ${SHOWN + 1}`, [buyerId])).rows;
+  const stats = (await db.query<{ billsPaid: number; onTime: number; avgDays: number | null; paid: string; owed: string }>(
+    `select count(*) filter (where status = 'paid' and paid_on is not null)::int as "billsPaid", count(*) filter (where status = 'paid' and paid_on <= due_date)::int as "onTime",
+            round(avg(paid_on - due_date) filter (where status = 'paid'))::int as "avgDays", (coalesce(sum(amount_paid), 0) * 100)::bigint::text as paid,
+            (coalesce(sum(amount - amount_paid) filter (where status <> 'paid'), 0) * 100)::bigint::text as owed
+       from invoices where buyer_id = $1 and status <> 'written_off'`, [buyerId])).rows[0]!;
+  const details = (await db.query<BuyerHistory["details"]>("select name, contact_name as contact, phone, email, gstin, city from buyers where id = $1", [buyerId])).rows[0]!;
+  const asked = (await db.query<{ field: string }>("select field from buyer_changes where buyer_id = $1 and waiting and source = $2 order by id", [buyerId, BUYERS_PAGE])).rows.map((r) => r.field);
   return {
+    stats: { billsPaid: stats.billsPaid, onTime: stats.onTime, avgDays: stats.avgDays, paidPaise: Number(stats.paid), owedPaise: Number(stats.owed) },
+    details, asked, proofs: await buyerProofs(db, buyerId, null),
     ...who, more: bills.length > SHOWN || payments.length > SHOWN,
     bills: bills.slice(0, SHOWN).map(({ paid, ...b }) => ({ ...b, paise: Number(b.paise), paidPaise: Number(paid) })),
     payments: payments.slice(0, SHOWN).map(({ unused, ...p }) => ({ ...p, paise: Number(p.paise), unusedPaise: Number(unused) })),

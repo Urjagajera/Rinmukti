@@ -29,7 +29,7 @@ const api = async (path: string, body?: object, token = owner) => {
 };
 const open = async (token: string, code: string) => post(`/b/${token}/history/open`, { code });
 const history = (token: string, cookie = "") => get(`/b/${token}/history`, cookie);
-const SHOWN = "Bills and payments</h1>";
+const SHOWN = "Your account</h1>";
 
 beforeEach(async () => {
   clock = AT;

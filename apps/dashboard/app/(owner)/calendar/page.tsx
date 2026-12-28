@@ -37,7 +37,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <b>{inr(amount / 100, { compact: true })}</b> {p.buyerName}<small>{label}</small></Link></li>;
   };
   const entry = (i: AgendaItem | PlanDate) => "plan" in i ? step(i) : <li key={i.key}>
-    <Link className={`entry ${i.date < c.today && i.kind !== "dispute" ? "late" : ""}`} href={AGENDA[i.kind].href(i, calls)} title={`${say(agendaLabel(i, c.today))}: ${i.buyerName}, ${i.invoiceNumber}, ${inr(i.amount)}`}>
+    <Link className={`entry ${i.date < c.today && i.kind !== "dispute" && i.kind !== "proof" ? "late" : ""}`} href={AGENDA[i.kind].href(i, calls)} title={`${say(agendaLabel(i, c.today))}: ${i.buyerName}, ${i.invoiceNumber}, ${inr(i.amount)}`}>
       <b>{i.time ?? inr(i.amount, { compact: true })}</b> {i.buyerName}<small>{say(agendaLabel(i, c.today))}</small>
     </Link>
   </li>;

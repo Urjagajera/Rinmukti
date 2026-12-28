@@ -40,6 +40,7 @@ export const OWNED: Owned[] = [
   { table: "reminder_messages", file: "messages", where: ownSeller, secret: ["stop_token", "delivery_key"] },
   { table: "invoice_scores", file: "late-payment-scores", where: ownBill },
   { table: "invoice_payments", file: "payments-on-bills", where: ownBill },
+  { table: "payment_proofs", file: "payment-proofs", where: ownSeller, secret: ["content", "signature"] }, // the files themselves go in proof/
   { table: "offline_payments", file: "cash-and-bank-payments", where: ownSeller, secret: ["once_key"] },
   { table: "invoice_gateway_payments", file: "online-payments-and-receipts", where: "link_id in (select id from invoice_payment_links where seller_id = $1)", secret: ["receipt_token", "gateway_event_id"] },
   {
@@ -81,7 +82,7 @@ const about = (type: string, table: string, bill = "null::bigint", buyer = "null
   `select '${type}' as type, id::text as id, ${bill} as bill, ${buyer} as buyer from ${table} where ${OWNED.find((o) => o.table === table)!.where}`;
 /** What business $1's history entries can be about, with the bill or buyer each belongs to. The log is shared, so entries are matched by this. */
 export const HISTORY_ABOUT = [
-  about("buyer", "buyers", undefined, "id"), about("invoice", "invoices", "id", "buyer_id"), about("offline_payment", "offline_payments", undefined, "buyer_id"),
+  about("buyer", "buyers", undefined, "id"), about("invoice", "invoices", "id", "buyer_id"), about("offline_payment", "offline_payments", undefined, "buyer_id"), about("payment_proof", "payment_proofs", undefined, "buyer_id"),
   about("whatsapp_exchange", "whatsapp_exchanges", "invoice_id", "buyer_id"), about("member", "members"), about("invite", "invites"), about("invoice_intake_batch", "invoice_intake_batches"),
   ...[["delivery_evidence", "delivery_evidence"], ["installment_plan", "installment_plans"], ["invoice_dispute", "invoice_disputes"], ["invoice_reminder", "invoice_reminders"], ["voice_call", "voice_calls"]]
     .map(([type, table]) => about(type!, table!, "invoice_id")),
@@ -121,7 +122,8 @@ export async function exportBusiness(db: Db, sellerId: number, pin: string, at: 
     for (const o of OWNED) if (o.file) tables.push(await read(o.table, o.file, o.where, o.secret));
     tables.push(await read("audit_log", "history", HISTORY));
     const proofs = (await tx.query<{ id: number; filename: string; content: Uint8Array }>(
-      `select id::int, filename, content from delivery_evidence where ${ownBill} order by id`, [sellerId])).rows
+      `select id::int, filename, content from delivery_evidence where ${ownBill}
+       union all select id::int, 'payment.' || case mime when 'application/pdf' then 'pdf' when 'image/png' then 'png' else 'jpg' end, content from payment_proofs where seller_id = $1 order by 1, 2`, [sellerId])).rows
       .map((p) => ({ name: `${p.id}-${p.filename.replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-").slice(-100)}`, content: p.content }));
     return { code: seller.code, tables, proofs, leftOut: OWNED.filter((o) => !o.file).map((o) => o.because!) };
   });
@@ -146,7 +148,7 @@ export async function getDataControls(db: Db, sellerId: number) {
   const lastBackup = (await db.query<{ at: Date }>("select max(taken_at) as at from backups")).rows[0]!.at;
   return {
     stored: {
-      buyers: n.buyers!, bills: n.invoices!, payments: n.offline_payments! + n.invoice_gateway_payments!, proofs: n.delivery_evidence!,
+      buyers: n.buyers!, bills: n.invoices!, payments: n.offline_payments! + n.invoice_gateway_payments!, proofs: n.delivery_evidence! + n.payment_proofs!,
       messages: n.reminder_messages!, calls: n.voice_calls!, team: n.members!,
     },
     lastBackup,

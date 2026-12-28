@@ -72,7 +72,7 @@ it("downloads the same entries as a file", async () => {
 
 it("the menu numbers equal the ones on Today and the notifications page", async () => {
   const [menu, today, notices] = await Promise.all(["/menu", "/overview", "/notices"].map(async (p) => (await (await get("ONE", p)).json()) as any));
-  expect(menu).toEqual({ calls: today.openTasks, disputes: today.openDisputes, unread: notices.unread, buyerChanges: 0 });
+  expect(menu).toEqual({ calls: today.openTasks, disputes: today.openDisputes, unread: notices.unread, buyerChanges: 0, paymentProofs: 0 });
 });
 
 it("every kind of entry the code writes has a sentence in three languages", () => {

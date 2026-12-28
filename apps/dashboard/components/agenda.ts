@@ -7,6 +7,7 @@ export const AGENDA: Record<AgendaItem["kind"], { label: string; icon: SymbolNam
   installment: { label: "Installment due", icon: "calendar", href: () => "/installments" },
   call: { label: "Scheduled call", icon: "voice", href: (i, calls) => (calls ? "/voice" : `/receivables/${i.invoiceId}`) },
   callback: { label: "Callback requested", icon: "phone", href: (i, calls) => (calls ? "/voice" : `/receivables/${i.invoiceId}`) },
+  proof: { label: "Payment proof to check", icon: "wallet", href: () => "/activity#proofs" },
   dispute: { label: "Open dispute", icon: "flag", href: () => "/disputes" },
 };
 

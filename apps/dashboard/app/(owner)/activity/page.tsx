@@ -9,6 +9,8 @@ import { inr, ist, pct } from "@/lib/format";
 import { LOCALE } from "@/lib/i18n";
 import { getLabels } from "@/lib/lang";
 import { mayI } from "@/lib/me";
+import { Proofs } from "./Proofs";
+import type { PaymentProof } from "../../../../../packages/db/src/paymentProofs";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { SOURCE_LABEL, type OwnerOverview, type PaymentRow, type ReminderRun, type SettingsResponse } from "@/lib/ownerTypes";
 
@@ -30,7 +32,8 @@ async function runNow() {
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { lang, t, say } = await getLabels();
-  const [{ payments }, o, rules] = await Promise.all([
+  const [{ proofs, today }, { payments }, o, rules] = await Promise.all([
+    ownerGet<{ proofs: PaymentProof[]; today: string }>("/api/owner/payment-proofs"),
     ownerGet<{ payments: PaymentRow[] }>("/api/owner/payments"),
     ownerGet<OwnerOverview>("/api/owner/overview"),
     (await mayI("rulesRead")) ? ownerGet<SettingsResponse>("/api/owner/settings") : null,
@@ -51,6 +54,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </form></Only>
         </div>
       </div>
+      {sp.proof === "verified" && <div role="status" className="banner good">{t("Signed. The money is on the bills, and the buyer can see the signed record.")}</div>}
+      {sp.proof === "refused" && <div role="status" className="banner good">{t("Answered. The buyer can read your reason, and reminders continue.")}</div>}
       {sp.error && <div role="alert" className="banner critical">{say(sp.error)}</div>}
       {sp.setup === "needed" && <div role="alert" className="banner warning">{t("Nothing was sent. Approve your rules first, then reminders can go out.")} <Link href="/setup">{t("Approve your rules")}</Link></div>}
       {sp.sent !== undefined && (
@@ -70,6 +75,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>
         <Only may="collect">{t("Sending also runs due voice reminders, including scheduled live calls.")} <Link href="/voice">{t("Open voice reminders")}</Link>. </Only>{rules && `${t("Contact hours: {rules}", { rules: contactRules(rules.settings.contact, lang) })}. `}{t("Opt-outs apply and WhatsApp requires consent.")} <Only may="rulesWrite"><Link href="/settings">{t("Change the rules")}</Link></Only>
       </p>
+      <Proofs proofs={proofs} today={today} mayAnswer={await mayI("bills")} publicUrl={receiptBase}/>
       <section className="grid two" style={{ alignItems: "start" }}>
         <div className="card scroll-x">
           <div className="section-title"><h2>{t("Payments received")}</h2><Link href="/help#payment">{t("A payment is missing?")}</Link></div>

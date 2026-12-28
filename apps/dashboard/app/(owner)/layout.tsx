@@ -23,7 +23,7 @@ async function signOut() {
 }
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
-  const [me, menu] = await Promise.all([getMe(), ownerGet<{ calls: number; disputes: number; unread: number; buyerChanges: number }>("/api/owner/menu")]);
+  const [me, menu] = await Promise.all([getMe(), ownerGet<{ calls: number; disputes: number; unread: number; buyerChanges: number; paymentProofs: number }>("/api/owner/menu")]);
   const { lang, t, say } = await getLabels();
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
   return <LabelsProvider lang={lang}><div className="workspace">
