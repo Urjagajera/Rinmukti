@@ -25,3 +25,4 @@ export * from "./predictionCheck";
 export * from "./books";
 export * from "./plans";
 export * from "./words";
+export * from "./history";

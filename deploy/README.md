@@ -40,7 +40,9 @@ These steps create billable resources and publish an internet-accessible API. Re
 
 Cloud Run disables the in-process reminder and briefing timers because CPU can be suspended between requests. Manual runs are available. For automatic runs use the optional M36 setup below. Keep live calling disabled for a demo.
 
-**Registration.** A hosted API refuses new businesses unless `ALLOW_REGISTRATION=on` is set on the service. Registration limits are kept in memory per instance. Leave it off for a judged demo and use a prepared business.
+**Registration.** A hosted API refuses new businesses unless `ALLOW_REGISTRATION=on` is set on the service. Registration limits are kept in memory per instance. It is on for the public demo, so anyone can start with an empty business. At most 20 businesses can register in 10 minutes on one instance.
+
+**One server stays on.** `deploy/cloud-run.sh` sets `--min-instances=1`, so the first visitor does not wait for a start. Google's idle price in Mumbai is $0.0000025 per vCPU-second and per GiB-second, about $13 a month for 1 vCPU and 1 GiB. Set it to 0 to save that money.
 
 **After the first deployment.** These need the live addresses:
 

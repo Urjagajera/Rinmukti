@@ -65,8 +65,9 @@ PUBLIC_BASE_URL=$origin RINMUKTI_API_URL=$origin ZOHO_REDIRECT_URI= VOICE_PROVID
   npm run -s release:check -- --hosted
 
 # --set-* replaces what the service had, so the live settings are always exactly these.
+# One server stays on, so nobody waits 4 to 5 seconds for a start. About $13 a month in Mumbai (idle price, December 2026).
 args=(run deploy "$service" --project="$GCP_PROJECT" --region="$region" --source=. --service-account="$account"
-  --port=8080 --min-instances=0 --max-instances=2 --cpu=1 --memory=1Gi --concurrency=8
+  --port=8080 --min-instances=1 --max-instances=2 --cpu=1 --memory=1Gi --concurrency=8
   --set-env-vars="^|^$vars" --set-secrets="$bindings" --allow-unauthenticated)
 if [[ -z $mode ]]; then
   printf '\nDry run only. --deploy makes a public service and can cost money.\n'

@@ -112,6 +112,18 @@ export interface OwnerOverview {
   lastImport: { on: string; created: number; updated: number } | null;
 }
 
+/** What waits for the owner: calls to make and problems buyers reported. Also the numbers in the menu. */
+export async function openWork(db: Db, sellerId: number) {
+  return (await db.query<{ openTasks: number; openDisputes: number }>(
+    `select (select count(*)::int from invoice_reminders r join invoices i on i.id = r.invoice_id
+              where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null
+                and i.status not in ('paid', 'written_off', 'promise_to_pay', 'disputed')) as "openTasks",
+            (select count(*)::int from invoice_disputes d join invoices i on i.id = d.invoice_id
+              where i.seller_id = $1 and d.resolved_at is null) as "openDisputes"`,
+    [sellerId],
+  )).rows[0]!;
+}
+
 /** Ageing buckets from the seller's bucket ends, e.g. [15, 30, 60] -> not yet due, 1-15, 16-30, 31-60, over 60. */
 export function ageingBuckets(ends: number[]): Array<{ bucket: string; lo: number; hi: number }> {
   const out = [{ bucket: "Not yet due", lo: -1_000_000, hi: 0 }];
@@ -184,12 +196,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     "select count(*)::int as n from buyers where seller_id = $1 and opted_out_at is not null",
     [sellerId],
   )).rows[0]!.n;
-  const tasks = (await db.query<{ n: number }>(
-    `select count(*)::int as n from invoice_reminders r join invoices i on i.id = r.invoice_id
-      where i.seller_id = $1 and r.status = 'owner_action' and r.owner_done_at is null
-        and i.status not in ('paid', 'written_off', 'promise_to_pay', 'disputed')`,
-    [sellerId],
-  )).rows[0]!.n;
+  const waiting = await openWork(db, sellerId);
 
   const pr = (await db.query<{ n: number; amount: string; kept: number; broken: number }>(
     `select count(*) filter (where p.status = 'active')::int as n,
@@ -210,11 +217,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
     pastStatutory: { invoices: stat.n, amount: Number(stat.amount) },
     received: { last30Days: Number(received.total), previous30Days: received.previous === null ? null : Number(received.previous), viaGateway30Days: Number(received.gateway), payments30Days: received.n },
     reminders: { messages7Days: rem.sent, linkOpened7Days: rem.opened, paidWithin7Days: rem.paid, buyersOptedOut: optedOut },
-    openDisputes: (await db.query<{ n: number }>(
-      "select count(*)::int n from invoice_disputes d join invoices i on i.id=d.invoice_id where i.seller_id=$1 and d.resolved_at is null",
-      [sellerId],
-    )).rows[0]!.n,
-    openTasks: tasks,
+    ...waiting,
     promises: { invoices: pr.n, amount: Number(pr.amount), kept30Days: pr.kept, broken30Days: pr.broken },
     lastImport: (await db.query<{ on: string; created: number; updated: number }>(
       `select (loaded_at at time zone 'Asia/Kolkata')::date::text as on, invoices_created as created, invoices_updated as updated

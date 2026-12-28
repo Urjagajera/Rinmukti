@@ -1,7 +1,7 @@
 /** M60: the buyer's PDF and the accountant's CSV. Both only print what getStatements worked out. */
 import Papa from "papaparse";
-import type { PaidHow, StatementEntry } from "@rinmukti/core";
-import type { BuyerStatement, Statements } from "@rinmukti/db";
+import { describeHistory, historyActor, type PaidHow, type StatementEntry } from "@rinmukti/core";
+import type { BuyerStatement, HistoryRow, Statements } from "@rinmukti/db";
 import { startPdf } from "./pdf";
 
 const HOW: Record<PaidHow, string> = {
@@ -109,4 +109,17 @@ export function statementsCsv(all: Statements): string {
     { fields: ["Buyer code", "Buyer name", "Date", "Type", "Bills", "Due date", "How paid", "Reference", "Billed (INR)", "Received (INR)", "Balance (INR)", "Note"], data: rows },
     { escapeFormulae: FORMULA, newline: "\r\n" },
   );
+}
+
+// ponytail: the newest 10,000 entries in one file. The dates on the page reach older ones.
+export const HISTORY_CSV_ROWS = 10_000;
+const WHO = { owner: "Owner", member: "Team", buyer: "Buyer", gateway: "Payment or phone company", system: "Rinmukti" };
+export function historyCsv(rows: HistoryRow[]): string {
+  return "\ufeff" + Papa.unparse({
+    fields: ["Time (IST)", "Who", "What happened", "Details", "Buyer code", "Buyer name", "Bill"],
+    data: rows.map((r) => {
+      const [who, { text, detail }] = [historyActor(r.actor), describeHistory(r.action, r.payload, "en")];
+      return [new Date(r.at).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }), who.name ?? WHO[who.kind], text, detail ?? "", r.buyerCode ?? "", r.buyerName ?? "", r.invoiceNumber ?? ""];
+    }),
+  }, { escapeFormulae: FORMULA, newline: "\r\n" });
 }

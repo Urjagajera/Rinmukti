@@ -3,7 +3,7 @@ import type { TwilioVoice } from "./twilioVoice";
 import { eligibleQuestion, type AskAi } from "./askAi";
 import { draftScan, reviewScan } from "./scan";
 import { recoveryPdf } from "./recoveryPdf";
-import { statementPdf, statementsCsv } from "./statementFiles";
+import { HISTORY_CSV_ROWS, historyCsv, statementPdf, statementsCsv } from "./statementFiles";
 import { integrationStatus } from "./integrations";
 import { exportZip } from "./dataExport";
 import { ownerNotices } from "./monitor";
@@ -15,7 +15,7 @@ import type { Context, Hono } from "hono";
 import { decodeJwt, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  addDays, can, DELIVERY_GROUPS, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
+  addDays, can, DELIVERY_GROUPS, describeHistory, HISTORY_GROUPS, historyActor, historyLine, deviceName, PERMISSIONS, ROLES, type Permission, type Role, DEFAULT_SELLER_SETTINGS, findHeader, guessMapping, IMPORT_FIELDS, importFieldLabel, istDate, LANGUAGES, missingForImport, setupAnswersSchema,
   parseLooseAmount, parseLoosePhone, parseTable, type ImportField,
 } from "@rinmukti/core";
 import { mayHideCredits, readTable } from "./readTable";
@@ -39,6 +39,8 @@ import {
   getOwner,
   getOwnerBuyers,
   getOwnerOverview,
+  getHistory,
+  openWork,
   getOwnerPayments,
   contactAdvice,
   getOwnerTasks,
@@ -218,6 +220,10 @@ const download = (c: Context, body: string | Uint8Array<ArrayBuffer>, type: stri
   "Content-Disposition": `attachment; filename="${name.replace(/[^\w.-]/g, "-")}"`,
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
+});
+const historyQ = z.object({
+  group: z.enum(HISTORY_GROUPS).optional(), q: z.string().trim().max(80).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(),
+  before: z.coerce.number().int().positive().optional(),
 });
 const idParam = z.coerce.number().int().positive();
 
@@ -747,6 +753,23 @@ export function registerOwnerRoutes(
   });
 
   o.get("/api/owner/overview", async (c) => c.json({ ...await getOwnerOverview(db, c.get("owner").sellerId, today()), service: await ownerNotices(db), records: await dataNotices(db, c.get("owner").sellerId) }));
+
+  o.get("/api/owner/menu", async (c) => {
+    const { sellerId, memberId } = c.get("owner");
+    const [work, notices] = await Promise.all([openWork(db, sellerId), getNotices(db, sellerId, today(), memberId)]);
+    return c.json({ calls: work.openTasks, disputes: work.openDisputes, unread: notices.unread });
+  });
+
+  const history = (c: Context<Env>, limit: number) => getHistory(db, c.get("owner").sellerId, { ...historyQ.parse(c.req.query()), limit });
+  o.get("/api/owner/history", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const { rows, more } = await history(c, 50);
+    // Only what the page shows: the stored values can hold more than the owner's screen needs.
+    return c.json({ more, items: rows.map(({ actor: who, action, payload, ...r }) => ({
+      ...r, who: historyActor(who), group: historyLine(action)[0],
+      text: { en: describeHistory(action, payload, "en"), hi: describeHistory(action, payload, "hi"), gu: describeHistory(action, payload, "gu") } })) });
+  });
+  o.get("/api/owner/history/csv", async (c) => download(c, historyCsv((await history(c, HISTORY_CSV_ROWS)).rows), "text/csv; charset=utf-8", `change-history-${today()}.csv`));
 
   o.get("/api/owner/receivables", async (c) => {
     const { buyer, from, to, ...rest } = billsQ.parse(c.req.query());

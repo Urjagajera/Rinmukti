@@ -10,11 +10,10 @@ import { getLabels } from "@/lib/lang";
 import { ownerGet } from "@/lib/ownerApi";
 import { endSession } from "@/lib/session";
 import { getMe } from "@/lib/me";
-import type { OwnerOverview } from "@/lib/ownerTypes";
 import { ROLES, type Permission } from "../../../../packages/core/src/roles";
 
 const NEEDS: Record<string, Permission> = {
-  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/settings/books": "bills", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team",
+  "/briefing": "cashRead", "/cash": "cashRead", "/credit": "creditRead", "/settings": "rulesRead", "/settings/books": "bills", "/upload": "bills", "/voice": "collect", "/whatsapp": "collect", "/team": "team", "/history": "team",
 };
 
 async function signOut() {
@@ -24,12 +23,12 @@ async function signOut() {
 }
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
-  const [me, notices, o] = await Promise.all([getMe(), ownerGet<{ unread: number }>("/api/owner/notices"), ownerGet<OwnerOverview>("/api/owner/overview")]);
+  const [me, menu] = await Promise.all([getMe(), ownerGet<{ calls: number; disputes: number; unread: number }>("/api/owner/menu")]);
   const { lang, t, say } = await getLabels();
   const theme = (await cookies()).get("rmk_theme")?.value === "dark" ? "dark" : "light";
   return <LabelsProvider lang={lang}><div className="workspace">
     <Navigation company={me.legalName} owner={me.memberName || me.code} code={`${me.code} · ${ROLES[me.role].label}`}
-      theme={theme} calls={o.openTasks} disputes={o.openDisputes} unread={notices.unread} lang={lang}
+      theme={theme} {...menu} lang={lang}
       hidden={Object.keys(NEEDS).filter((href) => !me.may.includes(NEEDS[href]!))}>
       <LanguagePicker/>
       <Link className="button ghost" href="/account">{t("Account and devices")}</Link>

@@ -43,7 +43,7 @@ afterAll(() => db.close());
 // Written from the plan, not from the code: o owner, a accountant, c collections, v viewer.
 const PLAN: Record<string, string> = {
   "GET /me": "oacv", "POST /me/pin": "oacv", "GET /me/devices": "oacv", "POST /me/devices/:id/end": "oacv", "POST /me/devices/end-others": "oacv", "POST /me/signout": "oacv", "POST /me/tour": "oacv", "POST /notices/read": "oacv",
-  "GET /overview": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
+  "GET /overview": "oacv", "GET /menu": "oacv", "GET /receivables": "oacv", "GET /search": "oacv", "GET /buyers": "oacv", "GET /buyers/:code": "oacv", "GET /bills/:id": "oacv",
   "GET /tasks": "oacv", "GET /payments": "oacv", "GET /deliveries": "oacv", "POST /deliveries/:id/retry": "oc", "GET /cash-cycle": "oacv", "GET /prediction": "oacv", "GET /notices": "oacv",
   "GET /calendar": "oacv", "GET /disputes": "oacv", "GET /proof/:id": "oacv", "GET /installments": "oacv", "GET /recovery": "oacv", "GET /recovery/:id/pdf": "oacv",
   "GET /buyers/:code/statement": "oacv", "GET /buyers/:code/statement/pdf": "oacv",
@@ -58,7 +58,7 @@ const PLAN: Record<string, string> = {
   "POST /briefing/generate": "oa", "POST /briefing/schedule": "o",
   "GET /credit": "oav", "GET /credit/:code/order": "oav", "POST /credit/:code": "o",
   "GET /settings": "oav", "GET /integrations": "oav", "GET /setup": "oav", "POST /settings": "o", "POST /setup": "o", "POST /setup/preview": "o", "POST /email": "o",
-  "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /team/invites": "o", "POST /team/invites/:id/cancel": "o", "POST /recovery-code": "o",
+  "GET /history": "o", "GET /history/csv": "o", "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /team/invites": "o", "POST /team/invites/:id/cancel": "o", "POST /recovery-code": "o",
   "GET /me/alerts": "oacv", "POST /me/alerts": "oacv", "POST /me/alerts/keep": "oacv", "POST /me/alerts/stop": "oacv", "GET /notices/latest": "oacv",
   "GET /usage": "oav", "POST /usage/limits": "o", "POST /usage/plan": "o", "POST /usage/practice": "o",
   "GET /books": "oa", "POST /books/read": "oa", "POST /books/approve": "oa", "POST /books/settle": "oa", "POST /books/tally": "o", "POST /books/zoho": "o", "POST /books/zoho/finish": "o",

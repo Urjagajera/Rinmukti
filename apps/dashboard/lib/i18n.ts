@@ -1855,6 +1855,26 @@ const ROWS = [
   ["Enter an interest rate from 0 to 100.", "0 से 100 के बीच ब्याज दर भरें।", "0 થી 100 વચ્ચે વ્યાજ દર ભરો."],
   ["Enter the cost for a month, such as 999.", "महीने का खर्च भरें, जैसे 999।", "મહિનાનો ખર્ચ ભરો, જેમ કે 999."],
   ["Enter how many days it takes to be paid, up to 730.", "भुगतान मिलने में कितने दिन लगते हैं, भरें, ज़्यादा से ज़्यादा 730।", "ચુકવણી મળતાં કેટલા દિવસ લાગે છે તે ભરો, વધુમાં વધુ 730."],
+  // M82: Change history, loading state
+  ["Change history", "बदलावों का इतिहास", "ફેરફારોનો ઇતિહાસ"],
+  ["Who changed what, and when. Entries are added by the system and cannot be edited here.", "किसने क्या बदला और कब। ये प्रविष्टियाँ सिस्टम जोड़ता है और इन्हें यहाँ बदला नहीं जा सकता।", "કોણે શું બદલ્યું અને ક્યારે. આ નોંધ સિસ્ટમ ઉમેરે છે અને તેને અહીં બદલી શકાતી નથી."],
+  ["Filter the history", "इतिहास छाँटें", "ઇતિહાસ ફિલ્ટર કરો"],
+  ["Buyer, bill or person", "ख़रीदार, बिल या व्यक्ति", "ખરીદદાર, બિલ કે વ્યક્તિ"],
+  ["Name, code or bill number", "नाम, कोड या बिल नंबर", "નામ, કોડ કે બિલ નંબર"],
+  ["Kind of change", "बदलाव का प्रकार", "ફેરફારનો પ્રકાર"],
+  ["Payments and promises", "भुगतान और वादे", "ચુકવણી અને વચનો"],
+  ["Reminders and calls", "रिमाइंडर और कॉल", "રિમાઇન્ડર અને કૉલ"],
+  ["Installments and disputes", "किस्तें और विवाद", "હપ્તા અને વિવાદ"],
+  ["Team, rules and account", "टीम, नियम और खाता", "ટીમ, નિયમો અને ખાતું"],
+  ["Payment or phone company", "भुगतान या फ़ोन कंपनी", "ચુકવણી કે ફોન કંપની"],
+  ["Rinmukti, automatic", "Rinmukti, अपने आप", "Rinmukti, આપમેળે"],
+  ["Who", "किसने", "કોણે"],
+  ["No entry matches. Change the filters.", "कोई प्रविष्टि नहीं मिली। फ़िल्टर बदलें।", "કોઈ નોંધ મળી નહીં. ફિલ્ટર બદલો."],
+  ["Nothing has changed yet. Import your bills and each step shows up here.", "अभी कुछ नहीं बदला है। अपने बिल लाएँ, हर कदम यहाँ दिखेगा।", "હજી કંઈ બદલાયું નથી. તમારાં બિલ લાવો, દરેક પગલું અહીં દેખાશે."],
+  ["Back to the newest", "सबसे नए पर लौटें", "સૌથી નવા પર પાછા જાઓ"],
+  ["Show older", "पुराने दिखाएँ", "જૂના બતાવો"],
+  ["Download CSV", "CSV डाउनलोड करें", "CSV ડાઉનલોડ કરો"],
+  ["Loading…", "लोड हो रहा है…", "લોડ થાય છે…"],
 ] as const;
 
 export type Key = (typeof ROWS)[number][0];

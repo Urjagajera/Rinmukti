@@ -1029,3 +1029,20 @@ The calculation is `packages/core/src/paidSooner.ts`. Run `npm test -- paidSoone
 **Known limits.** A person has not timed the script yet, and the backup recording is still to be made. The buyer types the new amounts by hand, because the owner's message is plain text.
 
 **Tests:** `packages/api/test/demoStory.test.ts` walks through the story from the shortage to one receipt, repeats the payment three ways without any figure changing, and checks the same figures on six other days and hours.
+
+## M82 Sign-up, change history and faster pages
+
+**Sign up.** Anyone can open **Register a business** from the sign-in page. A new business starts empty: no sample buyers, bills or amounts. The owner gets a recovery code once, then approves the rules. A hosted server needs `ALLOW_REGISTRATION=on`.
+
+**Change history** is under **Insights**, for owners only. It lists who did what and when: imports, corrected bills with the old and new values, payments, promised dates, reminders, calls, installments, disputes, rules and team changes.
+
+- Search by buyer, bill number or person. Filter by kind of change and by dates in India.
+- **Download CSV** gives the newest 10,000 entries that match.
+- It reads the same log that the full data download contains. Entries about another business never appear.
+- Web addresses inside a typed note are left out, because a link can open a payment page.
+
+**Faster pages.** Every page shows its outline while it reads its records. The numbers in the menu have their own small request instead of the whole Today summary. One hosted server stays on, so the first visitor does not wait for a start.
+
+**Known limits.** Entries made before a feature kept its log are not there. A native speaker has not checked the Hindi and Gujarati.
+
+The sentences are `packages/core/src/history.ts`, the query `packages/db/src/history.ts`. Run `npm test -- history members`.

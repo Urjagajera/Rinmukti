@@ -76,12 +76,17 @@ export const SHARED = [
 ];
 const SELLER_SECRET = ["owner_pin_hash", "recovery_hash", "session_version"];
 
-/** The history entries about this business. The log is shared, so each entry is matched by what it is about. */
-const HISTORY = `(entity_type = 'seller' and entity_id = $1::bigint::text) or (entity_type, entity_id) in (
-  ${[["buyer", "buyers"], ["invoice", "invoices"], ["member", "members"], ["invite", "invites"], ["offline_payment", "offline_payments"], ["whatsapp_exchange", "whatsapp_exchanges"],
-    ["invoice_intake_batch", "invoice_intake_batches"], ["delivery_evidence", "delivery_evidence"], ["installment_plan", "installment_plans"], ["invoice_dispute", "invoice_disputes"],
-    ["invoice_reminder", "invoice_reminders"], ["voice_call", "voice_calls"]]
-    .map(([type, table]) => `select '${type}', id::text from ${table} where ${OWNED.find((o) => o.table === table)!.where}`).join("\n  union all ")})`;
+const about = (type: string, table: string, bill = "null::bigint", buyer = "null::bigint") =>
+  `select '${type}' as type, id::text as id, ${bill} as bill, ${buyer} as buyer from ${table} where ${OWNED.find((o) => o.table === table)!.where}`;
+/** What business $1's history entries can be about, with the bill or buyer each belongs to. The log is shared, so entries are matched by this. */
+export const HISTORY_ABOUT = [
+  about("buyer", "buyers", undefined, "id"), about("invoice", "invoices", "id", "buyer_id"), about("offline_payment", "offline_payments", undefined, "buyer_id"),
+  about("whatsapp_exchange", "whatsapp_exchanges", "invoice_id", "buyer_id"), about("member", "members"), about("invite", "invites"), about("invoice_intake_batch", "invoice_intake_batches"),
+  ...[["delivery_evidence", "delivery_evidence"], ["installment_plan", "installment_plans"], ["invoice_dispute", "invoice_disputes"], ["invoice_reminder", "invoice_reminders"], ["voice_call", "voice_calls"]]
+    .map(([type, table]) => about(type!, table!, "invoice_id")),
+  "select 'seller', $1::bigint::text, null, null",
+].join("\n  union all ");
+const HISTORY = `(entity_type, entity_id) in (select type, id from (${HISTORY_ABOUT}) mine)`;
 
 export async function countBusiness(db: Db, sellerId: number): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
