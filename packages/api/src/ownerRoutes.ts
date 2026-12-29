@@ -114,7 +114,7 @@ import {
   undoPayment,
   previewStatement,
   recordStatement,
-  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer, readBusiness, compareBuyerPan,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer, readBusiness, compareBuyerPan, buyerIdentity, recordIdentity,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -882,6 +882,25 @@ export function registerOwnerRoutes(
     const [profile, changes] = await Promise.all([getBuyerProfile(db, sellerId, code, today()), listBuyerChanges(db, sellerId, code)]);
     const business = role === "OWNER" ? await readBusiness(db, sellerId, code) : undefined;
     return c.json({ ...profile, business, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
+  });
+
+  o.get("/api/owner/buyers/:code/identity", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await buyerIdentity(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), now()));
+  });
+  const version = z.number().int().positive();
+  const identityInput = z.discriminatedUnion("source", [
+    z.object({ version, source: z.enum(["gst", "pan"]), outcome: z.enum(["checked", "mismatch", "unavailable"]) }).strict(),
+    z.object({ version, source: z.literal("comparison"), pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/) }).strict(),
+    z.object({ version, source: z.literal("duplicate"), other: buyerCode, otherVersion: version }).strict(),
+  ]);
+  o.post("/api/owner/buyers/:code/identity", bodyLimit({ maxSize: 512 }), async c => {
+    c.header("Cache-Control", "private, no-store");
+    const input = identityInput.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ error: "invalid", message: "Check the identity review fields." }, 400);
+    const me = c.get("owner");
+    const result = await recordIdentity(db, me.sellerId, buyerCode.parse(c.req.param("code")), input.data, actor(me), now());
+    return c.json({ result });
   });
 
   o.post("/api/owner/buyers/:code/check-pan", bodyLimit({ maxSize: 256 }), async (c) => {

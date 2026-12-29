@@ -14,7 +14,7 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 |---|---|---|---|---|---|---|
 | [M89](#m89) | Fix contact eligibility and order dates | P0 first | M78–M80 | 1–2 | Unassigned | In review |
 | [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | In review |
-| [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | Open |
+| [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | In review |
 | [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | Open |
 | [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | Open |
 | [M94](#m94) | Optional model trial with rules fallback | Conditional | M93 passes and real evaluation approved | 2–4 | Unassigned | Blocked on evidence |
@@ -80,10 +80,10 @@ Paths below use Core for [packages/core/src](../packages/core/src), DB for [pack
 
 **First PR.** Add local format and consistency checks with a manual verification record. Use the existing GSTIN formats and fixtures to avoid changing import behavior silently. Compare the supplied PAN to the PAN segment of a supported GSTIN when both are present. Keep separate results for syntax, consistency and external evidence.
 
-- [ ] Distinguish missing, invalid format, locally consistent, mismatch, manually checked, provider verified, unavailable and stale. Show check type, source and date. Format alone cannot produce a verified badge. A change to relevant identity fields invalidates the corresponding result.
-- [ ] Within one seller, show a possible duplicate for a repeated GSTIN. Multiple registrations under one PAN may be legitimate branches. Support review, correction and dismissing a false match. Never auto-merge buyers or rewrite payment history.
-- [ ] Start with manual checks using the [GST taxpayer search guide](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) and [PAN verification guide](https://www.incometax.gov.in/iec/foportal/help/how-to-verify-pan). Any automated adapter requires authorized access, an explicit off switch, a timeout and a test double. Keep portal credentials and one-time codes outside Rinmukti.
-- [ ] Test malformed input, legal versus trade names, unavailable service, stale results, branch registrations, edits during a check and cross-business isolation. A delayed response must not verify a newer profile. A failed lookup must never imply fraud.
+- [x] Distinguish missing, invalid format, locally consistent, mismatch, manually checked, provider verified, unavailable and stale. Show check type, source and date. Format alone cannot produce a verified badge. A change to relevant identity fields invalidates the corresponding result.
+- [x] Within one seller, show a possible duplicate for a repeated GSTIN. Multiple registrations under one PAN may be legitimate branches. Support review, correction and dismissing a false match. Never auto-merge buyers or rewrite payment history.
+- [x] Start with manual checks using the [GST taxpayer search guide](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) and [PAN verification guide](https://www.incometax.gov.in/iec/foportal/help/how-to-verify-pan). Any automated adapter requires authorized access, an explicit off switch, a timeout and a test double. Keep portal credentials and one-time codes outside Rinmukti.
+- [x] Test malformed input, legal versus trade names, unavailable service, stale results, branch registrations, edits during a check and cross-business isolation. A delayed response must not verify a newer profile. A failed lookup must never imply fraud.
 
 ## M92
 

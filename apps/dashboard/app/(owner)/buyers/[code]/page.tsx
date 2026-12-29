@@ -9,7 +9,8 @@ import { inr } from "@/lib/format";
 import { mayI } from "@/lib/me";
 import { promiseNotes } from "@/lib/promiseWords";
 import { BuyerChanges } from "@/components/BuyerChanges";
-import { PanCheck } from "./PanCheck";
+import { IdentityReview } from "./IdentityReview";
+import type { BuyerIdentity } from "../../../../../../packages/db/src/buyerIdentity";
 import type { BuyerBusiness } from "../../../../../../packages/db/src/buyerDetails";
 import { DetailsForm, type DetailsState } from "./DetailsForm";
 import { readForm } from "./readForm";
@@ -33,10 +34,15 @@ const when = (at: string) =>
   new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
   (at.length > 10 ? `, ${at.slice(11)}` : "");
 
-async function checkPan(code: string, _: string, fd: FormData): Promise<string> {
+async function saveCheck(code: string, version: number, _: string, fd: FormData): Promise<string> {
   "use server";
-  const r = await ownerPost<{ result: string }>(`/api/owner/buyers/${encodeURIComponent(code)}/check-pan`, { pan: fd.get("pan") });
-  return r.ok ? r.data!.result : r.status === 400 ? "invalid" : "unavailable";
+  const source = fd.get("source");
+  const fields = source === "comparison" ? { pan: fd.get("pan") } :
+    source === "duplicate" ? { other: fd.get("other"), otherVersion: Number(fd.get("otherVersion")) } : { outcome: fd.get("outcome") };
+  const r = await ownerPost<{ result: string }>(`/api/owner/buyers/${encodeURIComponent(code)}/identity`, { source, version, ...fields });
+  if (!r.ok) return r.status === 409 ? "stale" : r.status === 400 && source === "comparison" ? "invalid" : "failed";
+  revalidatePath(`/buyers/${code}`);
+  return r.data!.result;
 }
 
 async function saveDetails(code: string, _: DetailsState, fd: FormData): Promise<DetailsState> {
@@ -68,6 +74,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
   const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; business?: Partial<Record<keyof BuyerBusiness, string | null>>; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
+  const identity = p.business ? await ownerGet<BuyerIdentity>(`/api/owner/buyers/${code}/identity`) : null;
   const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
   const promised = p.bills.filter((i) => i.promisedOn);
   const disputed = p.bills.filter((i) => i.status === "disputed");
@@ -97,7 +104,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
         <summary><strong>{t("Edit details")}</strong> <span className="hint">{[b.email ?? t("No email address"), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(" · ")}</span></summary>
         <DetailsForm business={p.business} initial={{ name: b.name, contact: b.contact, phone: b.phone, email: b.email, gstin: b.gstin, city: b.city, language: b.language }} save={saveDetails.bind(null, b.code)}/>
       </details></Only>
-      {p.business && b.gstin && <PanCheck key={b.gstin} check={checkPan.bind(null, b.code)}/>}
+      {identity && <IdentityReview key={b.code + ":" + identity.version} data={identity} code={b.code} save={saveCheck.bind(null, b.code, identity.version)}/>}
       {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
 
       <dl className="facts">

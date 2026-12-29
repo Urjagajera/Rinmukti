@@ -1167,3 +1167,15 @@ Run `npm test -- demoStory cashScenario orderCash credit` for the regression cas
 **Team notes.** Apply migration `20261231000029_m90_buyer_business.sql` before starting the updated API. No provider credentials are required. The existing create and details endpoints accept optional strings `legalName`, `businessType`, `registeredAddress`, `udyamReference` and `preferredDays` from owners. Omit to preserve, send an empty string to clear. Only owners get the new business section on a profile. Bill creators can see payment days in the list. The four new identity fields are excluded from CSV exports. Existing GSTIN visibility is unchanged, so treat records and exports containing GSTIN as sensitive.
 
 Use the dedicated owner POST route `/api/owner/buyers/:code/check-pan` for comparison. Keep request bodies out of diagnostics. Test with synthetic records using `npm test -- buyerDetails buyerHistory members dataControls`. To roll back, restore the earlier dashboard and API and leave the nullable columns in place.
+
+## M91 Buyer identity checks
+
+Open **Buyers → a buyer → Identity checks** as an owner. The panel shows the trading name and legal name separately. A different trading name is common and does not trigger a warning on its own.
+
+- **GSTIN format** uses the same local rule as imports. A missing GSTIN does not block a bill. Correct an invalid entry under Edit details.
+- **Compare PAN** uses a separately supplied PAN only for this comparison. The saved history contains the result, source, reviewer, time and version, with no copy of the submitted PAN. A match only shows the entries agree.
+- **Record a manual check** after consulting the official portal. Use the [GST guide](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) or [PAN guide](https://www.incometax.gov.in/iec/foportal/help/how-to-verify-pan). Keep passwords and one-time codes on the portal. An unavailable check says nothing about the buyer’s honesty. There is no automated provider connection.
+- **Possible duplicate** appears for identical valid GSTINs within your business. Review the other record, fix a typo or mark the pair as separate buyers. Neither action merges accounts. Different registrations sharing a PAN alone do not trigger this warning.
+- **Latest checks** shows the last 50 events. Changes to a name, registration, business type or registered address mark earlier checks outdated, even after changing back. Refresh before recording another review if someone edited either record.
+
+For local testing, apply `20261231000030_m91_identity_checks.sql` after M90. Deploy the API before the dashboard. Run `npm test -- buyerDetails members dataControls`. The owner-only GET and POST endpoint is `/api/owner/buyers/:code/identity`. Submit the version returned by GET and both versions when reviewing a pair. A stale submission returns HTTP 409. The original M90 comparison endpoint stays stateless for older clients. Review history is excluded from business CSV downloads and removed with the business. No new keys are required.

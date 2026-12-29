@@ -20,6 +20,7 @@ export * from "./buyerAccess";
 export * from "./owner";
 export * from "./buyerProfile";
 export * from "./buyerDetails";
+export * from "./buyerIdentity";
 export * from "./ownerBills";
 export * from "./offlinePayments";
 export * from "./paymentProofs";

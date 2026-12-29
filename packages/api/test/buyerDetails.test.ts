@@ -180,3 +180,57 @@ it("compares a PAN once without writing or returning it", async () => {
   expect((await call(path, { pan }, other)).body.result).toBe("unavailable");
   for (const table of ["buyers", "audit_log", "buyer_changes"]) expect(JSON.stringify((await db.query("select * from " + table)).rows)).not.toContain(pan);
 });
+
+it("keeps format, comparison and owner evidence separate and rejects a late review", async () => {
+  const path = "/buyers/B1/identity";
+  const read = async () => (await call(path)).body;
+  expect(await read()).toMatchObject({ format: "missing", history: [], duplicates: [] });
+  await db.query("update buyers set gstin='bad' where seller_id=$1 and buyer_code='B1'", [one]);
+  expect((await read()).format).toBe("invalid");
+  await call("/buyers/B1/details", { gstin: GSTIN, legalName: "Registered Business" });
+  const { version } = await read();
+  expect(await read()).toMatchObject({ name: "Mehta Fabrics", legalName: "Registered Business", format: "valid", history: [] });
+  const review = { version, source: "gst", outcome: "checked" };
+  const pan = GSTIN.slice(2,12);
+  for (const invalid of [{ ...review, source: "provider", outcome: "verified" }, { ...review, pan }, { version, source: "comparison", pan: pan+"!" }]) {
+    const r = await call(path, invalid);
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).not.toContain(pan);
+  }
+  expect((await call(path, { version, source: "comparison", pan })).body.result).toBe("match");
+  expect((await call(path, { version, source: "comparison", pan: "X"+pan.slice(1) })).body.result).toBe("mismatch");
+  expect((await call(path, { ...review, source: "pan", outcome: "unavailable" })).status).toBe(200);
+  expect((await call(path, review)).status).toBe(200);
+  await call("/buyers/B1/details", { preferredDays: "0", phone: "" });
+  const h = (await read()).history;
+  expect(h.map((c: any) => c.outcome)).toEqual(["checked","unavailable","mismatch","match"]);
+  expect(h[0]).toMatchObject({ source: "gst", actor: "owner:ONE", at: NOW.toISOString(), stale: false });
+  expect(JSON.stringify(h)).not.toContain(pan);
+  expect((await call(path, undefined, other)).body.history).toEqual([]);
+  expect((await call("/buyers/B1")).body).not.toHaveProperty("history");
+  await call("/buyers/B1/details", { legalName: "Different Business" });
+  await call("/buyers/B1/details", { legalName: "Registered Business" });
+  expect((await call(path, review)).status).toBe(409);
+  expect((await read()).history.map((c: any) => c.stale)).toEqual([true,true,true,true]);
+});
+
+it("reviews exact GSTIN repeats within a business and reopens the pair after an edit", async () => {
+  const read = async (code: string) => (await call("/buyers/"+code+"/identity")).body;
+  await call("/buyers/B1/details", { gstin: GSTIN });
+  await call("/buyers/B1/details", { gstin: GSTIN }, other);
+  await call("/buyers/B2/details", { gstin: GSTIN.slice(0,12)+"2Z5" });
+  expect((await read("B1")).duplicates).toEqual([]);
+  await call("/buyers/B2/details", { gstin: GSTIN });
+  const { duplicates, version } = await read("B1");
+  expect(duplicates).toEqual([{ name: "Om Traders", code: "B2", version: expect.any(Number) }]);
+  const request = { source: "duplicate", version, other: "B2", otherVersion: duplicates[0].version };
+  const dismiss = () => call("/buyers/B1/identity", request);
+  expect((await dismiss()).status).toBe(200);
+  expect((await read("B1")).duplicates).toEqual([]);
+  expect((await read("B2")).duplicates).toEqual([]);
+  await call("/buyers/B2/details", { name: "Other branch" });
+  expect((await dismiss()).status).toBe(409);
+  expect((await read("B1")).duplicates).toHaveLength(1);
+  await call("/buyers/B2/details", { gstin: "" });
+  expect((await read("B1")).duplicates).toEqual([]);
+});
