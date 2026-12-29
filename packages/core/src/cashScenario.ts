@@ -10,7 +10,7 @@ export interface CashWindow {
   /** What the owner pays, by name, on the days of `out`. */
   paying: Array<{ date: string; name: string }>;
   /** Every unpaid bill, or installment of one, whether or not its money is counted. In paise. */
-  open: Array<{ key: string; invoice: string; buyer: string; code: string; paise: number; due: string; /** Null: no day that can be trusted. */ date: string | null; disputed: boolean; promised: boolean }>;
+  open: Array<{ key: string; invoice: string; buyer: string; code: string; paise: number; due: string; /** Null: no day that can be trusted. */ date: string | null; disputed: boolean; promised: boolean; callBlocked?: boolean }>;
   receipts: Array<{
     invoice: string;
     buyer: string;
@@ -44,7 +44,7 @@ export function buildCashWindow(
     const date = believableDate(b, today);
     open.push({
       key: `${b.invoiceId}@${b.expectedOn ?? ""}`, invoice: b.invoiceNumber ?? String(b.invoiceId), buyer: b.buyerName, code: b.buyerCode,
-      paise: Math.round(b.owed * 100), due: b.dueDate, date, disputed: b.disputed, promised: b.promised,
+      paise: Math.round(b.owed * 100), due: b.dueDate, date, disputed: b.disputed, promised: b.promised, callBlocked: b.callBlocked,
     });
     if (!date || date > until) continue;
     receipts.push({
@@ -128,7 +128,7 @@ export function decideCash(w: CashWindow, decisions: Decision[]): DecidedCash {
 }
 
 /** Bills it is fair to ask for before the first shortage: due by then, not disputed, not promised, and not already counted by then. Oldest first. */
-const askable = (w: CashWindow, by: string) => w.open.filter((o) => !o.disputed && !o.promised && o.paise > 0 && o.due <= by && (o.date === null || o.date > by)).sort((a, b) => a.due.localeCompare(b.due));
+const askable = (w: CashWindow, by: string) => w.open.filter((o) => !o.callBlocked && !o.disputed && !o.promised && o.paise > 0 && o.due <= by && (o.date === null || o.date > by)).sort((a, b) => a.due.localeCompare(b.due));
 
 /** This buyer pays this much on a day, the oldest bill first. */
 export function askBuyer(w: CashWindow, code: string, paise: number, on: string): Decision[] {

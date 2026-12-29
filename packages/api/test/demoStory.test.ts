@@ -1,3 +1,4 @@
+import { rankCalls } from "@rinmukti/core";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { fromPglite, getPlanCash, migrate, mockGateway, verifyAuditLog, type CashView, type Db, type PlanCash } from "@rinmukti/db";
@@ -97,3 +98,29 @@ it("M75: the same figures appear whatever the day or hour of the demo", async ()
   }));
   await ready.close();
 }, 60_000);
+
+it("removes blocked calls from both cash views without changing receivables or payroll", async () => {
+  const cash = () => owner<CashView>("cash");
+  const before = await cash();
+  expect(rankCalls(before.comparison!).map(c => c.code)).toContain("MEHTA");
+  expect(before.forecast!.shortfall!.canHelp.map(c => c.buyerCode)).toContain("MEHTA");
+  const blocked = async () => {
+    const after = await cash();
+    expect(after.forecast!.days).toEqual(before.forecast!.days);
+    expect(after.forecast!.expected.shortOn).toBe("2027-01-08");
+    expect(after.forecast!.call!.buyers).toEqual([]);
+    expect(after.forecast!.shortfall!.canHelp).toEqual([]);
+    expect(rankCalls(after.comparison!)).toEqual([]);
+    expect(after.comparison!.open.find(b => b.code === "MEHTA")?.paise).toBe(20000000);
+  };
+  await db.query("update buyers set opted_out_at = $1 where buyer_code = 'MEHTA'", [now]);
+  await blocked();
+  await db.query("update buyers set opted_out_at = null, voice_stopped = true where buyer_code = 'MEHTA'");
+  await blocked();
+  await db.query("update buyers set voice_stopped = false where buyer_code = 'MEHTA'");
+  expect(rankCalls((await cash()).comparison!)).toHaveLength(1);
+  await db.query(`insert into payment_proofs (seller_id, buyer_id, invoice_ids, method, amount_paise, paid_on, mime, digest, content, sent_at)
+    select seller_id, buyer_id, array[id], 'bank', 10000, '2027-01-04', 'image/png', 'demo', 'demo', $1
+    from invoices where invoice_number = 'SF118'`, [now]);
+  await blocked();
+});

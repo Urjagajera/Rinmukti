@@ -22,6 +22,8 @@ export interface Outgoing {
 }
 
 export interface OpenBill {
+  /** Exclude from call suggestions only. The receivable still belongs in every forecast. */
+  callBlocked?: boolean;
   invoiceNumber?: string;
   installment?: boolean;
   invoiceId: number;
@@ -163,7 +165,7 @@ export function forecastCash(input: {
     const groups = new Map<string, OpenBill[]>();
     for (const b of bills) {
       const own = useCareful && !safe(b) ? null : believable.get(b)!;
-      if (b.disputed || b.promised || b.dueDate > by || (own !== null && own <= by)) continue;
+      if (b.callBlocked || b.disputed || b.promised || b.owed <= 0 || b.dueDate > by || (own !== null && own <= by)) continue;
       groups.set(b.buyerCode, [...(groups.get(b.buyerCode) ?? []), b]);
     }
     const sum = (list: OpenBill[]) => paise(list.reduce((s, b) => s + b.owed, 0));

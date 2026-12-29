@@ -128,3 +128,14 @@ describe("who to ask", () => {
     expect(rankCalls(window([owed], [{ ...payroll, firstDue: MON }]))[0]).toMatchObject({ on: "2027-01-05", result: { shortOn: MON } });
   });
 });
+
+it("only suggests the eligible bill in a mixed buyer balance", () => {
+  const open = { ...bill, expectedOn: null };
+  const bills = [open, { ...open, invoiceId: 2, callBlocked: true }, { ...open, invoiceId: 3, disputed: true },
+    { ...open, invoiceId: 4, promised: true }];
+  const w = buildCashWindow(today, 0, 0, bills, costs);
+  expect(decideCash(w, []).outstanding).toBe(50100);
+  expect(rankCalls(w)).toMatchObject([{ bills: 1, paise: 12525 }]);
+  expect(askBuyer(w, "B1", 50100, today)).toEqual([{ key: "1@", paise: 12525, on: today }]);
+  expect(forecastCash({ today, startBalance: 0, keepAtLeast: 0, weeksAhead: 1, bills, outgoings: costs }).call!.total).toBe(125.25);
+});

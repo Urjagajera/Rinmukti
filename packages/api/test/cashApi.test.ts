@@ -36,7 +36,11 @@ describe("cash ahead", () => {
     expect(await cash()).toEqual({ balance: null, outgoings: [], forecast: null });
     expect((await post("/cash/outgoings", { name: "Wages", amount: "80,000", firstDue: "2026-12-26", repeats: "monthly" })).status).toBe(200);
     expect((await post("/cash/balance", { balance: "₹ 50,000" })).status).toBe(200);
+    const withoutPhone = await cash();
+    expect(withoutPhone.forecast?.call?.buyers).toEqual([]);
+    await db.query("update buyers set phone = '+919876543210' where seller_id = $1 and buyer_code = 'OM'", [sellerId]);
     const v = await cash();
+    expect(v.forecast?.expected).toEqual(withoutPhone.forecast?.expected);
     expect(v.outgoings).toMatchObject([{ name: "Wages", amount: 80000, nextDue: "2026-12-26" }]);
     expect(v.forecast).toMatchObject({
       level: "short", startBalance: 50000, expected: { shortOn: "2026-12-26", gap: 110000 }, notCounted: { bills: 1, amount: 50000 },

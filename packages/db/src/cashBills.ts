@@ -1,5 +1,6 @@
 import { believableDate, type OpenBill, type RiskBand } from "@rinmukti/core";
 import type { Db } from "./client";
+import { eligibleForVoice } from "./voice";
 import { remainingSchedule, type Step } from "./installments";
 
 /** Each unpaid rupee enters the projection once. An approved schedule replaces
@@ -8,6 +9,7 @@ export async function loadCashBills(db: Db, sellerId: number, today: string): Pr
   const rows = await db.query<{
     id: number;
     bill: string;
+    call_blocked: boolean;
     buyer_code: string;
     name: string;
     owed: number;
@@ -21,6 +23,7 @@ export async function loadCashBills(db: Db, sellerId: number, today: string): Pr
     base: number | null;
   }>(
     `select i.id,i.invoice_number bill,b.buyer_code,b.name,
+    not (${eligibleForVoice}) as call_blocked,
     ((i.amount-i.amount_paid)*100)::float8 owed,(i.amount_paid*100)::float8 paid,
     i.due_date::text,i.expected_pay_date::text expected,i.late_band band,i.status,
     p.promised_on::text,a.schedule,a.base_paid::float8 base
@@ -35,6 +38,7 @@ export async function loadCashBills(db: Db, sellerId: number, today: string): Pr
     const bill: OpenBill = {
       invoiceId: Number(r.id),
       invoiceNumber: r.bill,
+      callBlocked: r.call_blocked,
       buyerCode: r.buyer_code,
       buyerName: r.name,
       owed: r.owed / 100,
