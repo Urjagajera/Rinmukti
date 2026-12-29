@@ -15,7 +15,7 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 | [M89](#m89) | Fix contact eligibility and order dates | P0 first | M78–M80 | 1–2 | Unassigned | In review |
 | [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | In review |
 | [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | In review |
-| [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | Open |
+| [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | In review |
 | [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | Open |
 | [M94](#m94) | Optional model trial with rules fallback | Conditional | M93 passes and real evaluation approved | 2–4 | Unassigned | Blocked on evidence |
 | [M95](#m95) | Buyer payment reliability and trends | P0 | M24, M77 | 2–3 | Unassigned | Open |
@@ -89,12 +89,14 @@ Paths below use Core for [packages/core/src](../packages/core/src), DB for [pack
 
 ### Generate a second, reproducible dataset
 
+[Generation commands, schema, checksums and frozen splits](trade-dataset.md)
+
 **First PR.** Add a versioned generator alongside Seed `invoices.ts`, `evaluation.ts` and `large.ts`. Preserve M74 fixtures, seeds, scripts and the M69 performance dataset. Provide a fast smoke preset and a separate full run targeting 100 synthetic sellers, 5,000 buyers and 100,000 invoices over 24–36 months. Publish the command, seed, schema, generator version and counts. Generate files on demand outside Git.
 
-- [ ] Include reliable, habitually late, seasonal, financially stressed, partial-payment, dispute-heavy, broken-promise, new, deteriorating and high-exposure buyers. Vary terms, amounts, missing history, random shocks and business mix. Never feed hidden personas or generation parameters into predictors.
-- [ ] Use fictional keys and clearly simulated verification results. Separately generate benign branches, corrected typos, shared contacts, repeated references and unmatched proof. Record scenario truth for review tests only. Do not train a fraud classifier on these labels.
-- [ ] Preserve event dates, original amounts, allocations, balance changes, approvals and cancellations. At each checkpoint expose only facts then known. Exclude outcomes still undecided. Confirm no negative outstanding, duplicated payment, future leakage or cross-seller join.
-- [ ] Identical seeds reproduce the same manifest and totals. Freeze independent later-period and unseen-business test partitions before tuning. Report label prevalence, missingness and cases excluded. Do not export identifiers from any real business.
+- [x] Include reliable, habitually late, seasonal, financially stressed, partial-payment, dispute-heavy, broken-promise, new, deteriorating and high-exposure buyers. Vary terms, amounts, missing history, random shocks and business mix. Never feed hidden personas or generation parameters into predictors.
+- [x] Use fictional keys and clearly simulated verification results. Separately generate benign branches, corrected typos, shared contacts, repeated references and unmatched proof. Record scenario truth for review tests only. Do not train a fraud classifier on these labels.
+- [x] Preserve event dates, original amounts, allocations, balance changes, approvals and cancellations. At each checkpoint expose only facts then known. Exclude outcomes still undecided. Confirm no negative outstanding, duplicated payment, future leakage or cross-seller join.
+- [x] Identical seeds reproduce the same manifest and totals. Freeze independent later-period and unseen-business test partitions before tuning. Report label prevalence, missingness and cases excluded. Do not export identifiers from any real business.
 
 ## M93
 

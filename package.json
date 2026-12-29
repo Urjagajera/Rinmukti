@@ -24,6 +24,7 @@
     "demo": "tsx packages/api/src/demo.ts",
     "scale": "tsx packages/api/src/scale-cli.ts",
     "dashboard": "npm --workspace @rinmukti/dashboard run dev",
+    "seed:trade": "node --import tsx packages/seed/src/trade-cli.ts",
     "seed:invoices": "tsx packages/seed/src/invoices-cli.ts",
     "prediction:report": "tsx packages/seed/src/prediction-cli.ts",
     "prediction:compare": "tsx packages/seed/src/model-cli.ts",
