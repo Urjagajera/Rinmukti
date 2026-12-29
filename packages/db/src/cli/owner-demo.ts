@@ -53,17 +53,6 @@ try {
   const d = await dispatchReminders(db, sellerId, at, memoryOutbox(), { baseUrl: values["base-url"]! });
   console.log(`Reminders at 11:00 IST: ${d.messagesSent} messages, ${d.invoicesCovered} invoices, ${d.ownerTasks} owner tasks`);
 
-  // A made-up bank balance and bills, so the cash warning has something to show. Only when none are saved.
-  const cash = await getCashView(db, sellerId, asOf);
-  if (!cash.balance && cash.outgoings.length === 0) {
-    const actor = "demo";
-    await addOutgoing(db, sellerId, { name: "Wages", amount: 120_000, firstDue: addDays(asOf, 5), repeats: "weekly" }, asOf, actor, at);
-    await addOutgoing(db, sellerId, { name: "Main supplier", amount: 1_800_000, firstDue: addDays(asOf, 7), repeats: "once" }, asOf, actor, at);
-    await saveCashBalance(db, sellerId, 450_000, asOf, actor, at);
-    const f = (await getCashView(db, sellerId, asOf)).forecast!;
-    console.log(`Cash warning: ${f.level}${f.expected.shortOn ? `, short from ${f.expected.shortOn} by ${f.expected.gap}` : ""}`);
-  }
-
   const payers = Number(values["simulate-payments"]);
   if (payers > 0) {
     const gateway = mockGateway({ publicBaseUrl: values["base-url"]! });
@@ -81,6 +70,18 @@ try {
       const { result } = await simulateMockPayment(db, gateway, providerLinkId);
       console.log(`  ${b.name} paid ${link.invoiceIds.length} invoice(s) through the link: ${result.receiptPath ?? result.outcome}`);
     }
+  }
+
+  // A made-up bank balance and bills, so the cash warning has something to show. Only when none are saved.
+  // After the payments above, so the balance already holds them and the warning stays.
+  const cash = await getCashView(db, sellerId, asOf);
+  if (!cash.balance && cash.outgoings.length === 0) {
+    const actor = "demo";
+    await addOutgoing(db, sellerId, { name: "Wages", amount: 120_000, firstDue: addDays(asOf, 5), repeats: "weekly" }, asOf, actor, at);
+    await addOutgoing(db, sellerId, { name: "Main supplier", amount: 1_800_000, firstDue: addDays(asOf, 7), repeats: "once" }, asOf, actor, at);
+    await saveCashBalance(db, sellerId, 450_000, asOf, actor, at);
+    const f = (await getCashView(db, sellerId, asOf)).forecast!;
+    console.log(`Cash warning: ${f.level}${f.expected.shortOn ? `, short from ${f.expected.shortOn} by ${f.expected.gap}` : ""}`);
   }
 
   console.log(`\nOwner sign-in: business code ${DEMO_SELLER.code}, PIN ${values.pin} (demo data only)`);

@@ -6,7 +6,7 @@ Small businesses lose working capital to invoices that are paid late. Rinmukti r
 
 Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: *Smart collections for small businesses*.
 
-![Today: how much cash will be short and on which day, what money is coming, and which late buyers could cover the gap](docs/images/overview.png)
+![Today: how much cash will be short and on which day, what money is coming, and which buyers could cover the gap](docs/images/overview.png)
 
 ## What it does
 
@@ -15,7 +15,7 @@ Built by Team Naan Stop for the Build to Lead Challenge 2026-27, Fintech track: 
 | **Predict who will pay late** | Scores every open bill from that buyer's own history, gives the reasons in plain words and estimates the payment date. The owner can check how often past warnings would have been right. |
 | **Automate follow-ups** | Plans reminders from the risk, sends one message per buyer in English, Hindi or Gujarati, and respects working hours, weekly limits, disputes, promises and opt-outs. Hard cases become calls for the owner. |
 | **Offer convenient digital payment** | Every reminder has one link. The buyer opens it on a phone without an account, then pays all or some bills, promises a date, asks for installments or reports a problem. |
-| **Shorten the cash cycle** | Shows days to get paid before and since reminders, what came before each payment, and whether cash will run short if buyers pay late. Before the owner accepts a payment plan or a new order on credit, it shows what that does to their cash. |
+| **Shorten the cash cycle** | Shows days to get paid before and since reminders, what came before each payment, and whether cash will run short if buyers pay late. Before the owner accepts a payment plan or a new order on credit, it shows what that does to their cash, how that buyer has paid before and what to check first. |
 
 It also has setup for a new business, imports from Excel, CSV, Tally and scanned bills, a read-only link to Tally or Zoho Books (not yet tried with real bills), team roles and invites, bank statement matching, statements for the accountant, a phone home-screen version with private alerts, and backup and download of all records. [How each part works](docs/features.md).
 
@@ -27,11 +27,15 @@ It also has setup for a new business, imports from Excel, CSV, Tally and scanned
 
 **Will I run short, and whom should I call?** Each line shows what changes if only that buyer pays before the shortage. Further down, a slider shows what happens if buyers pay later.
 
-![Cash forecast: the first day cash runs short, and the late buyers ranked by how much each payment would help](docs/images/cash.png)
+![Cash forecast: the first day cash runs short, and the buyers ranked by how much each payment would help](docs/images/cash.png)
 
 **Am I being paid sooner?** The page says so when it is too early to tell.
 
 ![Cash cycle: average days to payment before and since reminders](docs/images/cash-cycle.png)
+
+**Should I sell to this buyer on credit?** The page keeps four questions apart, says what each answer is based on and suggests a next step. It does not call anyone a fraud, and it does not ask the GST or PAN office. [Try it in four minutes](docs/trade-credit-walkthrough.md).
+
+![Before you sell on credit: who the buyer is, how they have paid, and what needs checking, each with a next step](docs/images/trade-credit.png)
 
 **What the buyer sees**, from the link in the reminder:
 
@@ -68,7 +72,7 @@ You need Node.js 22 or newer.
 
 ```bash
 npm install
-npm run owner:demo -- --simulate-payments 6   # one made-up textile business, 40 buyers, 6 payments
+npm run owner:demo -- --simulate-payments 6   # one made-up business, 40 buyers, 6 payments
 npm run api                                   # first terminal, http://localhost:8787
 npm run dashboard                             # second terminal, http://localhost:3000
 ```
