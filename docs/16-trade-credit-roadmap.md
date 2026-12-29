@@ -12,7 +12,7 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 
 | ID | Deliverable | Priority | Start after | Days | Owner / PR | Status |
 |---|---|---|---|---|---|---|
-| [M89](#m89) | Fix contact eligibility and order dates | P0 first | M78–M80 | 1–2 | Unassigned | Open |
+| [M89](#m89) | Fix contact eligibility and order dates | P0 first | M78–M80 | 1–2 | Unassigned | In review |
 | [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | Open |
 | [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | Open |
 | [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | Open |
@@ -60,9 +60,9 @@ Paths below use Core for [packages/core/src](../packages/core/src), DB for [pack
 
 **First PR.** Add failing tests next to Core `orderCash.test.ts`, `cashScenario.test.ts` and API `demoStory.test.ts` or `credit.test.ts`. Fix contact ranking and advance dates in separate commits. Use the same core calculation for the API and screen. Add boundary tests for due yesterday, due today, partial payment and fully settled. Keep the existing DB `invoices.ts` comparison of due date before the India business date for overdue balances, separate from the M54 prediction grace period.
 
-- [ ] **Opt-out.** In the M75 demo, record Mehta’s open balance and the first short day, then opt the buyer out. The buyer must disappear from “Which call helps most?” while the receivable and forecast remain intact. Review DB `cashBills.ts`, Core `cashScenario.ts` and `cashForecast.ts`, and dashboard `cash/Decide.tsx`. Keep financial receivables separate from eligible contact suggestions. Check voice stops, unresolved payment proof, disputes, promises and mixed eligible bills. Recheck at send time.
-- [ ] **Invalid date order.** Freeze today at 4 January 2027. Use ₹1,80,000 outstanding, ₹2,00,000 limit, ₹1,00,000 order, ₹60,000 cost due 8 January, ₹30,000 starting balance and ₹10,000 reserve. With the rest due 4 or 5 January and the advance blank, the old code suggests ₹80,000 on 5 January. A partial advance must precede the rest. Explain when dates need changing. Test full prepayment separately.
-- [ ] **Date shown differs from projection.** With the same facts, enter ₹80,000 advance, leave its date blank and set the rest to 20 January. The UI can show 4 January while the calculation uses 7 January, giving minima of ₹50,000 versus ₹30,000. Return the resolved date from Core `orderCash.ts`, validate in DB `orderCash.ts` and render it in `credit/OrderCheck.tsx`. Replaying the displayed terms must reproduce every figure. Cover explicit dates, same-day expenses and the 90-day boundary.
+- [x] **Opt-out.** In the M75 demo, record Mehta’s open balance and the first short day, then opt the buyer out. The buyer must disappear from “Which call helps most?” while the receivable and forecast remain intact. Review DB `cashBills.ts`, Core `cashScenario.ts` and `cashForecast.ts`, and dashboard `cash/Decide.tsx`. Keep financial receivables separate from eligible contact suggestions. Check voice stops, unresolved payment proof, disputes, promises and mixed eligible bills. Recheck at send time.
+- [x] **Invalid date order.** Freeze today at 4 January 2027. Use ₹1,80,000 outstanding, ₹2,00,000 limit, ₹1,00,000 order, ₹60,000 cost due 8 January, ₹30,000 starting balance and ₹10,000 reserve. With the rest due 4 or 5 January and the advance blank, the old code suggests ₹80,000 on 5 January. A partial advance must precede the rest. Explain when dates need changing. Test full prepayment separately.
+- [x] **Date shown differs from projection.** With the same facts, enter ₹80,000 advance, leave its date blank and set the rest to 20 January. The UI can show 4 January while the calculation uses 7 January, giving minima of ₹50,000 versus ₹30,000. Return the resolved date from Core `orderCash.ts`, validate in DB `orderCash.ts` and render it in `credit/OrderCheck.tsx`. Replaying the displayed terms must reproduce every figure. Cover explicit dates, same-day expenses and the 90-day boundary.
 
 ## M90
 

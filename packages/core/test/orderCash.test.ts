@@ -84,3 +84,20 @@ it("says when the advance and a payment fall on the same day, and names the orde
   expect(previewOrder(terms({ advance: rs(80000), advanceOn: FRI })).sameDay).toEqual({ date: FRI, paying: ["this order’s cost"] });
   expect(previewOrder(terms({ advance: rs(80000), advanceOn: WED })).sameDay).toBeNull();
 });
+
+it.each([today, "2027-01-05"])("does not suggest a partial advance on or after the balance date %s", (restOn) => {
+  expect(previewOrder(terms({ restOn, advanceOn: null }))).toMatchObject({ ask: null, verdict: "dates" });
+});
+
+it("allows an explicit advance today before tomorrow's balance and a single full prepayment", () => {
+  expect(previewOrder(terms({ restOn: "2027-01-05", advanceOn: today, advance: rs(80000) })).verdict).toBe("fine");
+  expect(previewOrder(terms({ restOn: today, advanceOn: today, advance: rs(100000) })).verdict).toBe("fine");
+});
+
+it("returns the actual date used for an undated advance so the displayed terms reproduce the projection", () => {
+  const p = previewOrder(terms({ advance: rs(80000), advanceOn: null }));
+  expect(p.terms.advanceOn).toBe(THU);
+  expect(previewOrder(terms(p.terms)).offer).toEqual(p.offer);
+  expect(p.offer!.lowest).toBe(rs(30000));
+  expect(previewOrder(terms({ advance: rs(80000), advanceOn: today })).offer!.lowest).toBe(rs(50000));
+});

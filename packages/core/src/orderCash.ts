@@ -29,6 +29,7 @@ export interface OrderPreview {
   today: string;
   until: string;
   keep: number;
+  /** Includes the actual day used for the owner's advance, even when the field was blank. */
   terms: OrderTerms;
   /** Null when no limit is known, which is not a limit of zero. */
   limit: {
@@ -55,11 +56,11 @@ export interface OrderPreview {
   late: CashOutcome;
   lateOn: string;
   /**
-   * fine: the owner's terms work. ask: `ask` does. Otherwise what no advance can fix:
+   * fine: the owner's terms work. ask: `ask` does. dates: no earlier day for a partial advance. Otherwise what no advance can fix:
    * already: short without this order too. before: short before an advance could arrive. too_small: the order is worth less than what is
    * missing. after: short with all of it paid.
    */
-  verdict: "fine" | "ask" | "already" | "before" | "too_small" | "after";
+  verdict: "fine" | "ask" | "dates" | "already" | "before" | "too_small" | "after";
   /** The advance arrives on a day the owner must pay with it, so the order on that day matters. */
   sameDay: { date: string; paying: string[] } | null;
   /** Counted in every case from bills already sent, until the rest is due. */
@@ -101,25 +102,29 @@ export function previewOrder(input: {
   // The day the owner thinks of, or the day before they first run short when that comes sooner.
   const wished = terms.advanceOn ?? addDays(costOn < restOn ? costOn : restOn, -1), short = bare.find((d) => d.missing > 0 && d.date < restOn)?.date;
   const early = short && short <= wished ? addDays(short, -1) : wished;
-  const by = early > tomorrow ? early : tomorrow;
+  // An owner can explicitly agree on today. Never assume a same-day receipt.
+  const by = terms.advanceOn === today ? today : early > tomorrow ? early : tomorrow;
+  const advanceOn = terms.advanceOn ?? by;
   const cashNeed = worst(by, restOn), need = Math.max(cashNeed, limit?.need ?? 0);
 
   const none = cashOutcome(input, days).outcome;
-  const whole = on(0, restOn), offer = advance > 0 ? on(advance, terms.advanceOn ?? by) : null;
+  const whole = on(0, restOn), offer = advance > 0 ? on(advance, advanceOn) : null;
   const mine = offer ?? whole;
   const fine = mine.gap === 0 && !limit?.over;
   let ask: OrderPreview["ask"] = null;
-  if (!fine && need > 0 && need <= order) {
+  const datesClash = need > 0 && need < order && by >= restOn;
+  if (!fine && !datesClash && need > 0 && need <= order) {
     const result = on(need, by);
     if (result.gap === 0) ask = { paise: need, on: by, result };
   }
-  const best = ask ?? { paise: advance, on: terms.advanceOn ?? by };
-  const paying = offer ? payingOn(outgoings, terms.advanceOn ?? by) : [];
+  const best = ask ?? { paise: advance, on: advanceOn };
+  const paying = offer ? payingOn(outgoings, advanceOn) : [];
   return {
-    today, until: addDays(today, days - 1), keep: Math.round(input.keepAtLeast * 100), terms, limit, cashNeed,
+    today, until: addDays(today, days - 1), keep: Math.round(input.keepAtLeast * 100),
+    terms: offer ? { ...terms, advanceOn } : terms, limit, cashNeed,
     none, credit: whole, offer, ask, late: on(best.paise, best.on, lateOn), lateOn,
-    verdict: fine ? "fine" : ask ? "ask" : none.gap > 0 ? "already" : worst(null, by) > 0 ? "before" : need > order ? "too_small" : "after",
-    sameDay: paying.length ? { date: terms.advanceOn ?? by, paying } : null,
+    verdict: fine ? "fine" : ask ? "ask" : datesClash ? "dates" : none.gap > 0 ? "already" : worst(null, by) > 0 ? "before" : need > order ? "too_small" : "after",
+    sameDay: paying.length ? { date: advanceOn, paying } : null,
     others: countedBy(bills, today, restOn),
   };
 }

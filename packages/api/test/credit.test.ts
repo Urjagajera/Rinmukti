@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, it, expect } from "vitest";
-import { fromPglite, getCashView, migrate, upsertSeller, setOwnerPin, mockGateway, verifyAuditLog, type Db } from "@rinmukti/db";
+import { fromPglite, getCashView, getReceivables, migrate, upsertSeller, setOwnerPin, mockGateway, verifyAuditLog, type Db } from "@rinmukti/db";
 import { DEMO_SELLER } from "@rinmukti/seed";
 import { createApp } from "../src";
 let db: Db, app: ReturnType<typeof createApp>, auth: string, foreign: string;
@@ -110,6 +110,14 @@ it("previews an order against the credit limit and the owner's cash, and saves n
 
   const good = (await order(terms)).body;
   expect(good).toMatchObject({ ready: true, verdict: "fine", limit: { need: 8000000, over: 0 }, offer: { gap: 0 }, noOutgoings: true, oldBalance: null, slowest: null, lateOn: "2027-01-20" });
+  const inferred = (await order({ ...terms, advanceOn: "" })).body;
+  expect(inferred.terms.advanceOn).toBe("2026-12-20");
+  expect(inferred.offer).toEqual(good.offer);
+  expect((await order({ ...terms, restOn: "2027-03-17" })).status).toBe(200);
+  expect((await order({ ...terms, restOn: "2027-03-18" })).status).toBe(409);
+  expect((await order({ ...terms, advanceOn: "", restOn: "2026-12-18" })).status).toBe(409);
+  expect((await order({ ...terms, advanceOn: "2026-12-17", restOn: "2026-12-18" })).status).toBe(200);
+  expect((await order({ ...terms, advance: "100000", advanceOn: "2026-12-17", restOn: "2026-12-17" })).status).toBe(200);
   const none = (await order({ ...terms, advance: "", advanceOn: "" })).body;
   expect(none).toMatchObject({ verdict: "ask", credit: { shortOn: "2026-12-21", paying: ["this order’s cost"] }, ask: { paise: 8000000, on: "2026-12-20", result: { gap: 0 } } });
   expect((await order({ ...terms, advanceOn: "2026-12-28" })).body).toMatchObject({ verdict: "ask", limit: { over: 0 }, offer: { shortOn: "2026-12-21" }, ask: { on: "2026-12-20" } });
@@ -120,4 +128,18 @@ it("previews an order against the credit limit and the owner's cash, and saves n
   // Nobody else's buyer, and nobody without a sign-in.
   expect((await order(terms, foreign)).status).toBe(409);
   expect((await order(terms, "")).status).toBe(401);
+});
+
+it("counts only the unpaid remainder as overdue from the day after the due date", async () => {
+  const seller = (await db.query<{ id: number }>("select id::int from sellers where code = $1", [DEMO_SELLER.code])).rows[0]!.id;
+  const due = (date: string) => getReceivables(db, seller, date, { due: "overdue" });
+  // H is disputed but outstanding. G has ₹250 left due on the 15th. J is due on the 17th.
+  // Fully settled bills A–F and written-off I never enter these totals.
+  for (const [date, bills, outstanding] of [
+    ["2026-12-15", 1, 1000], ["2026-12-16", 2, 1250], ["2026-12-17", 2, 1250], ["2026-12-18", 3, 2250],
+  ] as const) {
+    const result = await due(date);
+    expect(result.matched).toEqual({ bills, outstanding });
+    expect(result.summary.overdue).toBe(outstanding);
+  }
 });

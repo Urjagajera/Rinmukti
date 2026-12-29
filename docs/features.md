@@ -950,7 +950,7 @@ When the forecast runs short, **Insights, Cash forecast** ranks the buyers you c
 2. Compare the next 30 days: as forecast now, with these payments, and without the largest of them.
 3. **Reset** goes back to the forecast. **Open buyer** leads to their phone number and history.
 
-**Who is listed.** Buyers with a bill due by the first short day that is not disputed, not promised and not already counted by then. An amount smaller than the total goes to the oldest bill first. Every rupee is counted once: a payment you assume replaces the forecast for that money only.
+**Who is listed.** Only buyers with a phone number who allow calls. Count only bills due by the first short day that are still eligible for a call and have not already been counted by then. A dispute, active promise or payment proof awaiting review holds that bill. An amount smaller than the total goes to the oldest bill first. Every rupee is counted once: a payment you assume replaces the forecast for that money only.
 
 - **Assumptions, not results.** The page never says that a reminder worked or that money will come. Nothing is saved or sent.
 - **What is left out is shown.** Money that is late, disputed or from new buyers is not in the forecast, and the page says how much that is.
@@ -1150,3 +1150,10 @@ The code is in `packages/api/src/sarvam.ts` and `packages/db/src/askChats.ts`. R
 ## M88 Add a buyer
 
 **Buyers, Add buyer** saves a buyer before their first bill. Only the name is needed. The name is checked first, also against names a buyer had before, so the same firm is not added twice. A bill or a file with that name then finds the buyer, even if the file has its own code. Owners, accountants and collections staff can do it, and Change history shows it. Run `npm test -- buyerDetails`.
+
+## M89 Cash call suggestions and advance dates
+
+- **Who to call.** Today and Cash forecast use the same bill eligibility checks as voice reminders. If a buyer opts out or stops calls, their unpaid bills still count toward outstanding balances and expected receipts. A hold on one bill leaves other eligible bills available. A suggestion never places a call.
+- **Check a new order.** If you enter an advance amount and leave the date blank, the comparison shows the date used in the calculation. Automatic suggestions start tomorrow. A partial advance must come before the balance. If the dates are too close, enter an earlier valid advance date explicitly or move the balance later. A full prepayment has no second payment.
+
+Run `npm test -- demoStory cashScenario orderCash credit` for the regression cases.

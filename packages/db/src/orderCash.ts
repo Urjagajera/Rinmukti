@@ -25,7 +25,7 @@ export async function getOrderCash(db: Db, sellerId: number, code: string, today
   if (advance > order) throw new RuleError("The advance cannot be more than the order.");
   const advanceOn = q.advanceOn || null, last = addDays(today, PLAN_PREVIEW_DAYS);
   if ([q.costOn, q.restOn, ...(advanceOn ? [advanceOn] : [])].some((d) => !isDate(d) || d < today || d > last)) throw new RuleError("Choose dates from today, within 90 days.");
-  if (advance && advance < order && advanceOn && advanceOn >= q.restOn) throw new RuleError("The rest has to come after the advance.");
+  if (advance && advance < order && (advanceOn ?? addDays(today, 1)) >= q.restOn) throw new RuleError("The rest has to come after the advance.");
 
   return db.transaction(async (tx): Promise<OrderCash> => {
     await tx.exec("set transaction isolation level repeatable read");

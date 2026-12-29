@@ -1670,6 +1670,7 @@ const ROWS = [
   ["Enter your bank balance to see what this order does to your cash.", "यह ऑर्डर आपकी नकदी पर क्या असर डालेगा, यह देखने के लिए अपना बैंक बैलेंस भरें।", "આ ઑર્ડર તમારી રોકડ પર શું અસર કરશે તે જોવા તમારું બેંક બેલેન્સ ભરો."],
   ["this order’s cost", "इस ऑर्डर का खर्च", "આ ઑર્ડરનો ખર્ચ"],
   ["Yes, if the money comes on these dates.", "हाँ, अगर पैसा इन तारीखों पर आ जाए।", "હા, જો પૈસા આ તારીખોએ આવી જાય."],
+  ["Choose a later date for the balance so the advance can arrive first.", "बाकी रकम के लिए बाद की तारीख चुनें ताकि एडवांस पहले मिल सके।", "બાકીની રકમ માટે પછીની તારીખ પસંદ કરો જેથી એડવાન્સ પહેલાં મળી શકે."],
   ["Not on these terms.", "इन शर्तों पर नहीं।", "આ શરતો પર નહીં."],
   ["No limit is set for this buyer, so only your cash is checked.", "इस खरीदार की कोई सीमा तय नहीं है, इसलिए सिर्फ़ आपकी नकदी जाँची गई है।", "આ ખરીદદારની કોઈ મર્યાદા નક્કી નથી, તેથી ફક્ત તમારી રોકડ તપાસી છે."],
   ["{over} of this order is over the limit.", "इस ऑर्डर के {over} सीमा से ऊपर हैं।", "આ ઑર્ડરના {over} મર્યાદાથી ઉપર છે."],

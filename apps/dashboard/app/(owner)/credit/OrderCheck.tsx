@@ -15,8 +15,8 @@ export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
   const on = (iso: string) => day(iso, lang), { limit, ask, terms } = d;
   const list = (names: string[]) => names.map((n) => (n === ORDER_COST ? t(ORDER_COST) : n)).join(", ");
   const mine = d.offer ?? d.credit, first = ask?.paise ?? terms.advance ?? 0, rest = terms.order - first;
-  const part = (paise: number, date: string) => (paise ? `${money(paise)} · ${on(date)}` : t("Nothing"));
-  const advanceOn = terms.advanceOn ?? ask?.on ?? d.today;
+  const part = (paise: number, date: string | null) => (paise && date ? `${money(paise)} · ${on(date)}` : t("Nothing"));
+  const advanceOn = terms.advanceOn;
   const rows: Array<[string, string, string, CashOutcome]> = [
     [t("Without this order"), "", "", d.none],
     [t("All of it on credit"), t("Nothing"), part(terms.order, terms.restOn), d.credit],
@@ -38,6 +38,7 @@ export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
       ask ? <>{rest > 0 ? t("Ask for {first} by {date1}. The other {second} can wait until {date2}.", { first: money(ask.paise), date1: on(ask.on), second: money(rest), date2: on(terms.restOn) })
         : t("Ask for the full {first} by {date1}.", { first: money(ask.paise), date1: on(ask.on) })}{" "}
         {limit ? t("The limit needs an advance of {limit}, and your cash needs {cash}.", { limit: money(limit.need), cash: money(d.cashNeed) }) : ""}</>
+      : d.verdict === "dates" ? t("Choose a later date for the balance so the advance can arrive first.")
       : d.verdict === "already" ? <>{t("You run short on {date} even without this order. Fix that first.", { date: on(d.none.shortOn!) })} <Link href="/">{t("See who can close the gap")}</Link></>
       : d.verdict === "before" ? t("The shortage comes before an advance could arrive. Agree a later date to pay for the goods.")
       : d.verdict === "too_small" ? t("You are missing more than this order is worth, so an advance alone cannot cover it.")
