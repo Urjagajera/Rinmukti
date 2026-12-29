@@ -1,15 +1,16 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Hono } from "hono";
-import { checkOpenPayments, memoryOutbox, runScheduledBriefings, runScheduledReminders, sendAlerts, type AlertSender, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
+import { checkOpenPayments, memoryOutbox, refreshAllReviews, runScheduledBriefings, runScheduledReminders, sendAlerts, type AlertSender, type Db, type EmailSender, type PaymentGateway } from "@rinmukti/db";
 import type { TwilioVoice } from "./twilioVoice";
 
-export type Job = "briefings" | "reminders" | "books" | "alerts";
+export type Job = "briefings" | "reminders" | "books" | "alerts" | "reviews";
 type State = "ok" | "busy" | "waiting" | "failed" | "off";
 type Worker = (at: Date, renew: () => Promise<void>) => Promise<number>;
 
 /** How often to look for books that are due. Each business's are read every few hours, see books.ts. */
 const BOOKS_MINUTES = 15;
 const ALERTS_MINUTES = 5;
+const REVIEWS_MINUTES = 60;
 
 // Use the database clock across replicas. Never keep a connection locked during a provider call.
 export async function runJob(db: Db, job: Job, minutes: number, work: Worker): Promise<State> {
@@ -66,6 +67,8 @@ export function createScheduler(db: Db, baseUrl: string, voice: TwilioVoice | un
     const [briefingState, reminderState] = await Promise.all([
       briefings(), reminders && includeReminders ? reminderRun() : "off" as const,
     ]);
+    // On its own: one that fails stops no reminder, briefing or alert. Turned off by moving its next_due far ahead.
+    await runJob(db, "reviews", REVIEWS_MINUTES, (at, renew) => refreshAllReviews(db, at, renew));
     // Last, so an alert is about what the runs above left. One that cannot be sent never fails the others.
     if (alerts) await runJob(db, "alerts", ALERTS_MINUTES, (at, renew) => sendAlerts(db, at, alerts, renew));
     const ok = briefingState !== "failed" && reminderState !== "failed";

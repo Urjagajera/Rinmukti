@@ -114,7 +114,7 @@ import {
   undoPayment,
   previewStatement,
   recordStatement,
-  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer, readBusiness, compareBuyerPan, buyerIdentity, recordIdentity,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer, readBusiness, compareBuyerPan, buyerIdentity, recordIdentity, buyerPassport, answerReview,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -887,6 +887,18 @@ export function registerOwnerRoutes(
   o.get("/api/owner/buyers/:code/identity", async c => {
     c.header("Cache-Control", "private, no-store");
     return c.json(await buyerIdentity(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), now()));
+  });
+  /** M97: who they are, how they paid, what to check and what terms fit. For the owner only. */
+  o.get("/api/owner/buyers/:code/passport", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await buyerPassport(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), now()));
+  });
+  const reviewState = z.enum(["open", "reviewing", "resolved", "dismissed"]);
+  o.post("/api/owner/reviews/:id", bodyLimit({ maxSize: 2048 }), async c => {
+    const me = c.get("owner");
+    const { from, to, note } = z.object({ from: reviewState, to: reviewState, note: z.string().max(1000).optional() }).strict().parse(await c.req.json());
+    await answerReview(db, me.sellerId, idParam.parse(c.req.param("id")), from, to, note ?? null, actor(me), now());
+    return c.json({ ok: true });
   });
   const version = z.number().int().positive();
   const identityInput = z.discriminatedUnion("source", [

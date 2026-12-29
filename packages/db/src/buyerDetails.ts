@@ -152,7 +152,8 @@ export async function changeBuyer(tx: Db, sellerId: number, code: string, to: Pa
   await tx.query("update buyer_changes set waiting = false where buyer_id = $1 and field = any($2::text[])", [old.id, changed]);
   await tx.query(
     `insert into buyer_changes (buyer_id, field, value, waiting, source, seen_at)
-     select $1, r.field, r.value, false, 'before', $3 from jsonb_to_recordset($2::jsonb) as r(field text, value text) on conflict do nothing`,
+     select $1, r.field, r.value, false, 'before', $3 from jsonb_to_recordset($2::jsonb) as r(field text, value text)
+     on conflict (buyer_id, field, value) do update set source = 'before', seen_at = excluded.seen_at`, // replaced again, so on a new day
     [old.id, JSON.stringify(changed.filter((f) => old[f]).map((field) => ({ field, value: old[field] }))), at]);
   // Which details, never the details themselves: the log cannot be erased.
   await appendAudit(tx, { actor, action: "buyer.details_changed", entityType: "buyer", entityId: old.id, payload: { fields: changed, ...(source ? { source } : {}) }, at });

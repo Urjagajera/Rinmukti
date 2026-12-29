@@ -128,6 +128,7 @@ npm run test:amplify                        # production build of the dashboard
 
 ## Read more
 
+- [Trade credit walkthrough](docs/trade-credit-walkthrough.md): should I sell to this buyer on credit?
 - [Trade credit roadmap and team tracker, M89–M100](docs/16-trade-credit-roadmap.md#team-tracker) for planned buyer checks, payment prediction and order decisions
 - [How each part works](docs/features.md), with known limits
 - [Design of the score, legal terms and reminder plan](docs/04-msme-invoice-collections.md)

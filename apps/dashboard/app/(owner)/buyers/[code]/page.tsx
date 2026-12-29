@@ -10,7 +10,8 @@ import { mayI } from "@/lib/me";
 import { promiseNotes } from "@/lib/promiseWords";
 import { BuyerChanges } from "@/components/BuyerChanges";
 import { IdentityReview } from "./IdentityReview";
-import type { BuyerIdentity } from "../../../../../../packages/db/src/buyerIdentity";
+import { Passport } from "./Passport";
+import type { BuyerPassport } from "../../../../../../packages/db/src/buyerPassport";
 import type { BuyerBusiness } from "../../../../../../packages/db/src/buyerDetails";
 import { DetailsForm, type DetailsState } from "./DetailsForm";
 import { readForm } from "./readForm";
@@ -45,6 +46,14 @@ async function saveCheck(code: string, version: number, _: string, fd: FormData)
   return r.data!.result;
 }
 
+/** The owner's answer to something that needed checking. */
+async function answerReview(code: string, fd: FormData): Promise<void> {
+  "use server";
+  const r = await ownerPost(`/api/owner/reviews/${Number(fd.get("id"))}`, { from: fd.get("from"), to: fd.get("to"), note: String(fd.get("note") ?? "") });
+  revalidatePath("/", "layout");
+  redirect(`/buyers/${encodeURIComponent(code)}${r.ok ? "" : `?error=${encodeURIComponent(r.message ?? "Not saved")}`}#check`);
+}
+
 async function saveDetails(code: string, _: DetailsState, fd: FormData): Promise<DetailsState> {
   "use server";
   const values = readForm(fd);
@@ -74,7 +83,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
   const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; business?: Partial<Record<keyof BuyerBusiness, string | null>>; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
-  const identity = p.business ? await ownerGet<BuyerIdentity>(`/api/owner/buyers/${code}/identity`) : null;
+  const passport = p.business ? await ownerGet<BuyerPassport>(`/api/owner/buyers/${code}/passport`) : null, identity = passport?.identity;
   const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
   const promised = p.bills.filter((i) => i.promisedOn);
   const disputed = p.bills.filter((i) => i.status === "disputed");
@@ -98,13 +107,12 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
 
       {sp.saved && <div role="status" className="banner good">{sp.saved === "new" ? t("Buyer added. Add their first bill when you have it.") : t("Saved. Every page shows the new details.")}</div>}
       {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
-      {sp.error && <div role="alert" className="banner critical">{sp.error}</div>}
+      {sp.error && <div role="alert" className="banner critical">{say(sp.error)}</div>}
       <BuyerChanges changes={p.changes} back={`/buyers/${encodeURIComponent(b.code)}`}/>
       <Only may="contacts"><details className="contact" open={sp.edit === "1"} key={sp.edit ?? ""}>
         <summary><strong>{t("Edit details")}</strong> <span className="hint">{[b.email ?? t("No email address"), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(" · ")}</span></summary>
         <DetailsForm business={p.business} initial={{ name: b.name, contact: b.contact, phone: b.phone, email: b.email, gstin: b.gstin, city: b.city, language: b.language }} save={saveDetails.bind(null, b.code)}/>
       </details></Only>
-      {identity && <IdentityReview key={b.code + ":" + identity.version} data={identity} code={b.code} save={saveCheck.bind(null, b.code, identity.version)}/>}
       {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
 
       <dl className="facts">
@@ -125,7 +133,10 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
       {p.events.some((e) => e.kind === "proof" && e.detail === "Waiting for your check") && <div className="banner warning"><Link href="/activity#proofs">{t("Check the payment proof they sent")}</Link></div>}
       {promised.length > 0 && <div className="banner good">{t("Promised: {join}.", { join: promised.map((i) => t("{invoiceNumber} by {promisedOn}", { invoiceNumber: i.invoiceNumber, promisedOn: day(i.promisedOn, lang) })).join(", ") })}</div>}
 
-      <h2>{t("Unpaid bills")}</h2>
+      {passport && identity && <Passport p={passport} code={b.code} lang={lang} answer={answerReview.bind(null, b.code)}
+        identity={<IdentityReview key={b.code + ":" + identity.version} data={identity} code={b.code} save={saveCheck.bind(null, b.code, identity.version)}/>}/>}
+
+      <h2 id="unpaid">{t("Unpaid bills")}</h2>
       <div className="sheet records">
         <table>
           <thead><tr><th>{t("Bill")}</th><th className="num">{t("Owed")}</th><th>{t("Due")}</th><th>{t("Risk")}</th><th>{t("Expected")}</th></tr></thead>

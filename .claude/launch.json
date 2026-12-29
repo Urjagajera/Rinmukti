@@ -40,6 +40,12 @@
         "api"
       ],
       "port": 8787
+    },
+    {
+      "name": "demo-trade",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "demo", "--", "trade"],
+      "port": 8787
     }
   ]
 }

@@ -17,13 +17,13 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 | [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | In review |
 | [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | In review |
 | [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | In progress |
-| [M94](#m94) | Optional model trial with rules fallback | Conditional | M93 passes and real evaluation approved | 2–4 | Unassigned | Blocked on evidence |
-| [M95](#m95) | Buyer payment reliability and trends | P0 | M24, M77 | 2–3 | Unassigned | Open |
-| [M96](#m96) | Suspicious activity review | P0 | M91, M95, M86 | 3–5 | Unassigned | Open |
-| [M97](#m97) | Buyer Trust Passport | P0 | M91, M95, M96 | 2–4 | Unassigned | Open |
-| [M98](#m98) | Pre-sale trade credit assessment | P1 | M89, M97 | 2–3 | Unassigned | Open |
-| [M99](#m99) | Monitor changes and alert the owner | P1 | M95–M97 | 2–4 | Unassigned | Open |
-| [M100](#m100) | End-to-end validation and demo | P0 | Each release candidate | 2–3 | Unassigned | Open |
+| [M94](#m94) | Optional model trial with rules fallback | Conditional | M93 passes and real evaluation approved | 2–4 | Unassigned | [Rules retained](model-decision.md#m94-a-trial-in-the-live-app) |
+| [M95](#m95) | Buyer payment reliability and trends | P0 | M24, M77 | 2–3 | Unassigned | In review |
+| [M96](#m96) | Suspicious activity review | P0 | M91, M95, M86 | 3–5 | Unassigned | In review |
+| [M97](#m97) | Buyer Trust Passport | P0 | M91, M95, M96 | 2–4 | Unassigned | In review |
+| [M98](#m98) | Pre-sale trade credit assessment | P1 | M89, M97 | 2–3 | Unassigned | In review |
+| [M99](#m99) | Monitor changes and alert the owner | P1 | M95–M97 | 2–4 | Unassigned | In review |
+| [M100](#m100) | End-to-end validation and demo | P0 | Each release candidate | 2–3 | Unassigned | In review |
 
 ### Parallel work
 

@@ -23,6 +23,14 @@ export interface CreditRules {
 }
 export const DEFAULT_CREDIT_RULES: CreditRules = { goodScore: 80, fairScore: 60, lateAfterDays: 30, missedDates: 2, newBuyerLimit: 0 };
 
+/** Average days late over the latest three settled bills and the three before. Null until both groups exist. */
+export function paymentTrend(history: CreditFacts["history"]) {
+  if (history.length < 6) return null;
+  const avg = (start: number) => history.slice(start, start + 3).reduce((sum, h) => sum + h.lateness, 0) / 3;
+  const recent = avg(0), before = avg(3), change = recent - before;
+  return { recent: Math.round(recent), before: Math.round(before), direction: change >= 7 ? "slower" : change <= -7 ? "faster" : "steady" } as const;
+}
+
 export function creditProfile(f: CreditFacts, rules: CreditRules = DEFAULT_CREDIT_RULES) {
   const n = f.history.length;
   const late = f.history.filter((h) => h.lateness > 0).length;
@@ -38,10 +46,10 @@ export function creditProfile(f: CreditFacts, rules: CreditRules = DEFAULT_CREDI
   ];
   const score = n < 3 ? null : 100 - factors.reduce((sum, p) => sum + p.points, 0);
   const warnings: string[] = [];
-  const avg = (start: number) => f.history.slice(start, start + 3).reduce((sum, h) => sum + h.lateness, 0) / 3;
-  if (n === 6 && avg(0) - avg(3) >= 7)
+  const trend = paymentTrend(f.history);
+  if (trend?.direction === "slower")
     warnings.push(
-      `Average delay rose from ${Math.round(avg(3))} to ${Math.round(avg(0))} days across the last two groups of three bills.`,
+      `Average delay rose from ${trend.before} to ${trend.recent} days across the last two groups of three bills.`,
     );
   if (n >= 3 && late * 2 >= n) warnings.push("At least half the recent settled bills were paid late.");
   if (f.oldestDays >= rules.lateAfterDays) warnings.push(`An undisputed balance is at least ${rules.lateAfterDays} days overdue.`);

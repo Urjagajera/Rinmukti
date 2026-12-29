@@ -8,7 +8,7 @@ import { ORDER_COST } from "../../../../../packages/core/src/orderCash";
 import type { OrderCash } from "../../../../../packages/db/src/orderCash";
 
 /** M78: what this order does to the credit limit and to the owner's cash. Two answers, kept apart. */
-export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
+export function OrderCheck({ d, lang, buyer, toCheck }: { d: OrderCash; lang: Lang; buyer: string; /** Open questions about this buyer. Only an owner gets a number. */ toCheck: number }) {
   const t = translator(lang);
   if (!d.ready) return <div className="banner">{t("Enter your bank balance to see what this order does to your cash.")} <Link href="/cash">{t("Open Cash ahead")}</Link></div>;
 
@@ -26,6 +26,7 @@ export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
   ];
   return <section className="cash-check" aria-labelledby="order-check">
     <h3 id="order-check">{t("Can you take this order?")}</h3>
+    {toCheck > 0 && <div className="banner warning">{t(toCheck === 1 ? "One thing about this buyer needs checking first." : "{n} things about this buyer need checking first.", { n: toCheck })} <Link href={`/buyers/${encodeURIComponent(buyer)}#check`}>{t("Look at it")}</Link></div>}
     <div className={`banner ${d.verdict === "fine" ? "good" : "critical"}`}>
       <p><strong>{d.verdict === "fine" ? t("Yes, if the money comes on these dates.") : t("Not on these terms.")}</strong></p>
       <p><Status level={!limit ? "off" : limit.over ? "critical" : "good"}>{t("Credit limit")}</Status>{" "}
@@ -37,7 +38,9 @@ export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
     {d.verdict !== "fine" && <p className="next"><strong>{t("Next:")}</strong> {
       ask ? <>{rest > 0 ? t("Ask for {first} by {date1}. The other {second} can wait until {date2}.", { first: money(ask.paise), date1: on(ask.on), second: money(rest), date2: on(terms.restOn) })
         : t("Ask for the full {first} by {date1}.", { first: money(ask.paise), date1: on(ask.on) })}{" "}
-        {limit ? t("The limit needs an advance of {limit}, and your cash needs {cash}.", { limit: money(limit.need), cash: money(d.cashNeed) }) : ""}</>
+        {limit ? t("The limit needs an advance of {limit}, and your cash needs {cash}.", { limit: money(limit.need), cash: money(d.cashNeed) }) : ""}{" "}
+        {limit && limit.need > d.cashNeed ? t("The limit needs more, so that is the amount to ask for.") : limit && limit.need < d.cashNeed ? t("Your cash needs more, so that is the amount to ask for.") : ""}{" "}
+        {terms.cost > 0 && ask.on < terms.costOn ? t("It must be in your bank before you pay for the goods on {date}.", { date: on(terms.costOn) }) : ""}</>
       : d.verdict === "dates" ? t("Choose a later date for the balance so the advance can arrive first.")
       : d.verdict === "already" ? <>{t("You run short on {date} even without this order. Fix that first.", { date: on(d.none.shortOn!) })} <Link href="/">{t("See who can close the gap")}</Link></>
       : d.verdict === "before" ? t("The shortage comes before an advance could arrive. Agree a later date to pay for the goods.")
@@ -53,6 +56,7 @@ export function OrderCheck({ d, lang }: { d: OrderCash; lang: Lang }) {
       <li>{t("A forecast until {date}, not a promise. Nothing here is saved or sent.", { date: on(d.until) })}</li>
       {limit && limit.already > 0 && <li><strong>{t("Existing exposure remains {limit} over the limit.", { limit: money(limit.already) })}</strong></li>}
       {d.oldBalance !== null && <li><strong>{t("Your bank balance is {n} days old.", { n: d.oldBalance })}</strong> <Link href="/cash">{t("Update it")}</Link></li>}
+      {terms.cost === 0 && <li><strong>{t("No cost is entered for this order, so what it takes from your cash is not counted.")}</strong></li>}
       {d.noOutgoings && <li><strong>{t("No salaries, rent or other payments are recorded, so a shortage may be missed.")}</strong> <Link href="/cash">{t("Add them")}</Link></li>}
       {d.sameDay && <li>{t("On {date} the money comes in on the same day you pay {names}. It may clear too late.", { date: on(d.sameDay.date), names: list(d.sameDay.paying) })}</li>}
       {rest > 0 && <li>{d.slowest ? t("{n} days late is the slowest of this buyer’s last {bills} paid bills.", { n: d.slowest.days, bills: d.slowest.bills }) : t("15 days late is only an example. This buyer has not paid late recently.")}</li>}

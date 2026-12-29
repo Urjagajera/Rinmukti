@@ -1179,3 +1179,61 @@ Open **Buyers → a buyer → Identity checks** as an owner. The panel shows the
 - **Latest checks** shows the last 50 events. Changes to a name, registration, business type or registered address mark earlier checks outdated, even after changing back. Refresh before recording another review if someone edited either record.
 
 For local testing, apply `20261231000030_m91_identity_checks.sql` after M90. Deploy the API before the dashboard. Run `npm test -- buyerDetails members dataControls`. The owner-only GET and POST endpoint is `/api/owner/buyers/:code/identity`. Submit the version returned by GET and both versions when reviewing a pair. A stale submission returns HTTP 409. The original M90 comparison endpoint stays stateless for older clients. Review history is excluded from business CSV downloads and removed with the business. No new keys are required.
+
+## M94 Model trial: rules retained
+
+There is no model in the live app. [The decision](model-decision.md#m94-a-trial-in-the-live-app) says why and what would change it. A bill is overdue when its date has passed and money is still owed. No model decides that.
+
+## M95 How a buyer has paid
+
+Open a buyer. **How have they paid us?** under **Before you sell on credit** shows how many settled bills were on time, how late the others usually were, the latest three bills against the three before, what is owed, overdue and in dispute, and the promised dates kept.
+
+- Bills settled in the last 180 days count, as for the credit score. A bill is late from the day after its due date. Reminders wait a few days longer, which is a separate setting.
+- A bill that was in dispute is left out, and the page says how many. A payment that is taken back makes the bill unpaid again.
+- Promised dates cover 90 days. One date counts once, even for several bills.
+- With fewer than six settled bills there is no trend. A new buyer has "No payment history yet", not a zero.
+
+## M96 What needs checking about a buyer
+
+Rinmukti looks for eight things in the business's own records. Each one says what was seen and what to check next.
+
+| What was seen | Rule |
+|---|---|
+| Tax details differ | The latest check of the current GSTIN did not match |
+| Details changed since the last check | A checked name, GSTIN or registered detail was edited |
+| Large bill after a new phone or email | At least 2.5 times the usual bill, within 30 days of the change, with 3 earlier bills |
+| They owe much more than a month ago | At least twice as much as 30 days ago, with 6 earlier bills |
+| They are paying later than before | The last three bills were 7 or more days later on average than the three before |
+| They missed several promised dates | 2 or more in 90 days |
+| A payment reference was used before | The reference on a waiting proof is already on another payment or proof |
+| A payment proof is not matched yet | It has waited 3 days |
+
+The owner answers **It is fine** or **I sorted it out**, with a reason. The same evidence is not raised again. It closes by itself when the records are corrected. The answer is in the change history without the reason text.
+
+It never says "fraud", and it changes no bill, limit, reminder or payment. The thresholds are our assumptions, in `REVIEW_RULES` of `packages/db/src/buyerReviews.ts`.
+
+**Measured on made-up records.** The rules ran at the end of each month for six months on the small M92 set: 5 businesses with 10 buyers each. They raised 26 things, less than one per business per month. The set has 5 buyers of each kind. At least one thing was raised for this many of them:
+
+| Broken promises | Deteriorating | Stressed | High exposure | Late | Seasonal | Part payers | Disputes | Reliable | New |
+|---|---|---|---|---|---|---|---|---|---|
+| 4 | 2 | 2 | 2 | 1 | 1 | 1 | 1 | 1 | 0 |
+
+So one reliable buyer was raised without need, and three of the five deteriorating buyers were missed. All 50 buyers also got a new phone number, and none was raised for that alone. These numbers test the rules. They say nothing about real buyers.
+
+## M97 Buyer Trust Passport
+
+The section **Before you sell on credit** on a buyer's page has four questions: who they are, how they paid, what needs checking and what terms could work. Each has its source, its date and one next step. There is no score over all four, because matching papers do not mean timely payment.
+
+Only owners get it. The server refuses other roles, and it is not in the general buyer data, Ask Rinmukti, the buyer's page or the download. The route is `GET /api/owner/buyers/:code/passport`.
+
+## M98 Check an order before selling on credit
+
+The passport links to the [order check](#m78-can-i-take-this-order). The answer now says whether the limit or the cash needs the larger advance, and that it must arrive before the goods are paid for. It warns when no cost was entered. An owner also sees how many things about the buyer still need checking. "No limit known", "no credit left" and "already over the limit" are three different answers. A check saves nothing.
+
+## M99 Notices about buyers
+
+New things to check appear in **Notifications** for owners only. The role is read from the database each time, for the list, the count and phone alerts. A phone alert still carries no names. Each matter is one notice, and an answered one leaves the list. A timer looks once an hour, separately from reminders and briefings. If one business fails, the others go on.
+
+## M100 The trade credit story
+
+[The walkthrough](trade-credit-walkthrough.md) runs on a made-up business with `npm run demo -- trade`. `npm test -- tradeCredit buyerReviews` checks it. For an existing database apply `20261231000031_m96_buyer_reviews.sql` after M91, and deploy the API before the dashboard.

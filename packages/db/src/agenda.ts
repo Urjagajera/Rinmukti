@@ -6,10 +6,11 @@
  * any other unpaid bill on its due date.
  */
 import { addDays } from "@rinmukti/core";
+import { openReviews, type ReviewReason } from "./buyerReviews";
 import type { Db } from "./client";
 import { listPlans } from "./installments";
 
-export type AgendaKind = "bill" | "promise" | "installment" | "call" | "callback" | "dispute" | "proof";
+export type AgendaKind = "bill" | "promise" | "installment" | "call" | "callback" | "dispute" | "proof" | "review";
 
 export interface AgendaItem {
   /** Names this event. A new due date, or the bill becoming late, is a new event and so unread again. */
@@ -24,6 +25,8 @@ export interface AgendaItem {
   buyerCode: string;
   buyerName: string;
   amount: number;
+  /** M99, for a review: what to check. It has no bill or amount. */
+  reason?: ReviewReason;
 }
 
 /** Notifications look this far ahead. */
@@ -94,6 +97,10 @@ export async function getAgenda(db: Db, sellerId: number, today: string, from: s
 /** memberId 0 is the owner who registered. */
 export async function getNotices(db: Db, sellerId: number, today: string, memberId = 0) {
   const items = await getAgenda(db, sellerId, today, null, addDays(today, SOON_DAYS));
+  // What to check about a buyer is for owners. The role is read here, now, so the list, the count, the menu and phone alerts all agree.
+  const owner = !memberId || (await db.query("select 1 from members where id = $1 and seller_id = $2 and role = 'OWNER' and removed_at is null", [memberId, sellerId])).rows.length > 0;
+  if (owner) items.push(...(await openReviews(db, sellerId)).map((r) => ({
+    key: `review:${r.id}`, kind: "review" as const, date: r.seenOn, time: null, invoiceId: 0, invoiceNumber: "", buyerCode: r.code, buyerName: r.name, amount: 0, reason: r.reason })));
   const read = new Set((await db.query<{ item_key: string }>(
     "select item_key from notice_reads where seller_id = $1 and item_key = any($2::text[]) and member_id = $3", [sellerId, items.map((i) => i.key), memberId],
   )).rows.map((r) => r.item_key));

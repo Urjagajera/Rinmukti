@@ -53,6 +53,7 @@ export const OWNED: Owned[] = [
   { table: "ask_chats", because: "questions each person asked Rinmukti, which only they can see", where: ownSeller },
   { table: "buyer_access", because: "codes that let a buyer see their history", where: ownSeller },
   { table: "buyer_identity_checks", where: "buyer_id in (select id from buyers where seller_id = $1)", because: "Private identity reviews" },
+  { table: "buyer_reviews", where: ownSeller, because: "Private notes on what to check about a buyer" },
   { table: "buyer_changes", file: "buyer-details-changed", where: "buyer_id in (select id from buyers where seller_id = $1)" },
   { table: "buyers", file: "buyers", where: ownSeller, secret: ["pay_token", "legal_name", "business_type", "registered_address", "udyam_reference"] },
   { table: "invoice_intake_rejections", file: "rows-not-imported", where: "batch_id in (select id from invoice_intake_batches where seller_id = $1)" },

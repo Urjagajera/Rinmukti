@@ -60,6 +60,7 @@ export const HISTORY_LINES: Record<string, Line> = {
   "buyer.details_asked": ["buyers", "Buyer asked to change their details", "ख़रीदार ने अपनी जानकारी बदलने को कहा", "ખરીદદારે પોતાની વિગતો બદલવા કહ્યું"],
   "buyer.details_kept": ["buyers", "Kept the buyer's details as they are here, although {source} differs", "{source} में अलग होने पर भी ख़रीदार की जानकारी यहाँ जैसी थी वैसी रखी गई", "{source} માં અલગ હોવા છતાં ખરીદદારની વિગતો અહીં જેવી હતી તેવી રાખી"],
   "buyer.credit_limit": ["buyers", "Credit limit changed from {before} to {after}", "उधार सीमा {before} से {after} हुई", "ઉધાર મર્યાદા {before} થી {after} થઈ"],
+  "buyer.reviewed": ["buyers", "Answered something to check about the buyer", "ख़रीदार के बारे में जाँचने वाली बात का जवाब दिया", "ખરીદદાર વિશે તપાસવાની બાબતનો જવાબ આપ્યો"],
   "buyer_access.code": ["buyers", "Code created for the buyer to see their history", "ख़रीदार के लिए इतिहास देखने का कोड बना", "ખરીદદાર માટે ઇતિહાસ જોવાનો કોડ બન્યો"],
   "buyer_access.opened": ["buyers", "Buyer opened their history", "ख़रीदार ने अपना इतिहास खोला", "ખરીદદારે પોતાનો ઇતિહાસ ખોલ્યો"],
   "buyer_access.ended": ["buyers", "Buyer's access to their history ended", "ख़रीदार की इतिहास देखने की अनुमति ख़त्म हुई", "ખરીદદારની ઇતિહાસ જોવાની મંજૂરી પૂરી થઈ"],

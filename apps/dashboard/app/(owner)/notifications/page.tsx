@@ -28,12 +28,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <Icon name={AGENDA[i.kind].icon} size={17}/>
       <Link href={AGENDA[i.kind].href(i, calls)}>
         <strong>{say(agendaLabel(i, n.today))} · {i.buyerName}</strong>
-        <span className="hint">{i.invoiceNumber} · {inr(i.amount)}</span>
+        <span className="hint">{i.kind === "review" ? t("Look at this before you sell more on credit.") : `${i.invoiceNumber} · ${inr(i.amount)}`}</span>
       </Link>
-      <span className={i.date < n.today && i.kind !== "dispute" && i.kind !== "proof" ? "late-tag" : "come-tag"}>{i.date === n.today ? t("Today") : day(i.date, lang)}{i.time && `, ${i.time}`}</span>
+      <span className={i.date < n.today && !["dispute", "proof", "review"].includes(i.kind) ? "late-tag" : "come-tag"}>{i.date === n.today ? t("Today") : day(i.date, lang)}{i.time && `, ${i.time}`}</span>
       <form action={mark}>
         <input type="hidden" name="key" value={i.key}/><input type="hidden" name="read" value={String(!i.read)}/>
-        <button className="ghost" type="submit" aria-label={t(i.read ? "Mark {invoiceNumber} {label} as unread" : "Mark {invoiceNumber} {label} as read", { invoiceNumber: i.invoiceNumber, label: say(agendaLabel(i, n.today)) })}>{i.read ? t("Mark unread") : t("Mark read")}</button>
+        <button className="ghost" type="submit" aria-label={t(i.read ? "Mark {invoiceNumber} {label} as unread" : "Mark {invoiceNumber} {label} as read", { invoiceNumber: i.invoiceNumber || i.buyerName, label: say(agendaLabel(i, n.today)) })}>{i.read ? t("Mark unread") : t("Mark read")}</button>
       </form>
     </li>)}
   </ul>;

@@ -82,6 +82,17 @@ label { font-size: 14px; color: var(--text-2); }
 
 .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; }
 details > summary { cursor: pointer; color: var(--text-2); font-size: 14px; margin-top: 12px; }
+/* The Buyer Trust Passport: one question to a row. */
+.passport { margin: 32px 0; }
+.passport > article { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 8px 32px; padding: 20px 0; border-top: 1px solid var(--grid); scroll-margin-top: 80px; }
+.passport > article:last-child { border-bottom: 1px solid var(--grid); }
+.passport h3 { margin: 0; font-size: 17px; }
+.passport article p { margin: 0 0 8px; max-width: 70ch; }
+.passport article ul { padding-left: 20px; }
+.passport .review + .review { margin-top: 20px; padding-top: 20px; border-top: 1px dashed var(--grid); }
+.passport .review label { display: block; margin: 12px 0; max-width: 480px; }
+.passport .review input:not([type=hidden]) { display: block; width: 100%; }
+@media (max-width: 720px) { .passport > article { grid-template-columns: minmax(0, 1fr); } }
 .hint { color: var(--muted); font-size: 14px; }
 
 @media (max-width: 900px) {

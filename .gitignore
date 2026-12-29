@@ -14,3 +14,4 @@ coverage/
 .local-db-corrupted-*/
 # Office lock files (created while a document is open)
 ~$*
+.DS_Store
