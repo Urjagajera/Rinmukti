@@ -30,7 +30,7 @@ const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!;
 
 export const FACTS = ["days late on average", "share paid late", "days late last time", "getting slower", "size against usual", "share disputed", "other bills overdue"];
 /** The facts the rules use too, as numbers. Null for a buyer with nothing paid yet, or when a fact cannot be read. */
-function numbers({ history, invoiceAmount, otherOverdueCount }: LatePayInput): number[] | null {
+export function numbers({ history, invoiceAmount, otherOverdueCount }: LatePayInput): number[] | null {
   const paid = history.slice(-12);
   if (!paid.length) return null;
   const late = paid.map((h) => (Date.parse(h.paidDate) - Date.parse(h.dueDate)) / DAY);

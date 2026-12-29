@@ -16,7 +16,7 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 | [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | In review |
 | [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | In review |
 | [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | In review |
-| [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | Open |
+| [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | In progress |
 | [M94](#m94) | Optional model trial with rules fallback | Conditional | M93 passes and real evaluation approved | 2–4 | Unassigned | Blocked on evidence |
 | [M95](#m95) | Buyer payment reliability and trends | P0 | M24, M77 | 2–3 | Unassigned | Open |
 | [M96](#m96) | Suspicious activity review | P0 | M91, M95, M86 | 3–5 | Unassigned | Open |
@@ -101,6 +101,8 @@ Paths below use Core for [packages/core/src](../packages/core/src), DB for [pack
 ## M93
 
 ### Test whether ML improves early warnings
+
+[Colab benchmark, inputs and decision protocol](m93-benchmark.md) · Hosted results pending.
 
 **First PR.** Keep `npm run prediction:report` and `npm run prediction:compare` reproducible. Add a separate offline benchmark with the last-payment guess, current rules and M81 model. Start with logistic regression and a tree baseline. Compare Random Forest, XGBoost and LightGBM when available in an isolated, pinned environment. Evaluate delay regression separately on eligible paid bills.
 
