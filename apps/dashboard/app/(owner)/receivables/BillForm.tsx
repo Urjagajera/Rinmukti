@@ -4,7 +4,7 @@ import { PickOne } from "@/components/Picker";
 import { translator, type Lang } from "@/lib/i18n";
 import type { BillState } from "./actions";
 
-type Buyer = { code: string; name: string };
+type Buyer = { code: string; name: string; preferredDays?: number | null };
 
 /** One form for a new bill (with buyers) and for a correction (with a reason). */
 export function BillForm({ action, initial, buyers, submission, creditDays, lang }: {
@@ -20,6 +20,7 @@ export function BillForm({ action, initial, buyers, submission, creditDays, lang
   const [state, submit, busy] = useActionState(action, {});
   const value = (key: string) => state.values?.[key] ?? initial[key] ?? "";
   const [picked, setPicked] = useState(buyers?.length ? initial.buyerCode ?? "" : "+");
+  const days = buyers?.find(b => b.code === picked)?.preferredDays ?? creditDays;
   return (
     // The key puts typed values back after an error, because the browser clears the form when it is sent.
     <form action={submit} className="card bill-form" key={JSON.stringify(state.values ?? {})}>
@@ -35,7 +36,7 @@ export function BillForm({ action, initial, buyers, submission, creditDays, lang
         <label>{t("Bill number")}<input name="number" required maxLength={60} autoComplete="off" defaultValue={value("number")} /></label>
       </>}
       <label>{t("Bill date")}<input type="date" name="invoiceDate" required defaultValue={value("invoiceDate")} /></label>
-      <label>{creditDays != null ? t("Due date, or leave empty for {n} days", { n: creditDays }) : t("Due date")}<input type="date" name="dueDate" required={creditDays == null} defaultValue={value("dueDate")} /></label>
+      <label>{days != null ? t("Due date, or leave empty for {n} days", { n: days }) : t("Due date")}<input type="date" name="dueDate" required={days == null} defaultValue={value("dueDate")} /></label>
       <label>{t("Bill total (₹)")}<input name="amount" required inputMode="decimal" maxLength={40} autoComplete="off" placeholder="1,25,000" defaultValue={value("amount")} /></label>
       {buyers
         ? <label>{t("Already received (₹), optional")}<input name="received" inputMode="decimal" maxLength={40} autoComplete="off" defaultValue={value("received")} /></label>

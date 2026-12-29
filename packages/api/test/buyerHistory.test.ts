@@ -73,7 +73,9 @@ it("opens once with the business's code, on that device, for a day", async () =>
   expect(ok.cookie).toMatch(/Secure/);
   expect(ok.cookie).toContain(`Path=/b/${TOKEN.B1}`);
   const cookie = ok.cookie.split(";")[0]!;
+  expect((await api("/buyers/B1/details", { registeredAddress: "Internal Road" })).status).toBe(200);
   const h = await history(TOKEN.B1, cookie);
+  expect(h.html).not.toMatch(/Internal Road|name="pan"/);
   expect(h.html).toContain(SHOWN);
   expect(h.html).toContain("OLD1");
   expect(h.html).not.toContain("P9");

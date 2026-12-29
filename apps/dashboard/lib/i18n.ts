@@ -10,6 +10,20 @@ export const LANG_COOKIE = "rmk_lang";
 export const asLang = (value: string | undefined): Lang => (value === "hi" || value === "gu" ? value : "en");
 
 const ROWS = [
+  ["Business details (optional)", "व्यवसाय की जानकारी (वैकल्पिक)", "ધંધાની વિગતો (વૈકલ્પિક)"],
+  ["Legal name", "कानूनी नाम", "કાનૂની નામ"],
+  ["Business type", "व्यवसाय का प्रकार", "ધંધાનો પ્રકાર"],
+  ["Registered address", "पंजीकृत पता", "નોંધાયેલ સરનામું"],
+  ["Udyam reference", "उद्यम संदर्भ", "ઉદ્યમ સંદર્ભ"],
+  ["Days to pay on new bills", "नए बिलों के भुगतान के लिए दिन", "નવાં બિલની ચુકવણી માટે દિવસો"],
+  ["Leave blank to use your usual terms. A date entered on a new bill takes priority. Existing bills stay unchanged.", "सामान्य शर्तों के लिए खाली छोड़ें। नए बिल में लिखी तारीख पहले लागू होगी। पुराने बिल नहीं बदलेंगे।", "સામાન્ય શરતો માટે ખાલી છોડો. નવા બિલમાં લખેલી તારીખ લાગુ પડશે. જૂનાં બિલ બદલાશે નહીં."],
+  ["Compare PAN with saved GSTIN", "सहेजे गए GSTIN से PAN मिलाएँ", "સાચવેલા GSTIN સાથે PAN સરખાવો"],
+  ["Only use this if you have a separate PAN to compare. We discard the entry after comparison. This does not verify identity.", "तुलना के लिए अलग से PAN मिला हो तभी डालें। तुलना के बाद इसे नहीं सहेजते। इससे पहचान की पुष्टि नहीं होती।", "સરખાવવા માટે અલગથી PAN મળ્યો હોય તો જ દાખલ કરો. સરખામણી પછી તેને સાચવતા નથી. આનાથી ઓળખની પુષ્ટિ થતી નથી."],
+  ["Compare PAN", "PAN मिलाएँ", "PAN સરખાવો"],
+  ["PAN matches the saved GSTIN.", "PAN सहेजे गए GSTIN से मेल खाता है।", "PAN સાચવેલા GSTIN સાથે મેળ ખાય છે."],
+  ["PAN differs from the saved GSTIN. Check both documents.", "PAN सहेजे गए GSTIN से अलग है। दोनों दस्तावेज़ जाँचें।", "PAN સાચવેલા GSTIN સાથે મેળ ખાતો નથી. બંને દસ્તાવેજ તપાસો."],
+  ["Check the PAN format.", "PAN का प्रारूप जाँचें।", "PAN નું સ્વરૂપ તપાસો."],
+  ["Comparison unavailable. Check the saved GSTIN and try again.", "तुलना नहीं हो सकी। सहेजा गया GSTIN जाँचकर फिर प्रयास करें।", "સરખામણી થઈ શકી નથી. સાચવેલો GSTIN તપાસીને ફરી પ્રયાસ કરો."],
   // Navigation
   ["Workspace", "कार्यक्षेत्र", "કાર્યક્ષેત્ર"],
   ["Collections", "वसूली", "વસૂલાત"],

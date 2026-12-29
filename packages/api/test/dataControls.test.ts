@@ -164,6 +164,7 @@ it("gives the owner everything of theirs, nothing of another business and no sec
   const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
   const text = Object.fromEntries(Object.entries(zip).filter(([f]) => !f.startsWith("proof/")).map(([f, b]) => [f, strFromU8(b)]));
   expect(text["bills.csv"]!.trim().split("\r\n")).toHaveLength(4);
+  expect(text["buyers.csv"]).not.toMatch(/legal_name|registered_address|business_type|udyam_reference/);
   expect(text["buyers.csv"]).toContain("'=Mehta TAPI"); // a spreadsheet does not run it
   for (const f of ["online-payments-and-receipts", "calls", "messages", "team", "rows-not-imported"]) expect([f, text[`${f}.csv`]!.trim().split("\r\n").length > 1]).toEqual([f, true]);
   expect(text["history.csv"]).toContain("voice_call");

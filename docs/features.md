@@ -1157,3 +1157,13 @@ The code is in `packages/api/src/sarvam.ts` and `packages/db/src/askChats.ts`. R
 - **Check a new order.** If you enter an advance amount and leave the date blank, the comparison shows the date used in the calculation. Automatic suggestions start tomorrow. A partial advance must come before the balance. If the dates are too close, enter an earlier valid advance date explicitly or move the balance later. A full prepayment has no second payment.
 
 Run `npm test -- demoStory cashScenario orderCash credit` for the regression cases.
+
+## M90 Optional buyer business details
+
+1. In Buyers → Add buyer, a name is enough. Owners can expand **Business details (optional)** to record the legal name, business type, registered address, Udyam reference and payment days. Reopen them under **Edit details**. Keep using **Review credit** to change the credit limit.
+2. On a new manual bill, an explicit due date wins. If empty, use the buyer’s payment days (0–180, including same-day payment), then the business default. Without either default, enter a date. Changing terms leaves saved bills, corrections and file imports alone.
+3. If you have a separate PAN to compare, save the GSTIN and open **Compare PAN with saved GSTIN** on the buyer page. Only the owner can submit it. The server compares it locally and discards the submitted value. A match says only that the characters agree. It does not establish registration, payment reliability or identity.
+
+**Team notes.** Apply migration `20261231000029_m90_buyer_business.sql` before starting the updated API. No provider credentials are required. The existing create and details endpoints accept optional strings `legalName`, `businessType`, `registeredAddress`, `udyamReference` and `preferredDays` from owners. Omit to preserve, send an empty string to clear. Only owners get the new business section on a profile. Bill creators can see payment days in the list. The four new identity fields are excluded from CSV exports. Existing GSTIN visibility is unchanged, so treat records and exports containing GSTIN as sensitive.
+
+Use the dedicated owner POST route `/api/owner/buyers/:code/check-pan` for comparison. Keep request bodies out of diagnostics. Test with synthetic records using `npm test -- buyerDetails buyerHistory members dataControls`. To roll back, restore the earlier dashboard and API and leave the nullable columns in place.

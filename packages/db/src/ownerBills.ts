@@ -33,10 +33,11 @@ export interface NewBill {
 
 /** `submission` is one id per opened form, so a double click or a retry saves one bill. */
 export async function createBill(db: Db, sellerId: number, bill: NewBill, submission: string, today: string, actor: string) {
-  const known = (await db.query<{ code: string; name: string }>("select buyer_code as code, name from buyers where seller_id = $1", [sellerId])).rows;
-  const buyer = bill.newBuyer ? { code: "", name: bill.newBuyer.name } : known.find((b) => b.code === bill.buyerCode?.toUpperCase());
+  const known = (await db.query<{ code: string; name: string; days: number | null }>("select buyer_code as code, name, preferred_days as days from buyers where seller_id = $1", [sellerId])).rows;
+  const buyer = bill.newBuyer ? { code: "", name: bill.newBuyer.name, days: null } : known.find((b) => b.code === bill.buyerCode?.toUpperCase());
   if (!buyer) throw new NotFoundError("Choose one of your buyers.");
-  const { creditDays, language } = (await loadSellerSettings(db, sellerId)).billing;
+  const { creditDays: usual, language } = (await loadSellerSettings(db, sellerId)).billing;
+  const creditDays = buyer.days ?? usual;
 
   const fields: ImportField[] = ["invoice_number", "buyer_code", "buyer_name", "invoice_date", "due_date", "amount", "amount_paid", "buyer_phone"];
   const parsed = parseTable(

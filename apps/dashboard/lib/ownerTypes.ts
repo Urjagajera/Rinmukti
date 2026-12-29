@@ -96,6 +96,7 @@ export interface OwnerSearch {
 }
 
 export interface BuyerRow {
+  preferredDays?: number | null;
   buyerCode: string;
   name: string;
   city: string | null;

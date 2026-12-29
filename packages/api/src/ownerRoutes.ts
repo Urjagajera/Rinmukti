@@ -9,7 +9,7 @@ import { integrationStatus } from "./integrations";
 import { exportZip } from "./dataExport";
 import { ownerNotices } from "./monitor";
 import { permissionFor } from "./permissions";
-import { readDetails, oneLine } from "./detailsBody";
+import { readOwnerDetails, oneLine } from "./detailsBody";
 import { buyerDigest, paymentSign } from "./buyerHistory";
 import { bodyLimit } from "hono/body-limit";
 import { createHash, createHmac, randomUUID } from "node:crypto";
@@ -114,7 +114,7 @@ import {
   undoPayment,
   previewStatement,
   recordStatement,
-  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer,
+  answerBuyerChange, listBuyerChanges, setBuyerContactPreference, setBuyerDetails, createBuyer, readBusiness, compareBuyerPan,
   EMAIL_ADDRESS,
   getEmailSettings,
   listDeliveries,
@@ -872,7 +872,7 @@ export function registerOwnerRoutes(
 
   o.get("/api/owner/buyers", async (c) => {
     const { sellerId } = c.get("owner");
-    const [buyers, changes] = await Promise.all([getOwnerBuyers(db, sellerId, today()), listBuyerChanges(db, sellerId)]);
+    const [buyers, changes] = await Promise.all([getOwnerBuyers(db, sellerId, today(), can(c.get("owner").role, "bills")), listBuyerChanges(db, sellerId)]);
     return c.json({ buyers, changes });
   });
 
@@ -880,23 +880,34 @@ export function registerOwnerRoutes(
     c.header("Cache-Control", "private, no-store");
     const { sellerId, role } = c.get("owner"), code = buyerCode.parse(c.req.param("code"));
     const [profile, changes] = await Promise.all([getBuyerProfile(db, sellerId, code, today()), listBuyerChanges(db, sellerId, code)]);
-    return c.json({ ...profile, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
+    const business = role === "OWNER" ? await readBusiness(db, sellerId, code) : undefined;
+    return c.json({ ...profile, business, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
+  });
+
+  o.post("/api/owner/buyers/:code/check-pan", bodyLimit({ maxSize: 256 }), async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const input = z.object({ pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/) }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ error: "invalid", message: "Check the PAN format." }, 400);
+    const result = await compareBuyerPan(db, c.get("owner").sellerId, buyerCode.parse(c.req.param("code")), input.data.pan);
+    return c.json({ result });
   });
 
   o.post("/api/owner/buyers", bodyLimit({ maxSize: 8192 }), async (c) => {
     const me = c.get("owner");
-    const body = readDetails(await c.req.json());
+    const body = readOwnerDetails(await c.req.json());
+    if ("business" in body && me.role !== "OWNER" && Object.keys(body.business).length) return refuse(c);
     if ("message" in body) return c.json({ error: "invalid", message: body.message }, 400);
     const { name } = body.details;
     if (!name) return c.json({ error: "invalid", message: "Enter the buyer's name." }, 400);
-    return c.json({ code: await createBuyer(db, me.sellerId, { ...body.details, name }, actor(me), now()) }, 201);
+    return c.json({ code: await createBuyer(db, me.sellerId, { ...body.details, name }, actor(me), now(), body.business) }, 201);
   });
   // M84: one form for a buyer's details, and the owner's answer to details that came from a file or the books.
   o.post("/api/owner/buyers/:code/details", bodyLimit({ maxSize: 8192 }), async (c) => {
     const me = c.get("owner");
-    const body = readDetails(await c.req.json());
+    const body = readOwnerDetails(await c.req.json());
+    if ("business" in body && me.role !== "OWNER" && Object.keys(body.business).length) return refuse(c);
     if ("message" in body) return c.json({ error: "invalid", message: body.message }, 400);
-    return c.json({ changed: await setBuyerDetails(db, me.sellerId, buyerCode.parse(c.req.param("code")), body.details, actor(me), now()) });
+    return c.json({ changed: await setBuyerDetails(db, me.sellerId, buyerCode.parse(c.req.param("code")), body.details, actor(me), now(), body.business) });
   });
   o.post("/api/owner/buyer-changes/:id", async (c) => {
     const me = c.get("owner");

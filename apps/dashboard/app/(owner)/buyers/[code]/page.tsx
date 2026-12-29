@@ -9,6 +9,8 @@ import { inr } from "@/lib/format";
 import { mayI } from "@/lib/me";
 import { promiseNotes } from "@/lib/promiseWords";
 import { BuyerChanges } from "@/components/BuyerChanges";
+import { PanCheck } from "./PanCheck";
+import type { BuyerBusiness } from "../../../../../../packages/db/src/buyerDetails";
 import { DetailsForm, type DetailsState } from "./DetailsForm";
 import { readForm } from "./readForm";
 import { HistoryAccess, type MadeCode } from "./HistoryAccess";
@@ -30,6 +32,12 @@ const EVENTS: Record<BuyerProfile["events"][number]["kind"], [string, SymbolName
 const when = (at: string) =>
   new Date(`${at.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) +
   (at.length > 10 ? `, ${at.slice(11)}` : "");
+
+async function checkPan(code: string, _: string, fd: FormData): Promise<string> {
+  "use server";
+  const r = await ownerPost<{ result: string }>(`/api/owner/buyers/${encodeURIComponent(code)}/check-pan`, { pan: fd.get("pan") });
+  return r.ok ? r.data!.result : r.status === 400 ? "invalid" : "unavailable";
+}
 
 async function saveDetails(code: string, _: DetailsState, fd: FormData): Promise<DetailsState> {
   "use server";
@@ -58,7 +66,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
-  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
+  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; business?: Partial<Record<keyof BuyerBusiness, string | null>>; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
   const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
   const promised = p.bills.filter((i) => i.promisedOn);
@@ -87,8 +95,9 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
       <BuyerChanges changes={p.changes} back={`/buyers/${encodeURIComponent(b.code)}`}/>
       <Only may="contacts"><details className="contact" open={sp.edit === "1"} key={sp.edit ?? ""}>
         <summary><strong>{t("Edit details")}</strong> <span className="hint">{[b.email ?? t("No email address"), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(" · ")}</span></summary>
-        <DetailsForm initial={{ name: b.name, contact: b.contact, phone: b.phone, email: b.email, gstin: b.gstin, city: b.city, language: b.language }} save={saveDetails.bind(null, b.code)}/>
+        <DetailsForm business={p.business} initial={{ name: b.name, contact: b.contact, phone: b.phone, email: b.email, gstin: b.gstin, city: b.city, language: b.language }} save={saveDetails.bind(null, b.code)}/>
       </details></Only>
+      {p.business && b.gstin && <PanCheck key={b.gstin} check={checkPan.bind(null, b.code)}/>}
       {access && <HistoryAccess buyer={b.name} access={access} make={makeCode.bind(null, b.code)} end={endAccess.bind(null, b.code)} />}
 
       <dl className="facts">

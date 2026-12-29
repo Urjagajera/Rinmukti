@@ -115,6 +115,9 @@ const FIELD: Record<string, readonly [string, string, string]> = {
 /** A buyer's details by name. The log never has their values. */
 const DETAIL: Record<string, readonly [string, string, string]> = {
   name: ["Name", "नाम", "નામ"], contact: ["Contact person", "संपर्क व्यक्ति", "સંપર્ક વ્યક્તિ"], phone: ["Phone", "फ़ोन", "ફોન"], email: ["Email", "ईमेल", "ઇમેઇલ"],
+  legalName: ["Legal name", "कानूनी नाम", "કાનૂની નામ"], businessType: ["Business type", "व्यवसाय का प्रकार", "ધંધાનો પ્રકાર"],
+  registeredAddress: ["Registered address", "पंजीकृत पता", "નોંધાયેલ સરનામું"], udyamReference: ["Udyam reference", "उद्यम संदर्भ", "ઉદ્યમ સંદર્ભ"],
+  preferredDays: ["Days to pay", "भुगतान के दिन", "ચુકવણીના દિવસો"],
   gstin: ["GSTIN", "GSTIN", "GSTIN"], city: ["City", "शहर", "શહેર"], language: ["Language", "भाषा", "ભાષા"],
 };
 const FROM = ["From {source}", "{source} से", "{source} માંથી"] as const;

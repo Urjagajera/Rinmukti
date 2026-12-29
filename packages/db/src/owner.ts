@@ -228,6 +228,7 @@ export async function getOwnerOverview(db: Db, sellerId: number, asOf: string): 
 // ---------------------------------------------------------------------------------------------
 
 export interface OwnerBuyerRow {
+  preferredDays: number | null;
   buyerCode: string;
   name: string;
   city: string | null;
@@ -246,13 +247,13 @@ export interface OwnerBuyerRow {
   paidLast90Days: number;
 }
 
-export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Promise<OwnerBuyerRow[]> {
+export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string, billing = false): Promise<OwnerBuyerRow[]> {
   const r = await db.query<{
     buyer_code: string; name: string; city: string | null; phone: string | null; preferred_language: string; n: number;
     outstanding: string; overdue: string; worst: number | null; oldest: string | null; whatsapp_opt_in: boolean;
-    opted_out: boolean; last_msg: string | null; paid90: string; new_buyer: boolean;
+    opted_out: boolean; last_msg: string | null; paid90: string; new_buyer: boolean; preferred_days: number | null;
   }>(
-    `select b.buyer_code, b.name, b.city, b.phone, b.preferred_language, b.whatsapp_opt_in,
+    `select b.buyer_code, b.name, b.city, b.phone, b.preferred_language, b.whatsapp_opt_in, case when $3 then b.preferred_days end as preferred_days,
             b.opted_out_at is not null as opted_out,
             not exists (select 1 from invoices h where h.buyer_id = b.id and h.status = 'paid') as new_buyer,
             count(i.id)::int as n,
@@ -272,7 +273,7 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
       group by b.id, recent.total
       order by coalesce(sum(i.amount - i.amount_paid) filter (where i.due_date < $2::date), 0) desc,
                coalesce(sum(i.amount - i.amount_paid), 0) desc, b.buyer_code`,
-    [sellerId, asOf],
+    [sellerId, asOf, billing],
   );
   const bands = ["HIGH", "MEDIUM", "LOW"] as const;
   return r.rows.map((x) => ({
@@ -285,7 +286,7 @@ export async function getOwnerBuyers(db: Db, sellerId: number, asOf: string): Pr
     outstanding: Number(x.outstanding),
     overdue: Number(x.overdue),
     worstBand: x.worst === null ? null : bands[Number(x.worst)]!,
-    newBuyer: x.new_buyer,
+    newBuyer: x.new_buyer, preferredDays: x.preferred_days,
     oldestDueDate: x.oldest,
     whatsappOptIn: x.whatsapp_opt_in,
     optedOut: x.opted_out,

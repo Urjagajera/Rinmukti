@@ -13,7 +13,7 @@ Claim one row with a GitHub handle and branch or draft PR. Change Open to In pro
 | ID | Deliverable | Priority | Start after | Days | Owner / PR | Status |
 |---|---|---|---|---|---|---|
 | [M89](#m89) | Fix contact eligibility and order dates | P0 first | M78–M80 | 1–2 | Unassigned | In review |
-| [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | Open |
+| [M90](#m90) | Optional business details and private PAN entry | P0 | M84, M86, M88 | 2–3 | Unassigned | In review |
 | [M91](#m91) | Identity consistency and verification history | P0 | M90 | 2–4 | Unassigned | Open |
 | [M92](#m92) | Synthetic dataset v2 | P0 | M74, M81 | 2–4 | Unassigned | Open |
 | [M93](#m93) | Benchmark late-payment models | P0 | M92 | 3–5 | Unassigned | Open |
@@ -70,9 +70,9 @@ Paths below use Core for [packages/core/src](../packages/core/src), DB for [pack
 
 **First PR.** Preserve the normal M88 form and put optional business details behind a disclosure. Reuse name, contact, phone, email, GSTIN, city and language. Add optional legal name, business type, registered address, Udyam reference and preferred trade terms. Link to the existing owner credit limit. A preferred term is a draft default and cannot rewrite existing bills.
 
-- [ ] Owner can enter PAN for a specific check with an explanation of its use. Use a dedicated protected operation. Never append PAN to the shared `BuyerDetails` object, the generic buyer JSON or M86 self-service forms. Discard plaintext after the check by default. If GSTIN alone suffices, skip redundant PAN entry.
-- [ ] Keep existing staff permissions for ordinary buyer details. An omitted field preserves its value. Explicit clearing requires the appropriate role. Keep existing name and alias checks, seller locks and M84 change review. Imports must never mark a supplied identity as verified.
-- [ ] Test name-only creation by eligible roles, a buyer without GST registration, edit and clear, conflicting imports, duplicate names, another business and older clients. Inspect API responses, error messages, change history and export paths for unintended disclosure. Extend API `buyerDetails.test.ts`, `buyerHistory.test.ts` and `members.test.ts`.
+- [x] Owner can enter PAN for a specific check with an explanation of its use. Use a dedicated protected operation. Never append PAN to the shared `BuyerDetails` object, the generic buyer JSON or M86 self-service forms. Discard plaintext after the check by default. If GSTIN alone suffices, skip redundant PAN entry.
+- [x] Keep existing staff permissions for ordinary buyer details. An omitted field preserves its value. Explicit clearing requires the appropriate role. Keep existing name and alias checks, seller locks and M84 change review. Imports must never mark a supplied identity as verified.
+- [x] Test name-only creation by eligible roles, a buyer without GST registration, edit and clear, conflicting imports, duplicate names, another business and older clients. Inspect API responses, error messages, change history and export paths for unintended disclosure. Extend API `buyerDetails.test.ts`, `buyerHistory.test.ts` and `members.test.ts`.
 
 ## M91
 

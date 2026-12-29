@@ -4,7 +4,7 @@
  * - saveImportedBuyers adds new buyers and fills blanks. Anything that differs waits for the owner in buyer_changes.
  */
 import { createHash } from "node:crypto";
-import { buyerNameKey } from "@rinmukti/core";
+import { buyerNameKey, GSTIN } from "@rinmukti/core";
 import { appendAudit } from "./audit";
 import type { Db } from "./client";
 import { NotFoundError, RuleError } from "./errors";
@@ -113,7 +113,7 @@ export async function otherNames(db: Db, sellerId: number) {
 }
 
 /** M88: a buyer typed by hand, before their first bill. A later file or bill with this name finds them, with or without a code. */
-export async function createBuyer(db: Db, sellerId: number, details: Partial<BuyerDetails> & { name: string }, actor: string, at: Date): Promise<string> {
+export async function createBuyer(db: Db, sellerId: number, details: Partial<BuyerDetails> & { name: string }, actor: string, at: Date, business: BuyerBusiness = {}): Promise<string> {
   const key = buyerNameKey(details.name);
   if (!key) throw new RuleError("Enter the buyer's name.");
   return db.transaction(async (tx) => {
@@ -127,6 +127,7 @@ export async function createBuyer(db: Db, sellerId: number, details: Partial<Buy
     await saveImportedBuyers(tx, sellerId, [{ ...filled, code, name: details.name }], "typed");
     const id = (await tx.query<{ id: number }>("select id::int from buyers where seller_id = $1 and buyer_code = $2", [sellerId, code])).rows[0]!.id;
     await appendAudit(tx, { actor, action: "buyer.added", entityType: "buyer", entityId: id, payload: {}, at });
+    await saveBusiness(tx, sellerId, code, business, actor, at);
     return code;
   });
 }
@@ -159,8 +160,11 @@ export async function changeBuyer(tx: Db, sellerId: number, code: string, to: Pa
 }
 
 /** An empty value clears the detail. A detail that is left out stays. */
-export const setBuyerDetails = (db: Db, sellerId: number, code: string, to: Partial<BuyerDetails>, actor: string, at = new Date()) =>
-  db.transaction((tx) => changeBuyer(tx, sellerId, code, to, actor, at));
+export const setBuyerDetails = (db: Db, sellerId: number, code: string, to: Partial<BuyerDetails>, actor: string, at = new Date(), business: BuyerBusiness = {}) =>
+  db.transaction(async (tx) => {
+    const changed = await changeBuyer(tx, sellerId, code, to, actor, at);
+    return [...changed, ...await saveBusiness(tx, sellerId, code, business, actor, at)];
+  });
 
 export interface BuyerChange { id: number; code: string; name: string; field: BuyerField; saved: string | null; value: string; source: string; seenOn: string }
 
@@ -195,4 +199,38 @@ export async function holdRenames(db: Db, sellerId: number, renames: Array<{ cod
     await lockBusiness(tx, sellerId);
     await saveImportedBuyers(tx, sellerId, renames, source);
   });
+}
+
+// Owner-only fields never enter the import or self-service change queue.
+const BUSINESS = { legalName: "legal_name", businessType: "business_type", registeredAddress: "registered_address", udyamReference: "udyam_reference", preferredDays: "preferred_days" } as const;
+type BusinessKey = keyof typeof BUSINESS;
+export type BuyerBusiness = Partial<Record<BusinessKey, string>>;
+const businessKeys = Object.keys(BUSINESS) as BusinessKey[];
+
+export async function readBusiness(db: Db, seller: number, code: string) {
+  const result = await db.query<Record<BusinessKey, string | null>>(
+    `select ${businessKeys.map(k => `${BUSINESS[k]}::text as "${k}"`).join(", ")} from buyers where seller_id=$1 and buyer_code=$2`,
+    [seller, code.toUpperCase()]);
+  return result.rows[0];
+}
+
+/** Called inside the seller lock, in the same transaction as ordinary edits. */
+async function saveBusiness(tx: Db, seller: number, code: string, patch: BuyerBusiness, actor: string, at: Date) {
+  if (!Object.keys(patch).length) return [];
+  const old = await readBusiness(tx, seller, code);
+  if (!old) throw new NotFoundError("No such buyer");
+  const fields = businessKeys.filter(k => patch[k] !== undefined && (patch[k] || null) !== old[k]);
+  if (!fields.length) return [];
+  const result = await tx.query<{ id: number }>(
+    `update buyers set ${fields.map((k,i) => `${BUSINESS[k]}=$${i+3}`).join(", ")}, updated_at=now()
+     where seller_id=$1 and buyer_code=$2 returning id::int`, [seller, code.toUpperCase(), ...fields.map(k => patch[k] || null)]);
+  await appendAudit(tx, { actor, action: "buyer.details_changed", entityType: "buyer", entityId: result.rows[0]!.id, payload: { fields }, at });
+  return fields;
+}
+
+export async function compareBuyerPan(db: Db, seller: number, code: string, pan: string) {
+  const row = (await db.query<{ gstin: string | null }>("select gstin from buyers where seller_id=$1 and buyer_code=$2", [seller, code.toUpperCase()])).rows[0];
+  if (!row) throw new NotFoundError("No such buyer");
+  if (!row.gstin || !GSTIN.test(row.gstin)) return "unavailable";
+  return row.gstin.slice(2,12) === pan ? "match" : "mismatch";
 }

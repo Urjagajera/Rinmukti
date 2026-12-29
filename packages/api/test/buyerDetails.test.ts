@@ -147,3 +147,36 @@ it("adds a buyer by hand, once, and the next file finds them", async () => {
   expect(all).toMatchObject([{ buyerCode: "SAISILKMILLS", openInvoices: 2 }]);
   expect((await db.query("select action, payload from audit_log where action = 'buyer.added'")).rows).toHaveLength(2);
 });
+
+it("keeps optional terms local to new bills and preserves omitted details", async () => {
+  const business = { legalName: "Silk Co", businessType: "Partnership", registeredAddress: "12 Private Road", udyamReference: "Example reference", preferredDays: "14" };
+  expect((await call("/buyers", { name: "Silk", ...business })).status).toBe(201);
+  expect((await call("/buyers/SILK")).body.business).toEqual(business);
+  expect((await call("/buyers/B1/details", business)).status).toBe(200);
+  await call("/buyers/B1/details", { city: "Pune" });
+  expect((await call("/buyers/B1")).body.business).toEqual(business);
+  expect((await call("/buyers/B1", undefined, other)).body.business.legalName).toBeNull();
+  expect((await call("/buyers/B1/details", { preferredDays: "181", legalName: "Bad edit" })).status).toBe(400);
+  const input = { buyerCode: "B1", invoiceDate: "2026-12-01", amount: "500" };
+  await createBill(db, one, { ...input, number: "T1" }, "s1", TODAY, "owner:ONE");
+  await createBill(db, one, { ...input, number: "T2", dueDate: "2026-12-31" }, "s2", TODAY, "owner:ONE");
+  await call("/buyers/B1/details", { preferredDays: "", registeredAddress: "" });
+  expect((await call("/buyers/B1")).body.business).toEqual({ ...business, preferredDays: null, registeredAddress: null });
+  const bills = await db.query("select due_date::text as due from invoices where seller_id=$1 and invoice_number in ('A1','T1','T2') order by invoice_number", [one]);
+  expect(bills.rows).toEqual([{ due: "2026-12-01" }, { due: "2026-12-15" }, { due: "2026-12-31" }]);
+  expect(JSON.stringify((await call("/history?group=buyers")).body)).not.toContain("Private Road");
+});
+
+it("compares a PAN once without writing or returning it", async () => {
+  const path = "/buyers/B1/check-pan", pan = "Z".repeat(5) + "0".repeat(4) + "Z";
+  expect((await call(path, { pan })).body).toEqual({ result: "unavailable" });
+  await call("/buyers/B1/details", { gstin: GSTIN });
+  expect((await call(path, { pan: GSTIN.slice(2, 12).toLowerCase() })).body).toEqual({ result: "match" });
+  expect((await call(path, { pan })).body).toEqual({ result: "mismatch" });
+  for (const r of [await call(path, { pan: pan + "!" }), await call("/buyers/B1/details", { pan }), await call("/buyers", { name: "Silk", pan })]) {
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).not.toContain(pan);
+  }
+  expect((await call(path, { pan }, other)).body.result).toBe("unavailable");
+  for (const table of ["buyers", "audit_log", "buyer_changes"]) expect(JSON.stringify((await db.query("select * from " + table)).rows)).not.toContain(pan);
+});

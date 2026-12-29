@@ -56,7 +56,7 @@ const PLAN: Record<string, string> = {
   "POST /proof": "oac", "POST /disputes/:id/review": "oac", "POST /installments/:id": "o", "GET /installments/:id/cash": "o", "GET /installments/bills": "o", "POST /installments": "o", "POST /installments/:id/cancel": "o",
   "GET /cash": "oav", "GET /briefing": "oav", "POST /cash/balance": "oa", "POST /cash/outgoings": "oa", "POST /cash/outgoings/:id/paid": "oa", "POST /cash/outgoings/:id/remove": "oa",
   "POST /briefing/generate": "oa", "POST /briefing/schedule": "o",
-  "GET /credit": "oav", "GET /credit/:code/order": "oav", "POST /credit/:code": "o",
+  "GET /credit": "oav", "GET /credit/:code/order": "oav", "POST /credit/:code": "o", "POST /buyers/:code/check-pan": "o",
   "GET /settings": "oav", "GET /integrations": "oav", "GET /setup": "oav", "POST /settings": "o", "POST /setup": "o", "POST /setup/preview": "o", "POST /email": "o",
   "GET /history": "o", "GET /history/csv": "o", "GET /team": "o", "POST /team": "o", "POST /team/:id": "o", "POST /team/:id/pin": "o", "POST /team/:id/remove": "o", "POST /team/invites": "o", "POST /team/invites/:id/cancel": "o", "POST /recovery-code": "o",
   "GET /me/alerts": "oacv", "POST /me/alerts": "oacv", "POST /me/alerts/keep": "oacv", "POST /me/alerts/stop": "oacv", "GET /notices/latest": "oacv",
@@ -88,6 +88,17 @@ it("refuses each role everything the plan does not give it, on every route", asy
   }
   expect(wrong).toEqual([]);
 }, 120_000);
+
+it("keeps quick add for staff and reserves private details for owners", async () => {
+  for (const role of ["OWNER", "ACCOUNTANT", "COLLECTIONS"]) {
+    expect((await call(role, "POST", "/buyers", { name: "Quick " + role })).status).toBe(201);
+  }
+  for (const role of ["ACCOUNTANT", "COLLECTIONS", "VIEWER"]) {
+    expect((await call(role, "POST", "/buyers/B1/details", { registeredAddress: "" })).status).toBe(403);
+    expect((await call(role, "GET", "/buyers/B1")).body.business).toBeUndefined();
+    if (role !== "ACCOUNTANT") expect((await call(role, "GET", "/buyers")).body.buyers[0].preferredDays).toBeNull();
+  }
+});
 
 it("refuses a route nobody has listed, and odd spellings of a listed one", async () => {
   for (const path of ["/new-thing", "/settings/", "/SETTINGS", "/cash/../settings", "//settings", "/settings%2F"]) expect([path, [403, 404].includes((await call("VIEWER", "POST", path)).status)]).toEqual([path, true]);
@@ -205,10 +216,10 @@ it("keeps read notifications per person", async () => {
 
 it("gives buyer links only to people who send them", async () => {
   const token = "Abcdef_123456-xy";
-  await db.query("update buyers set pay_token = $2, whatsapp_opt_in = true where seller_id = $1", [seller, token]);
+  await db.query("update buyers set pay_token = $2, whatsapp_opt_in = true where seller_id = $1 and buyer_code = 'B1'", [seller, token]);
   await db.query(
     `insert into reminder_messages (seller_id, buyer_id, channel, language, tone, body, invoice_ids, provider, sent_at, sent_on, checks)
-     select $1, id, 'SMS', 'en', 'FRIENDLY', 'Pay: http://test/b/${token} Stop: http://test/stop/${token}', '{}', 'mock', now(), '2026-12-24', '{}' from buyers where seller_id = $1`, [seller]);
+     select $1, id, 'SMS', 'en', 'FRIENDLY', 'Pay: http://test/b/${token} Stop: http://test/stop/${token}', '{}', 'mock', now(), '2026-12-24', '{}' from buyers where seller_id = $1 and buyer_code = 'B1'`, [seller]);
   const seen = async (who: string) => {
     const all = [];
     for (const path of ["/deliveries", "/tasks", "/whatsapp", "/buyers/B1", "/search?q=Mehta", "/recovery"]) all.push(JSON.stringify((await call(who, "GET", path)).body));

@@ -19,7 +19,7 @@ const TABLE: Record<Permission, string[]> = {
   cashRead: ["GET /cash", "GET /briefing"],
   cashWrite: ["POST /cash/balance", "POST /cash/outgoings", "POST /cash/outgoings/:id/paid", "POST /cash/outgoings/:id/remove", "POST /briefing/generate"],
   creditRead: ["GET /credit", "GET /credit/:code/order"],
-  creditWrite: ["POST /credit/:code"],
+  creditWrite: ["POST /buyers/:code/check-pan", "POST /credit/:code"],
   rulesRead: ["GET /settings", "GET /integrations", "GET /setup", "GET /usage"],
   rulesWrite: ["POST /settings", "POST /setup", "POST /setup/preview", "POST /email", "POST /briefing/schedule", "POST /books/tally", "POST /books/zoho", "POST /books/zoho/finish", "POST /books/zoho/choose", "POST /books/practice", "POST /books/pause", "POST /books/disconnect", "POST /usage/limits", "POST /usage/plan", "POST /usage/practice"],
   team: ["GET /history", "GET /history/csv", "GET /team", "POST /team", "POST /team/:id", "POST /team/:id/pin", "POST /team/:id/remove", "POST /team/invites", "POST /team/invites/:id/cancel", "POST /recovery-code",

@@ -28,3 +28,24 @@ export function readDetails(raw: unknown): { details: Partial<BuyerDetails> } | 
   if (phone === null) return { message: "Enter a 10-digit phone number, or leave it empty." };
   return { details: { ...body.data, ...(phone === undefined ? {} : { phone }) } as Partial<BuyerDetails> };
 }
+
+const businessBody = z.object({
+  legalName: emptyOr(oneLine(200)), businessType: emptyOr(oneLine(80)),
+  registeredAddress: emptyOr(oneLine(400)), udyamReference: emptyOr(oneLine(40)),
+  preferredDays: emptyOr(z.string().trim().regex(/^(0|[1-9]\d{0,2})$/).refine(s => Number(s) <= 180)),
+}).partial();
+
+/** Split private fields before using the shared M86 reader. */
+export function readOwnerDetails(raw: unknown) {
+  const parsed = detailsBody.extend(businessBody.shape).safeParse(raw);
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0]?.path[0]);
+    return { message: DETAIL_ERROR[field] ?? "Check the buyer details and payment days (0–180)." };
+  }
+  const business = businessBody.parse(parsed.data);
+  const ordinary = { ...parsed.data };
+  for (const key of Object.keys(business) as (keyof typeof business)[]) delete ordinary[key];
+  const body = readDetails(ordinary);
+  if ("message" in body) return body;
+  return { details: body.details, business };
+}

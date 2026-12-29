@@ -11,7 +11,7 @@ export default async function NewBillPage({ searchParams }: { searchParams: Prom
   const { buyer } = await searchParams;
   const { lang, t } = await getLabels();
   const [{ buyers }, { settings }] = await Promise.all([ownerGet<{ buyers: BuyerRow[] }>("/api/owner/buyers"), ownerGet<SettingsResponse>("/api/owner/settings")]);
-  const list = buyers.map((b) => ({ code: b.buyerCode, name: b.name })).sort((a, b) => a.name.localeCompare(b.name));
+  const list = buyers.map((b) => ({ code: b.buyerCode, name: b.name, preferredDays: b.preferredDays })).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
       <p className="crumb"><Link href="/receivables">{t("Bills")}</Link> / {t("New")}</p>
