@@ -1,6 +1,31 @@
 # M93 · Late-payment benchmark
 
-**Status — prepared, awaiting hosted Colab results.** The existing rules remain active. No model has been selected or deployed.
+**Result, 29 December 2026: no model passed, so the rules stay.** The chosen model gave fewer wrong warnings but missed more late bills than the rules, on both held-out sets. No model is deployed. All records are made up.
+
+## Result
+
+The random forest was chosen on the tuning data, before the held-out sets were scored.
+
+| Held-out set | Method | Late bills caught | Warnings that were wrong |
+|---|---|---:|---:|
+| Later bills (13,531) | Rules | 83.4% | 17.2% |
+| | Random forest | 75.0% | 10.8% |
+| Businesses never seen (17,218) | Rules | 73.0% | 18.4% |
+| | Random forest | 66.1% | 12.6% |
+
+| Condition, needed on both sets | Later bills | Unseen businesses |
+|---|---|---|
+| At least 5 points more late bills caught | No: 8.5 points fewer | No: 6.9 points fewer |
+| 95% interval of the difference above zero | No: -9.7 to -7.3 | No: -8.5 to -5.3 |
+| No more wrong warnings than the rules | Yes | Yes |
+
+None of the other models (logistic regression, decision tree, XGBoost, LightGBM and the shared M81 model) caught more late bills than the rules on either set. [All figures](m93-results/metrics.csv) and the [recorded decision](m93-results/decision.json) are in the repository.
+
+**An earlier exploratory run points the same way.** The M92 notebook set a lower threshold for its random forest. It caught 93.1% and 91.1% of late bills, more than the rules, but 22.5% and 23.6% of its warnings were wrong, against 17.2% and 18.4% for the rules. So one threshold misses more late bills and the other gives more wrong warnings. We did not search for a threshold in between, because choosing one from the held-out results would make them worthless.
+
+**Where a model may help: new buyers.** The rules warned about none of the 775 late bills from buyers with no paid history at unseen businesses. The forest caught 52.1% of them, and 24.9% of those warnings were wrong. On the later set there were only 55 such bills: it caught 34.5%, and 48.6% of those warnings were wrong. This was not a question we set beforehand, so it is an idea to test on new data, not a finding.
+
+**Two things about this run.** It used Python 3.13, and the package list shows the normal Colab environment, not the separate one the notebook builds. The pinned versions of NumPy and scikit-learn were in use. Two XGBoost packages were installed (3.4.1 and 3.0.2), so we cannot say which one ran. XGBoost was not the chosen model. The input file had the expected digest.
 
 ## Run the experiment
 

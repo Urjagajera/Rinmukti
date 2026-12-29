@@ -58,9 +58,9 @@ Without a model, without history or with a fact that cannot be read, the rules d
 
 **Decision on 29 December 2026: rules retained. No model runs in the live app, not even in the background.**
 
-A trial needs two things first, and neither exists yet:
+A trial needs two things first, and we have neither:
 
-1. A model that passes the [M93 benchmark](m93-benchmark.md) on both held-out sets. The benchmark is prepared but has not been run.
+1. A model that passes the [M93 benchmark](m93-benchmark.md) on both held-out sets. **None did.** The chosen model caught 75.0% of late bills against 83.4% for the rules, and 66.1% against 73.0% at businesses it had never seen. It gave fewer wrong warnings.
 2. A test on real past bills, with the business's permission. We have only made-up records.
 
 In our own earlier comparison (M81) the shared model caught 96.5% of late bills against 95.5% for the rules, but gave more wrong warnings: 12.9% against 9.9%. That is not a reason to switch.

@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "seed": 92001,
+  "input_sha256": "db750f02979ee5052ca15539e0d4e7cf34a535864fd3887986820fea70f43701",
+  "chosen": "forest",
+  "selection": {
+    "logistic": {
+      "threshold": 0.7364472064477116,
+      "recall": 0.6703519626736991
+    },
+    "tree": {
+      "threshold": 0.7735849056603774,
+      "recall": 0.5075565473171721
+    },
+    "forest": {
+      "threshold": 0.6933709818956028,
+      "recall": 0.7130540622781215
+    },
+    "xgboost": {
+      "threshold": 0.7174094319343567,
+      "recall": 0.6834364540014201
+    },
+    "lightgbm": {
+      "threshold": 0.6967797536507702,
+      "recall": 0.7025053250836799
+    }
+  },
+  "m81_cutoff": 0.7280103394933857,
+  "seconds": {
+    "M81": 1.8002303920000031,
+    "logistic": 0.1582739410000613,
+    "tree": 0.32379098299998077,
+    "forest": 6.332723668999961,
+    "xgboost": 0.5935776920000535,
+    "lightgbm": 0.7051425869999548,
+    "delay": 21.29437747200018
+  },
+  "skipped": [],
+  "holdouts": {
+    "later": false,
+    "unseen": false
+  },
+  "synthetic_gate": false,
+  "production": "Keep rules. No automatic trial."
+}
