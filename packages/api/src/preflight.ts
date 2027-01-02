@@ -1,3 +1,4 @@
+import { zohoConfig } from "./books";
 import { postgresOptions } from "@rinmukti/db";
 import { hostingSettings } from "./hosting";
 import { emailConfig } from "./email";
@@ -45,6 +46,24 @@ export function preflight(env: NodeJS.ProcessEnv, hosted: boolean): Finding[] {
   } catch {
     report("Database", "fail", "Check PostgreSQL URL and Supabase session pooler host and port");
   }
+  const bookKeys = [env.ZOHO_CLIENT_ID, env.ZOHO_CLIENT_SECRET, env.ZOHO_REDIRECT_URI].filter(v => v?.trim());
+  if (bookKeys.length && bookKeys.length < 3) {
+    report("Zoho Books", "warn", "Incomplete OAuth settings. Zoho Books is disabled.");
+  } else if (bookKeys.length === 3) {
+    try {
+      const url = new URL(zohoConfig(env)!.redirect);
+      const dashboard = env.DASHBOARD_ORIGIN?.trim().replace(/\/$/, "");
+      if (url.username || url.password || url.search || url.hash ||
+          (hosted && (url.protocol !== "https:" || (dashboard && url.origin !== dashboard)))) {
+        report("Zoho Books", "fail", "Use the dashboard callback without credentials, query or fragment. Hosted callbacks require HTTPS.");
+      } else {
+        report("Zoho Books", "warn", "Callback configured. Verify OAuth registration and read-only sync separately.");
+      }
+    } catch {
+      report("Zoho Books", "fail", "Check ZOHO_REGION and ZOHO_REDIRECT_URI against the dashboard callback.");
+    }
+  }
+
   if (hosted) {
     const origin = (value?: string) => {
       const url = URL.parse(value ?? "");
@@ -55,7 +74,7 @@ export function preflight(env: NodeJS.ProcessEnv, hosted: boolean): Finding[] {
       report("Dashboard", "fail", "Set RINMUKTI_API_URL to the PUBLIC_BASE_URL HTTPS origin for this demo");
     } else if (env.RINMUKTI_PUBLIC_URL && !origin(env.RINMUKTI_PUBLIC_URL)) {
       report("Dashboard", "fail", "RINMUKTI_PUBLIC_URL must be an HTTPS origin");
-    } else report("Dashboard", "pass", "Amplify and API origins agree");
+    } else report("Dashboard", "pass", "Dashboard and API origins agree");
   }
   const keys = [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET];
   if (keys.some(Boolean) && !keys.every(value => value?.trim())) {

@@ -51,3 +51,23 @@ it("distinguishes optional services from local mocks", () => {
     .toEqual(["Scheduler", "Reminders", "Database", "Payments", "Alerts", "Assistant"]);
   expect(result.some(row => row.level === "fail")).toBe(false);
 });
+
+it("checks the Books callback against the dashboard, independently of the API", () => {
+  const books = { ...hosted, DASHBOARD_ORIGIN: "https://shop.example.org/",
+    ZOHO_CLIENT_ID: "private-secret", ZOHO_CLIENT_SECRET: "private-secret",
+    ZOHO_REDIRECT_URI: "https://shop.example.org/settings/books/zoho" };
+  expect(failures(books, true)).toEqual([]);
+  expect(preflight(books, true)).toContainEqual(expect.objectContaining({ area: "Zoho Books", level: "warn" }));
+  for (const change of [
+    { ZOHO_REGION: "unknown" }, { ZOHO_REDIRECT_URI: "https://shop.example.org/wrong" },
+    { ZOHO_REDIRECT_URI: "http://localhost/settings/books/zoho" },
+    { ZOHO_REDIRECT_URI: "https://api.example.org/settings/books/zoho" },
+    { ZOHO_REDIRECT_URI: "https://shop.example.org/settings/books/zoho?code=private-secret" },
+  ]) {
+    const env = { ...books, ...change };
+    expect(failures(env, true)).toEqual(["Zoho Books"]);
+    expect(JSON.stringify(preflight(env, true))).not.toContain("private-secret");
+  }
+  expect(preflight({ ZOHO_CLIENT_ID: "private-secret" }, false)).toContainEqual(
+    expect.objectContaining({ area: "Zoho Books", level: "warn" }));
+});

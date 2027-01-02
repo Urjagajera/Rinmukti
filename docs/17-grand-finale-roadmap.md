@@ -12,7 +12,7 @@ Claim a row with your handle and draft PR, branch or private task reference. Mov
 
 | ID | Deliverable | Priority | Start after | Hours | Owner / PR | Status |
 |---|---|---|---|---:|---|---|
-| [M101](#m101) | Product audit and integration verification | P0 | Now | 4–6 | Unassigned | Open |
+| [M101](#m101) | Product audit and integration verification | P0 | Now | 4–6 | [Audit evidence](18-product-audit.md) | In review |
 | [M102](#m102) | MSME interviews and business validation | P0 | Now | 4–6 | Unassigned | Open |
 | [M103](#m103) | Usability and language fixes | P0 | M101 triage, M102 findings | 3–5 | Unassigned | Open |
 | [M104](#m104) | Guided onboarding | P1 | M103 | 2–4 | Unassigned | Open |
@@ -60,9 +60,9 @@ npm run build -w @rinmukti/dashboard
 
 ### Product audit and integration verification
 
-- [ ] Create a coverage table from [features](features.md) for M1–M100. Record workflow, role, build SHA, environment, test case, observed result, mode (live, test, simulated, disabled or unverified), failure owner and evidence. Treat M94 as deliberately inactive.
-- [ ] Trace sign-in → buyer → import → reminder → payment → receipt → cash and the separate credit journey. Review API `preflight.ts`, `releaseProbe.ts`, `providerConfig.ts`, `scheduler.ts` and the [hosting guide](../deploy/README.md). Compare deployed API, dashboard and migration state with the release candidate. Record cold and warm load times and mobile errors.
-- [ ] Check AI fallback, Twilio, WhatsApp, email, Razorpay, Tally and Zoho individually. A configured key does not prove delivery. Use approved test environments or stubs and state what remains untested.
+- [x] Create a coverage table from [features](features.md) for M1–M100. Record workflow, role, build SHA, environment, test case, observed result, mode (live, test, simulated, disabled or unverified), failure owner and evidence. Treat M94 as deliberately inactive.
+- [x] Trace sign-in → buyer → import → reminder → payment → receipt → cash and the separate credit journey. Review API `preflight.ts`, `releaseProbe.ts`, `providerConfig.ts`, `scheduler.ts` and the [hosting guide](../deploy/README.md). Compare deployed API, dashboard and migration state with the release candidate. Record cold and warm load times and mobile errors.
+- [x] Check AI fallback, Twilio, WhatsApp, email, Razorpay, Tally and Zoho individually. A configured key does not prove delivery. Use approved test environments or stubs and state what remains untested.
 - [ ] **Accept** when the two demo journeys are repeatable, every critical path has a result and every blocker is fixed and retested or removed from the pitch. Cover `preflight`, `releaseProbe`, `providers`, `books`, `scheduler` and `collectionsJourney`. Give M112 and M114 the exact candidate revision.
 
 ## M102

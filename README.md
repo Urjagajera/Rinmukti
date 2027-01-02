@@ -132,6 +132,7 @@ npm run test:amplify                        # production build of the dashboard
 
 ## Read more
 
+- [M101 product audit, safe demo scope and repeatable checks](docs/18-product-audit.md)
 - [Grand finale roadmap and team tracker, M101–M115](docs/17-grand-finale-roadmap.md#team-tracker)
 - [Trade credit walkthrough](docs/trade-credit-walkthrough.md): should I sell to this buyer on credit?
 - [Trade credit roadmap and team tracker, M89–M100](docs/16-trade-credit-roadmap.md#team-tracker) for planned buyer checks, payment prediction and order decisions

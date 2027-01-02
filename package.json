@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "test": "vitest run",
+    "test:audit": "vitest run packages/api/test/ packages/core/test/ packages/db/test/ packages/seed/test/trade.test.ts packages/seed/test/benchmark.test.ts --exclude packages/seed/test/model.test.ts --maxWorkers=4",
     "release:probe": "node --import tsx packages/api/src/probeRelease.ts",
     "monitor": "node --env-file-if-exists=.env --import tsx packages/api/src/checkMonitor.ts",
     "release:check": "node --import tsx packages/api/src/checkRelease.ts",

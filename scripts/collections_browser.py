@@ -55,7 +55,7 @@ def run():
             ROOT, "/health",
         ))
         dashboard = stack.enter_context(local_server(
-            ["node", "../../node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p"],
+            ["node", "../../node_modules/next/dist/bin/next", "start" if os.getenv("RINMUKTI_TEST_NEXT") == "start" else "dev", "-H", "127.0.0.1", "-p"],
             ROOT / "apps/dashboard", "/login", RINMUKTI_API_URL=api,
         ))
         playwright = stack.enter_context(sync_playwright())
@@ -87,9 +87,10 @@ def run():
             )
             click("Read the file")
             click("Save 1 bill")
-            expect(owner.get_by_role("status")).to_contain_text(save)
+            expect(owner.get_by_role("status").filter(has_text=save).first).to_be_visible()
 
         go("/login")
+        expect(owner.locator("form[data-api-origin]")).to_have_attribute("data-api-origin", api)
         owner.fill("[name=code]", "TAPI")
         owner.fill("[name=pin]", "2468")
         click("Sign in")
@@ -97,7 +98,8 @@ def run():
         upload("200000", "Sent", "", "Saved: 1 added")
         go("/activity")
         click("Send due reminders now")
-        expect(owner.get_by_text("Simulated, not sent").first).to_be_visible()
+        expect(owner.get_by_text("1 simulated message recorded, not sent.", exact=True)).to_be_visible()
+        owner.get_by_role("link", name="See every reminder").click()
         owner.get_by_text("What happened", exact=True).first.click()
         match = re.search(re.escape(api) + r"/b/[a-zA-Z0-9_-]+", owner.locator("main").inner_text())
         assert match, "Expected a local buyer link in the mock reminder"
@@ -109,7 +111,7 @@ def run():
         expect(buyer.get_by_text("Installments · pending")).to_be_visible()
         go("/installments")
         click("Approve plan")
-        expect(owner.get_by_text("Decision saved", exact=False)).to_be_visible()
+        expect(owner.get_by_text("Approved. The buyer sees", exact=False)).to_be_visible()
         clock.write_text("2026-12-15")
         buyer.goto(match[0])
         buyer.get_by_text("Pay installment 1", exact=False).click()
@@ -128,31 +130,35 @@ def run():
         owner.get_by_label("Your question").fill("What money is past its due date?")
         click("Ask")
         click("Suggest a question with AI")
-        answer = owner.locator("[aria-live=polite] section.card")
+        answer = owner.locator("[aria-live=polite] section.card").last
         expect(answer).to_contain_text("Did you mean this question?")
         expect(answer).not_to_contain_text("₹")
         answer.get_by_role("button", name="How much is overdue?").click()
-        expect(answer.locator("h2")).to_have_text("₹1,50,000 overdue")
+        expect(answer.locator("h3")).to_have_text("₹1,50,000 overdue")
         go("/recovery")
         with owner.expect_download() as download:
-            owner.get_by_text("Download draft PDF").click()
+            owner.get_by_text("Download PDF").click()
         assert download.value.path().read_bytes().startswith(b"%PDF-")
         go("/briefing")
-        click("Save to mock outbox")
-        expect(owner.locator("#outbox summary")).to_contain_text("₹1,50,000 overdue")
-        expect(owner.locator("main")).to_contain_text("₹50,000 over 30 days")
+        if owner.locator("dialog.tour[open]").count():
+            click("Skip the tour")
+        click("Save today’s now")
+        expect(owner.locator('#briefing dt:text-is("Overdue") + dd')).to_contain_text("₹1,50,000")
+        expect(owner.locator('.metric[href="/activity"] strong')).to_have_text("₹50,000")
 
         clock.write_text("2026-12-18")
         upload("0", "Paid", "2026-12-18", "1 updated")
         go("/briefing")
-        expect(owner.locator("main")).to_contain_text("₹2,00,000 over 30 days")
-        expect(owner.locator("#outbox summary")).to_contain_text("₹1,50,000 overdue")
+        expect(owner.locator('.metric[href="/activity"] strong')).to_have_text("₹2,00,000")
+        expect(owner.locator('#briefing dt:text-is("Overdue") + dd')).to_contain_text("₹1,50,000")
         go("/tasks")
         expect(owner.get_by_text("Nobody to call right now.")).to_be_visible()
         # This fixture has an injected fake dialer. No Twilio network or secrets.
         upload("200000", "Sent", "", "Saved: 1 added", "RM-34", "2026-12-26")
         go("/voice")
-        owner.locator("select[name=invoice]").select_option(index=1)
+        bill = owner.locator('input[name="invoice"][type="radio"]')
+        expect(bill).to_have_count(1, timeout=5000)
+        bill.check(timeout=5000)
         expect(owner.get_by_role("button", name="Schedule simulated call")).to_be_visible()
         owner.locator("[name=consent]").check()
         owner.get_by_label("Place a real call with Twilio").check()
