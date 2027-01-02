@@ -1,5 +1,7 @@
 # M89–M100 | Trade credit and buyer verification
 
+Next steps · [Grand finale roadmap and team tracker, M101–M115](17-grand-finale-roadmap.md#team-tracker)
+
 [Team tracker](#team-tracker) · [Existing features](features.md) · [Shared safeguards](#shared-safeguards) · [Release checklist](#release-checklist)
 
 **A buyer wants ₹1,00,000 of goods on 45-day terms. What should I check before dispatch?** Help the seller verify who is ordering, understand earlier payments, review unusual events and work out an advance the business can afford. The owner decides the terms. This plan covers sales of goods or services on credit. Lending, loan underwriting, shared blacklists and automatic credit refusals are outside scope.
