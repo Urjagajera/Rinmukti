@@ -48,9 +48,10 @@ export function OrderCheck({ d, lang, buyer, toCheck }: { d: OrderCash; lang: La
       : t("You run short even with the whole order paid. Look at what it costs you, and at your other payments.")}</p>}
 
     <div className="scroll-x" tabIndex={0} role="region" aria-label={t("Choices compared")}><table>
-      <thead><tr><th scope="col">{t("Choice")}</th><th scope="col">{t("Advance")}</th><th scope="col">{t("The rest")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{d.keep ? t("Missing to keep {keep}", { keep: money(d.keep) }) : t("Money missing")}</th></tr></thead>
+      <thead><tr><th scope="col">{t("Choice")}</th><th scope="col">{t("Advance")}</th><th scope="col">{t("The rest")}</th><th scope="col" className="num">{t("First short day")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{d.keep ? t("Missing to keep {keep}", { keep: money(d.keep) }) : t("Money missing")}</th></tr></thead>
       <tbody>{rows.map(([name, a, b, r]) => <tr key={name}><th scope="row">{name}</th>{a ? <><td>{a}</td><td>{b}</td></> : <td colSpan={2} className="hint">{t("As forecast now")}</td>}<CashCells r={r} lang={lang}/></tr>)}</tbody>
     </table></div>
+    <Link href="/cash#compare">{t("Compare cash scenarios")} →</Link>
 
     <ul className="hint">
       <li>{t("A forecast until {date}, not a promise. Nothing here is saved or sent.", { date: on(d.until) })}</li>

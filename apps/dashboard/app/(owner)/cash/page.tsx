@@ -2,7 +2,6 @@ import { getLabels } from "@/lib/lang";
 import { rich } from "@/lib/rich";
 import { Only } from "@/components/Only";
 import Decide from "./Decide";
-import Scenario from "./Scenario";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -61,8 +60,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       {f && f.level === "ok" && v.outgoings.length > 0 && <CashOk f={f} lang={lang} />}
       {f && v.outgoings.length === 0 && (<div className="banner warning">{t("Add what you have to pay below. Until then we cannot tell whether your cash is enough.")}</div>)}
 
-      {v.comparison && <Decide data={v.comparison} />}
-      {v.comparison && <Scenario data={v.comparison} />}
+      {v.comparison && <Decide data={v.comparison}>
+        <Only may="approve"><Link className="button ghost" href="/installments">{t("Installments")} →</Link></Only>
+        <Only may="creditRead"><Link className="button ghost" href="/credit">{t("Check a new order")} →</Link></Only>
+      </Decide>}
 
       {f?.call && (<section className="card" style={{ marginBottom: 16 }}>
           <h2>{f.call.buyers.length ? t("Collect these by {by}", { by: day(f.call.by, lang) }) : t("No due bill can cover this")}</h2>

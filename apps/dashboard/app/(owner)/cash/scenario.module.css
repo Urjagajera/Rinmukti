@@ -1,3 +1,10 @@
+.compare { scroll-margin-top: 80px }
+.options { display: flex; flex-wrap: wrap; gap: 8px }
+.options > * { min-height: 44px; white-space: normal; text-align: center }
+@media (max-width: 650px) {
+  .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .options > * { overflow-wrap: anywhere; min-width: 0 }
+}
 .box {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

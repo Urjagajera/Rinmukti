@@ -105,7 +105,7 @@ it("previews an order against the credit limit and the owner's cash, and saves n
   expect((await order(terms)).body).toMatchObject({ ready: false, reason: "no_balance" });
   const seller = (await db.query<{ id: number }>("select id::int from sellers where code = $1", [DEMO_SELLER.code])).rows[0]!.id;
   await db.query("insert into cash_balances (seller_id, balance, as_of) values ($1, 30000, '2026-12-17')", [seller]);
-  const everything = async () => JSON.stringify([(await db.query("select (select count(*) from audit_log) a, (select count(*) from invoices) i, (select count(*) from invoice_payments) p, (select credit_limit_paise from buyers where buyer_code = 'TEST') l")).rows, await getCashView(db, seller, "2026-12-17")]);
+  const everything = async () => JSON.stringify([(await db.query("select (select count(*) from audit_log) a, (select count(*) from invoices) i, (select count(*) from invoice_payments) p, (select count(*) from reminder_messages) reminders, (select credit_limit_paise from buyers where buyer_code = 'TEST') l")).rows, await getCashView(db, seller, "2026-12-17")]);
   const before = await everything();
 
   const good = (await order(terms)).body;
@@ -122,7 +122,7 @@ it("previews an order against the credit limit and the owner's cash, and saves n
   expect(none).toMatchObject({ verdict: "ask", credit: { shortOn: "2026-12-21", paying: ["this order’s cost"] }, ask: { paise: 8000000, on: "2026-12-20", result: { gap: 0 } } });
   expect((await order({ ...terms, advanceOn: "2026-12-28" })).body).toMatchObject({ verdict: "ask", limit: { over: 0 }, offer: { shortOn: "2026-12-21" }, ask: { on: "2026-12-20" } });
 
-  for (const bad of [{ order: "0" }, { order: "abc" }, { cost: "" }, { cost: "-1" }, { advance: "100001" }, { costOn: "2026-12-16" }, { restOn: "2027-04-17" }, { restOn: "2026-02-30" }, { advanceOn: "2027-01-06" }])
+  for (const bad of [{ order: "0" }, { order: "abc" }, { cost: "" }, { cost: "-1" }, { advance: "100001" }, { costOn: "" }, { restOn: "" }, { costOn: "2026-12-16" }, { restOn: "2027-04-17" }, { restOn: "2026-02-30" }, { advanceOn: "2027-01-06" }])
     expect([bad, (await order({ ...terms, ...bad })).status]).toEqual([bad, 409]);
   expect(await everything()).toBe(before);
   // Nobody else's buyer, and nobody without a sign-in.

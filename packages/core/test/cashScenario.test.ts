@@ -76,6 +76,24 @@ describe("who to ask", () => {
   const key = window().open[0]!.key;
   const pay = (first: number): Decision[] => [{ key, on: THU, paise: rs(first) }, { key, on: NEXT, paise: rs(200000 - first) }];
 
+  it("previews partial receipts against payroll without changing the forecast", () => {
+    const w = window(), baseline = decideCash(w, []);
+    const preview = (n: number) => decideCash(w, askBuyer(w, "M", rs(n), THU));
+    expect(preview(20000)).toMatchObject({ shortOn: FRI, lowest: rs(-30000), gap: rs(40000) });
+    expect(preview(60000)).toMatchObject({ shortOn: null, lowest: rs(10000), gap: 0 });
+    expect(decideCash(w, [])).toEqual(baseline);
+    expect(() => decideCash(w, [...pay(60000), ...pay(60000)])).toThrow(RangeError);
+  });
+
+  it("rejects impossible dates before they inflate the receipt total", () => {
+    for (const on of ["", "2027-01-32", "2027-02-29", "2027-01-07T11:00"]) {
+      expect(() => decideCash(window(), [{ key, on, paise: 1 }])).toThrow(RangeError);
+    }
+    const w = window();
+    expect(decideCash(w, [{ key, on: w.until, paise: 1 }]).received).toBe(1);
+    expect(decideCash(w, [{ key, on: "2027-03-01", paise: 1 }])).toMatchObject({ beyond: 1, received: 0 });
+  });
+
   it("reproduces every row of the shared example", () => {
     const w = window(), at = (d: Decision[]) => decideCash(w, d);
     expect(at([])).toMatchObject({ shortOn: FRI, gap: rs(60000), received: 0, outstanding: rs(200000), end: rs(-50000) });

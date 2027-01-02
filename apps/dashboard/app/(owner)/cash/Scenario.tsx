@@ -27,12 +27,13 @@ export default function Scenario({ data }: { data: CashWindow & { received30: nu
   const chart = expected.days.map((d, i) => ({ date: d.date, expected: d.balance, careful: delayed.days[i]!.balance }));
   const shifted = ledger.filter((r) => r.date !== r.delayedOn);
   const first = (s: typeof expected) =>
-    s.first ? t("{date} · {gap} short", { date: date(s.first.date), gap: money(s.first.gap) }) : t("No shortfall");
+    s.first ? date(s.first.date) : t("None");
   const rows = [
-    ["First shortfall", first(expected), first(delayed)],
-    ["Largest shortfall", money(expected.worst.gap), money(delayed.worst.gap)],
-    ["Expected receipts", money(expected.total), money(delayed.total)],
-    ["Closing balance", money(expected.end), money(delayed.end)],
+    [t("First short day"), first(expected), first(delayed)],
+    [t("Lowest balance"), money(expected.worst.balance) + " · " + date(expected.worst.date), money(delayed.worst.balance) + " · " + date(delayed.worst.date)],
+    [t("Missing to keep {keep}", { keep: money(data.keepAtLeast) }), money(expected.worst.gap), money(delayed.worst.gap)],
+    [t("Expected receipts"), money(expected.total), money(delayed.total)],
+    [t("Closing balance"), money(expected.end), money(delayed.end)],
   ];
   return (
     <section className={"card " + css.box} aria-label={t("30-day payment delay scenario")}>
@@ -84,10 +85,10 @@ export default function Scenario({ data }: { data: CashWindow & { received30: nu
       </div>
       <div className={css.summary}>
         <span />
-        <strong>{t("Expected")}</strong>
+        <strong>{t("As forecast now")}</strong>
         <strong>{t("With delay")}</strong>
         {rows.flatMap(([label, a, b]) => [
-          <span key={label}>{say(label as string)}</span>,
+          <span key={label}>{label}</span>,
           <span key={label + "a"}>{a}</span>,
           <span key={label + "b"}>{b}</span>,
         ])}

@@ -1237,3 +1237,20 @@ New things to check appear in **Notifications** for owners only. The role is rea
 ## M100 The trade credit story
 
 [The walkthrough](trade-credit-walkthrough.md) runs on a made-up business with `npm run demo -- trade`. `npm test -- tradeCredit buyerReviews` checks it. For an existing database apply `20261231000031_m96_buyer_reviews.sql` after M91, and deploy the API before the dashboard.
+
+## M106 Compare cash scenarios
+
+Open **Cash ahead → Compare cash scenarios** after entering a bank balance. Read the current forecast dates, first day below your reserve, lowest end-of-day balance and largest reserve gap. The lowest day can come later than the first shortage. A gap of zero means the reserve is covered by the forecast.
+
+| Question | Where to look | What changes |
+|---|---|---|
+| What if a buyer pays late? | Delayed receipts | Move expected receipts for everyone, high-risk bills or a single buyer by 0–30 days. A payment that moves beyond the forecast drops out of that period. |
+| What if I collect part of the balance first? | Partial collection | Available for a projected shortage with eligible calls. Choose a buyer, amount and date from tomorrow through the last forecast day. Only the chosen portion moves. |
+| Can I accept an offer? | Installments | Owners can compare a pending two-part offer against the current forecast and a revised split where available. Approval is a separate action. |
+| Can I take a new order? | Check a new order | Pick a buyer in Buyer credit. Enter the order, cost and payment dates. Review the larger of the cash and credit requirements and any timing warning. |
+
+Each preview stands alone. Check the dates on each screen because plans and orders may need a longer window. Switching between collection and delay clears the previous inputs. Reset clears the collection selection or restores the default seven-day delay. A preview leaves the bank balance, buyer limits, reminders and approvals unchanged.
+
+**Payroll check.** With ₹70,000 available, ₹1,20,000 payroll and a ₹10,000 reserve, receiving ₹20,000 beforehand leaves ₹40,000 missing. Receiving ₹60,000 instead preserves the reserve. In the separate trade example, credit requires ₹80,000 and cash requires ₹40,000. The suggested advance is ₹80,000.
+
+Run `npm test -- cashForecast cashScenario planPreview orderCash credit tradeCredit members dashboardLabels cashApi demoStory installments` and the [finale browser check](18-product-audit.md#repeat-from-the-repository-root). Combined scenarios and new hypothetical expenses are outside this version.

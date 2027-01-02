@@ -108,7 +108,8 @@ export function decideCash(w: CashWindow, decisions: Decision[]): DecidedCash {
   };
   for (const d of decisions) {
     const rest = (left.get(d.key) ?? -1) - d.paise;
-    if (rest < 0 || d.paise < 0 || (d.on !== null && d.on < w.today)) throw new RangeError("Choose an open bill, no more than it is worth, from today.");
+    if (rest < 0 || d.paise < 0 || (d.on !== null &&
+        (d.on < w.today || !/^\d{4}-\d{2}-\d{2}$/.test(d.on) || addDays(d.on, 0) !== d.on))) throw new RangeError("Choose an open bill, no more than it is worth, from today.");
     left.set(d.key, rest); place(d.paise, d.on);
   }
   for (const o of w.open) place(left.get(o.key)!, o.date);

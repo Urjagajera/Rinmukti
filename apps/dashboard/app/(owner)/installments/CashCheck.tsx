@@ -49,9 +49,10 @@ export async function CashCheck({ id, d }: { id: number; d: PlanCash }) {
     </ul>}
     <details open={Boolean(revised)}><summary>{t("Compare the plans")}</summary>
     <div className="scroll-x" tabIndex={0} role="region" aria-label={t("Plans compared")}><table>
-      <thead><tr><th scope="col">{t("Plan")}</th><th scope="col">{t("First payment")}</th><th scope="col">{t("Second payment")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{t("Missing to keep {keep}", { keep: money(d.keep) })}</th></tr></thead>
+      <thead><tr><th scope="col">{t("Plan")}</th><th scope="col">{t("First payment")}</th><th scope="col">{t("Second payment")}</th><th scope="col" className="num">{t("First short day")}</th><th scope="col" className="num">{t("Lowest balance")}</th><th scope="col" className="num">{t("Missing to keep {keep}", { keep: money(d.keep) })}</th></tr></thead>
       <tbody>{rows.map(([name, a, b, r]) => <tr key={name}><th scope="row">{name}</th>{a ? <><td>{a}</td><td>{b}</td></> : <td colSpan={2} className="hint">{t("As forecast now")}</td>}<CashCells r={r} lang={lang}/></tr>)}</tbody>
     </table></div>
+    <Link href="/cash#compare">{t("Compare cash scenarios")} →</Link>
 
     <ul className="hint">
       <li>{t("A forecast until {date}, not a promise. Nothing here is saved or sent.", { date: on(d.until) })}</li>

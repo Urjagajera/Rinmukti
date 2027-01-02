@@ -14,17 +14,17 @@ Claim a row with your handle and draft PR, branch or private task reference. Mov
 |---|---|---|---|---:|---|---|
 | [M101](#m101) | Product audit and integration verification | P0 | Now | 4–6 | [Audit evidence](18-product-audit.md) | In review |
 | [M102](#m102) | MSME interviews and business validation | P0 | Now | 4–6 | Unassigned | Open |
-| [M103](#m103) | Usability and language fixes | P0 | M101 triage, M102 findings | 3–5 | Unassigned | Open |
+| [M103](#m103) | Usability and language fixes | P0 | M101 triage, M102 findings | 3–5 | Unassigned | Waiting for M102 |
 | [M104](#m104) | Guided onboarding | P1 | M103 | 2–4 | Unassigned | Open |
 | [M105](#m105) | Daily action centre | P1 | M106, M109 | 3–5 | Unassigned | Open |
-| [M106](#m106) | Cash flow digital twin and scenario comparison | P0 | M101 cash baseline | 4–6 | Unassigned | Open |
+| [M106](#m106) | Cash flow digital twin and scenario comparison | P0 | M101 cash baseline | 4–6 | [Scenario guide](features.md#m106-compare-cash-scenarios) | In review |
 | [M107](#m107) | Explainable collection strategy | P1 | M106, M109 | 3–5 | Unassigned | Open |
 | [M108](#m108) | Multilingual conversational assistant | P1 | M107, M112 | 4–8 | Unassigned | Open |
 | [M109](#m109) | Buyer relationship protection | P1 | M101 contact audit | 2–4 | Unassigned | Open |
 | [M110](#m110) | Business impact and ROI | P0 | M101 cash-cycle baseline | 2–4 | Unassigned | Open |
 | [M111](#m111) | Advanced ML evaluation | P2 | After finale | 8–16 | Unassigned | Deferred |
 | [M112](#m112) | Security, privacy and release checks | P0 | Now, repeat on candidate | 4–6 | Unassigned | Open |
-| [M113](#m113) | Market, pricing and unit economics | P0 | Now, reconcile with M102 and M110 | 4–6 | Unassigned | Open |
+| [M113](#m113) | Market, pricing and unit economics | P0 | M102 findings, reconcile with M110 | 4–6 | Unassigned | Waiting for M102 |
 | [M114](#m114) | Live demonstration and fallback | P0 | Rehearse now, lock after M103, M106, M112 | 3–5 | Unassigned | Open |
 | [M115](#m115) | Submission, pitch and jury preparation | P0 | Draft now, finish after P0 evidence | 5–8 | Unassigned | Open |
 
@@ -99,10 +99,10 @@ npm run build -w @rinmukti/dashboard
 
 ### Cash flow digital twin and scenario comparison
 
-- [ ] **Minimum cut** connect the existing previews with clear navigation and a consistent baseline, proposed change, lowest balance, first shortage and reserve gap. Use `cash/Scenario.tsx` and `cash/Decide.tsx` with Core `cashScenario.ts`, DB `cashBills.ts`, `planCash.ts` and `orderCash.ts`. Keep each route’s cash, credit and approval checks.
-- [ ] Compare a delayed receipt, partial collection, installment offer and new credit order. Reuse `compareCash`, `decideCash`, `previewPlan` and `previewOrder`. If simultaneous shocks or hypothetical expenses require new calculation logic, defer them. Separate previews cannot be added together.
-- [ ] **Accept** the payroll example with ₹70,000 cash, ₹1,20,000 wages and ₹10,000 reserve. A ₹20,000 receipt leaves a ₹40,000 reserve gap. A ₹60,000 receipt covers it. In the separate trade example, ₹80,000 required by credit and ₹40,000 required by cash yield an ₹80,000 advance.
-- [ ] Test duplicate receipts, opted-out balances, same-day costs, blank dates, impossible partial dates and forecast limits. Clear the preview and confirm all real balances, limits and reminders remain unchanged. Run `cashForecast`, `cashScenario`, `planPreview`, `orderCash`, `credit` and `tradeCredit`.
+- [x] **Minimum cut** connect the existing previews with clear navigation and a consistent baseline, proposed change, lowest balance, first shortage and reserve gap. Use `cash/Scenario.tsx` and `cash/Decide.tsx` with Core `cashScenario.ts`, DB `cashBills.ts`, `planCash.ts` and `orderCash.ts`. Keep each route’s cash, credit and approval checks.
+- [x] Compare a delayed receipt, partial collection, installment offer and new credit order. Reuse `compareCash`, `decideCash`, `previewPlan` and `previewOrder`. If simultaneous shocks or hypothetical expenses require new calculation logic, defer them. Separate previews cannot be added together.
+- [x] **Accept** the payroll example with ₹70,000 cash, ₹1,20,000 wages and ₹10,000 reserve. A ₹20,000 receipt leaves a ₹40,000 reserve gap. A ₹60,000 receipt covers it. In the separate trade example, ₹80,000 required by credit and ₹40,000 required by cash yield an ₹80,000 advance.
+- [x] Test duplicate receipts, opted-out balances, same-day costs, blank dates, impossible partial dates and forecast limits. Clear the preview and confirm all real balances, limits and reminders remain unchanged. Run `cashForecast`, `cashScenario`, `planPreview`, `orderCash`, `credit` and `tradeCredit`.
 
 ## M107
 
