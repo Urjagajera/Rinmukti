@@ -881,7 +881,8 @@ export function registerOwnerRoutes(
     const { sellerId, role } = c.get("owner"), code = buyerCode.parse(c.req.param("code"));
     const [profile, changes] = await Promise.all([getBuyerProfile(db, sellerId, code, today()), listBuyerChanges(db, sellerId, code)]);
     const business = role === "OWNER" ? await readBusiness(db, sellerId, code) : undefined;
-    return c.json({ ...profile, business, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
+    const advice = can(role, "collect") ? (await contactAdvice(db, sellerId, now(), [profile.buyer.code])).get(profile.buyer.code) : undefined;
+    return c.json({ ...profile, advice, canCall: !!advice?.callAllowed, business, changes, ...(can(role, "creditRead") ? {} : { credit: null }) });
   });
 
   o.get("/api/owner/buyers/:code/identity", async c => {
@@ -974,11 +975,37 @@ export function registerOwnerRoutes(
   });
 
   o.get("/api/owner/tasks", async (c) => {
-    const { sellerId } = c.get("owner");
+    const { sellerId, role } = c.get("owner");
+    const at = now();
     const tasks = await getOwnerTasks(db, sellerId);
-    const advice = await contactAdvice(db, sellerId, now(), [...new Set(tasks.map((t) => t.buyerCode))]);
-    const offers = await getTaskWhatsAppOffers(db, sellerId, today(), opts.publicBaseUrl, advice);
-    return c.json({ tasks: tasks.map((t) => ({ ...t, advice: advice.get(t.buyerCode), whatsapp: offers.get(t.buyerCode) ?? { blocked: "nothing_overdue" } })) });
+    const advice = await contactAdvice(db, sellerId, at, [...new Set(tasks.map(t => t.buyerCode))]);
+    const offers = can(role, "collect") ? await getTaskWhatsAppOffers(db, sellerId, istDate(at), opts.publicBaseUrl, advice, true) : null;
+    return c.json({ tasks: tasks.map(({ callEligible, ...t }) => {
+      const a = advice.get(t.buyerCode);
+      return { ...t, advice: a, canCall: Boolean(offers && callEligible && a?.callAllowed),
+        whatsapp: offers?.get(t.buyerCode) ?? { blocked: "nothing_overdue" } };
+    }) });
+  });
+
+  // A rendered task can go stale. Re-read the seller's task, bill and contact rules at handoff.
+  o.post("/api/owner/tasks/:id/contact", async (c) => {
+    const { sellerId } = c.get("owner");
+    const id = idParam.parse(c.req.param("id"));
+    const { channel } = z.object({ channel: z.enum(["call", "whatsapp"]) }).parse(await c.req.json());
+    const at = now();
+    const task = (await getOwnerTasks(db, sellerId)).find(t => t.reminderId === id);
+    if (task) {
+      const advice = await contactAdvice(db, sellerId, at, [task.buyerCode]);
+      if (channel === "call") {
+        if (task.callEligible && task.buyerPhone && advice.get(task.buyerCode)?.callAllowed)
+          return c.json({ url: "tel:" + task.buyerPhone });
+      } else {
+        const offers = await getTaskWhatsAppOffers(db, sellerId, istDate(at), opts.publicBaseUrl, advice);
+        const offer = offers.get(task.buyerCode);
+        if (offer && "url" in offer) return c.json(offer);
+      }
+    }
+    return c.json({ error: "contact_unavailable" }, 409);
   });
 
   o.post("/api/owner/tasks/:id/done", async (c) => {
@@ -989,7 +1016,14 @@ export function registerOwnerRoutes(
   });
 
   /** Will the owner run short of cash, when, and whom to call. */
-  o.get("/api/owner/cash", async (c) => c.json(await getCashView(db, c.get("owner").sellerId, today())));
+  o.get("/api/owner/cash", async (c) => {
+    const { sellerId, role } = c.get("owner"), at = now();
+    const view = await getCashView(db, sellerId, istDate(at));
+    const codes = view.forecast?.shortfall?.canHelp.map(b => b.buyerCode) ?? [];
+    if (!can(role, "collect") || !codes.length) return c.json(view);
+    const advice = await contactAdvice(db, sellerId, at, codes);
+    return c.json({ ...view, callable: codes.filter(code => advice.get(code)?.callAllowed) });
+  });
 
   /** Runs a change to the owner's cash figures; a typing mistake comes back as one sentence. */
   const cashChange = async (c: Context<Env>, change: (me: SignedIn) => Promise<void>) => {

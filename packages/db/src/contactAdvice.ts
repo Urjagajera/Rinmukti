@@ -3,6 +3,9 @@ import {
   ADVICE_RULES, approachTo, callState, chooseChannel, describeDelivery, evaluateBuyerReminder, istDate,
   type Approach, type ContactFacts, type Hold,
 } from "@rinmukti/core";
+import { outreachHeld } from "./hold";
+import { rulesApproved } from "./setup";
+import { eligibleForVoice } from "./voice";
 import type { Db } from "./client";
 import { listPlans } from "./installments";
 import { loadSellerSettings } from "./loadSettings";
@@ -17,6 +20,13 @@ export const RECENT_CONTACTS = `
 
 export interface ContactAdvice extends ContactFacts {
   approach: Approach;
+  whatsappOptIn: boolean;
+  voiceStopped: boolean;
+  hasPhone: boolean;
+  /** Buyer-level gate only. A particular bill still needs the voice eligibility check. */
+  callAllowed: boolean;
+  paused: boolean;
+  outsideHours: boolean;
   /** Messages and calls in the last 7 days. */
   contacts: number;
   /** When the business's own rules allow the next reminder. Null when that is now, or never. */
@@ -32,17 +42,19 @@ const { historyDays, lateAfterDays, replyDays } = ADVICE_RULES;
 export async function contactAdvice(db: Db, sellerId: number, now: Date, codes: string[]): Promise<Map<string, ContactAdvice>> {
   if (!codes.length) return new Map();
   const today = istDate(now);
+  const paused = await outreachHeld(db) || !(await rulesApproved(db, sellerId));
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const [settings, promises, plans, buyers] = [
     await loadSellerSettings(db, sellerId), await promiseHistory(db, sellerId, today), await listPlans(db, sellerId),
     (await db.query<{
-      id: number; code: string; optedOut: boolean; whatsappOptIn: boolean; hasPhone: boolean; hasEmail: boolean;
+      id: number; code: string; eligibleBill: boolean; voiceStopped: boolean; optedOut: boolean; whatsappOptIn: boolean; hasPhone: boolean; hasEmail: boolean;
       paidBills: number; lateBills: number; overdueDays: number; reply: ContactFacts["reply"];
       recent: Array<{ at: string; kind: "message" | "call"; channel: string; state: string; reason: string | null }>;
       holds: Array<Hold & { id: number }>;
     }>(
       `select b.id::int, b.buyer_code as code, b.opted_out_at is not null as "optedOut", b.whatsapp_opt_in as "whatsappOptIn",
-              b.phone is not null as "hasPhone", b.email is not null as "hasEmail", paid.n as "paidBills", paid.late as "lateBills",
+              exists (select 1 from invoices i where i.buyer_id=b.id and i.seller_id=b.seller_id and ${eligibleForVoice}) as "eligibleBill",
+              b.voice_stopped as "voiceStopped", coalesce(trim(b.phone),'') <> '' as "hasPhone", b.email is not null as "hasEmail", paid.n as "paidBills", paid.late as "lateBills",
               coalesce((select max($2::date - i.due_date) from invoices i
                          where i.buyer_id = b.id and i.status in ('open', 'part_paid') and i.due_date < $2::date), 0) as "overdueDays",
               (select json_build_object('kind', r.kind, 'on', (r.at at time zone 'Asia/Kolkata')::date::text) from (
@@ -62,6 +74,10 @@ export async function contactAdvice(db: Db, sellerId: number, now: Date, codes: 
                  select i.id::int, i.invoice_number as bill, 'dispute' as kind, (d.opened_at at time zone 'Asia/Kolkata')::date::text as on
                    from invoice_disputes d join invoices i on i.id = d.invoice_id where i.buyer_id = b.id and d.resolved_at is null
                  union all
+                 select i.id::int, i.invoice_number, 'proof', (f.sent_at at time zone 'Asia/Kolkata')::date::text
+                   from payment_proofs f join invoices i on i.buyer_id=f.buyer_id and i.id=any(f.invoice_ids)
+                  where f.buyer_id=b.id and f.state='waiting'
+                 union all
                  select i.id::int, i.invoice_number, 'promise', p.promised_on::text
                    from invoice_promises p join invoices i on i.id = p.invoice_id
                   where i.buyer_id = b.id and p.status = 'active' and p.promised_on >= $2::date
@@ -80,7 +96,11 @@ export async function contactAdvice(db: Db, sellerId: number, now: Date, codes: 
   return new Map(buyers.map((b) => {
     const last = b.recent[0];
     const channel = chooseChannel(b);
-    const decision = evaluateBuyerReminder(channel, now, { ...b, recentSends: b.recent.map((r) => new Date(r.at)) }, settings.contact);
+    const ctx = { ...b, recentSends: b.recent.map((r) => new Date(r.at)) };
+    const decision = evaluateBuyerReminder(channel, now, ctx, settings.contact);
+    // Returning a call the buyer asked for is not one more reminder, so the limit does not count. Hours and stops still do.
+    const askedForCall = b.reply?.kind === "callback" || b.reply?.kind === "human";
+    const voice = evaluateBuyerReminder("VOICE", now, askedForCall ? { ...ctx, recentSends: [] } : ctx, settings.contact);
     const facts: ContactFacts = {
       optedOut: b.optedOut, reply: b.reply, paidBills: b.paidBills, lateBills: b.lateBills, overdueDays: b.overdueDays,
       missedDates: promises.get(b.id)?.missed ?? 0,
@@ -88,9 +108,12 @@ export async function contactAdvice(db: Db, sellerId: number, now: Date, codes: 
         unsure: describeDelivery({ kind: last.kind, state: last.kind === "call" ? callState(last.state, last.reason) : last.state }).group === "unknown" } : null,
     };
     return [b.code, {
+      whatsappOptIn: b.whatsappOptIn, voiceStopped: b.voiceStopped, hasPhone: b.hasPhone,
+      paused, callAllowed: !paused && b.eligibleBill && b.hasPhone && !b.voiceStopped && voice.allowed,
+      outsideHours: decision.blockedBy.some(r => r === "BUSINESS_HOURS" || r === "WORKING_DAY"),
       ...facts, approach: approachTo(facts), contacts: b.recent.length,
       nextAllowed: decision.nextAllowedAt?.toISOString() ?? null, limitReached: decision.blockedBy.includes("FREQUENCY_CAP"),
-      holds: b.holds.map(({ id, ...h }) => (nextStep.get(id) ? { ...h, kind: "plan" as const, on: nextStep.get(id)! } : h)),
+      holds: b.holds.map(({ id, ...h }) => (h.kind === "promise" && nextStep.get(id) ? { ...h, kind: "plan" as const, on: nextStep.get(id)! } : h)),
     }];
   }));
 }

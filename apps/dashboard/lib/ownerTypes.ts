@@ -3,7 +3,7 @@ import type { Permission, Role } from "../../../packages/core/src/roles";
 import type { Key } from "./i18n";
 import type { CashWindow } from "../../../packages/core/src/cashScenario";
 import type { ContactAdvice } from "../../../packages/db/src/contactAdvice";
-import type { WhatsAppOffer } from "../../../packages/db/src/reminders";
+import type { WhatsAppPreview } from "../../../packages/db/src/reminders";
 
 /** Shapes returned by /api/owner/* (see packages/db/src/owner.ts). Amounts are in rupees. */
 
@@ -128,8 +128,8 @@ export interface OwnerTask {
   plannedFor: string;
   /** Date the buyer last promised and missed for this invoice. */
   missedPromise: string | null;
-  /** Link that opens WhatsApp with the message written, or why it is not offered. */
-  whatsapp: WhatsAppOffer;
+  canCall: boolean;
+  whatsapp: WhatsAppPreview;
   advice?: ContactAdvice;
 }
 
@@ -309,6 +309,7 @@ export interface CashForecast {
 
 
 export interface CashView {
+  callable?: string[];
   comparison?: CashWindow & { received30: number };
   balance: { amount: number; asOf: string; age: number; askAgain: boolean } | null;
   outgoings: Array<{ id: number; name: string; amount: number; repeats: "once" | "weekly" | "monthly"; nextDue: string }>;

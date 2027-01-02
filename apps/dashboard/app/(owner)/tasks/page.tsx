@@ -1,3 +1,4 @@
+import { ContactButton } from "@/components/ContactButton";
 import { Advice } from "@/components/Advice";
 import { Only } from "@/components/Only";
 import Link from "next/link";
@@ -56,9 +57,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </h2>
                     <p className="sub">
                       {task.invoiceNumber} · {t("Due {date}", { date: day(task.dueDate, lang) })} · {t("phone")}{" "}
-                      <a href={task.buyerPhone ? `tel:${task.buyerPhone}` : `/buyers/${encodeURIComponent(task.buyerCode)}?edit=1`} style={{ whiteSpace: "nowrap" }}>
-                        {task.buyerPhone ?? t("not saved, add it")}
-                      </a>{" "}
+                      {!task.buyerPhone
+                        ? <Link href={`/buyers/${encodeURIComponent(task.buyerCode)}?edit=1`}>{t("not saved, add it")}</Link>
+                        : task.canCall ? <ContactButton id={task.reminderId} channel="call" label={task.buyerPhone}/>
+                        : <span>{task.buyerPhone}</span>}{" "}
                       · <Link href={`/receivables?buyer=${encodeURIComponent(task.buyerCode)}`}>{t("all their invoices")}</Link>
                     </p>
                     {task.missedPromise && (
@@ -72,18 +74,18 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                         : t("Options: agree a date, offer part payment, or stop supplying on credit until it is paid.")}
                     </p>
                     {task.advice && <Advice a={task.advice} code={task.buyerCode} bills={[task.invoiceNumber]} />}
-                    <Only may="collect">{"url" in task.whatsapp ? (
+                    <Only may="collect">{"ready" in task.whatsapp ? (
                       <p style={{ marginTop: 10 }}>
-                        <a className="button" href={task.whatsapp.url} target="_blank" rel="noreferrer">
-                          {t("Send on WhatsApp")}
-                        </a>{" "}
+                        <ContactButton id={task.reminderId} channel="whatsapp" label={t("Send on WhatsApp")}/>{" "}
                         <span className="hint">{t("Opens your WhatsApp with their overdue bills and payment link written. You press send. If they reply STOP, record it under Buyers.")}</span>
                       </p>
                     ) : (
-                      task.whatsapp.blocked !== "nothing_overdue" && (
+                      task.whatsapp.blocked !== "nothing_overdue" && task.whatsapp.blocked !== "paused" && (
                         <p className="hint" style={{ marginTop: 10 }}>
                           {task.whatsapp.blocked === "opted_out"
-                            ? t("This buyer asked to stop messages, so WhatsApp is not offered. A call is still possible.")
+                            ? t("They asked you to stop reminders.")
+                            : task.whatsapp.blocked === "hours"
+                              ? t("Wait until contact hours resume.")
                             : task.whatsapp.blocked === "no_phone"
                               ? t("No WhatsApp button: this buyer has no phone number yet. Add it under Buyers.")
                               : task.whatsapp.blocked === "limit"

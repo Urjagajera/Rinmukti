@@ -1,4 +1,5 @@
 "use client";
+import { ContactButton } from "@/components/ContactButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { CashHead, CashTable, STAGE } from "./CashParts";
 import css from "./today.module.css";
 
 /** How to reach a buyer who could close the gap. `whatsapp` is there only for buyers on the Calls list. */
-export interface Contact { phone: string | null; whatsapp?: OwnerTask["whatsapp"] }
+export interface Contact { phone: string | null; canCall?: boolean; task?: Pick<OwnerTask, "whatsapp" | "reminderId"> }
 
 const LOOK_EVERY_MS = 15_000;
 /** What has to change before the page is worth loading again. */
@@ -46,7 +47,8 @@ export function TodayCash({ f, contacts, mayCollect, numbers }: { f: CashForecas
   }, [short, router]);
 
   const contact = who ? contacts[who] : undefined;
-  const blocked = contact?.whatsapp && "blocked" in contact.whatsapp ? contact.whatsapp.blocked : null;
+  const task = contact?.task;
+  const blocked = task && "blocked" in task.whatsapp ? task.whatsapp.blocked : null;
   const rest = (s?.canHelp.length ?? 0) - 5;
   const first = s?.canHelp[0];
 
@@ -57,12 +59,12 @@ export function TodayCash({ f, contacts, mayCollect, numbers }: { f: CashForecas
       {first && <div className={css.actions}>
         {buyer ? <>
           <p><b>{buyer.buyerName}</b><small>{inr(buyer.amount)}, {threadWords(f.today, lang).late(buyer.oldestDue)}, {buyer.bills === 1 ? t("1 bill") : t("{n} bills", { n: buyer.bills })}</small>
-            {mayCollect && blocked === "opted_out" && <small>{t("This buyer asked to stop messages, so WhatsApp is not offered. A call is still possible.")}</small>}
+            {mayCollect && blocked === "opted_out" && <small>{t("They asked you to stop reminders.")}</small>}
             {mayCollect && blocked === "no_consent" && <small>{t("No WhatsApp button: this buyer has not agreed to WhatsApp. If they have, record it under Buyers.")}</small>}
           </p>
           <div>
-            {mayCollect && (contact?.phone ? <a className="button" href={`tel:${contact.phone}`}>{t("Call {name}", { name: buyer.buyerName })}</a> : <Link className="button" href={`/buyers/${encodeURIComponent(buyer.buyerCode)}?edit=1`}>{t("Add a phone number for {name}", { name: buyer.buyerName })}</Link>)}
-            {mayCollect && contact?.whatsapp && "url" in contact.whatsapp && <a className="button ghost" href={contact.whatsapp.url} target="_blank" rel="noreferrer">{t("Send on WhatsApp")}</a>}
+            {mayCollect && (contact?.phone ? contact.canCall ? <ContactButton id={buyer.buyerCode} channel="call" label={t("Call {name}", { name: buyer.buyerName })}/> : <span>{t("Wait")}</span> : <Link className="button" href={`/buyers/${encodeURIComponent(buyer.buyerCode)}?edit=1`}>{t("Add a phone number for {name}", { name: buyer.buyerName })}</Link>)}
+            {mayCollect && task && "ready" in task.whatsapp && <ContactButton id={task.reminderId} channel="whatsapp" label={t("Send on WhatsApp")}/>}
             <Link className={mayCollect ? "button ghost" : "button"} href={`/buyers/${encodeURIComponent(buyer.buyerCode)}`}>{t("Open buyer")}</Link>
             <button type="button" className={`ghost ${css.clear}`} onClick={() => setPicked(null)}>{c("Choose someone else")}</button>
           </div>

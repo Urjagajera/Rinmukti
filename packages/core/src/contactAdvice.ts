@@ -50,7 +50,7 @@ export function approachTo(f: ContactFacts): Exclude<Approach, "held"> {
 }
 
 /** A bill nobody should be reminded about now, and until when. A dispute has no end date, only the day it was opened. */
-export interface Hold { bill: string; kind: "dispute" | "promise" | "plan"; on: string }
+export interface Hold { bill: string; kind: "dispute" | "promise" | "plan" | "proof"; on: string }
 
 /** Advice about certain bills: when every one of them is on hold, waiting comes before anything but a stop. */
 export const approachFor = (a: { approach: Approach; holds: Hold[] }, bills: string[]): Approach =>

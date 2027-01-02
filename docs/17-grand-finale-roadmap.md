@@ -20,7 +20,7 @@ Claim a row with your handle and draft PR, branch or private task reference. Mov
 | [M106](#m106) | Cash flow digital twin and scenario comparison | P0 | M101 cash baseline | 4–6 | [Scenario guide](features.md#m106-compare-cash-scenarios) | In review |
 | [M107](#m107) | Explainable collection strategy | P1 | M106, M109 | 3–5 | Unassigned | Open |
 | [M108](#m108) | Multilingual conversational assistant | P1 | M107, M112 | 4–8 | Unassigned | Open |
-| [M109](#m109) | Buyer relationship protection | P1 | M101 contact audit | 2–4 | Unassigned | Open |
+| [M109](#m109) | Buyer relationship protection | P1 | M101 contact audit | 2–4 | [Contact checks](features.md#m109-protect-the-buyer-relationship) | In review, limits still need M102 |
 | [M110](#m110) | Business impact and ROI | P0 | M101 cash-cycle baseline | 2–4 | Unassigned | Open |
 | [M111](#m111) | Advanced ML evaluation | P2 | After finale | 8–16 | Unassigned | Deferred |
 | [M112](#m112) | Security, privacy and release checks | P0 | Now, repeat on candidate | 4–6 | Unassigned | Open |
@@ -123,7 +123,7 @@ npm run build -w @rinmukti/dashboard
 ### Buyer relationship protection
 
 - [ ] Review the M79 advice thresholds with M102 participants. Show recent contacts, channel permission, tone and the reason to wait. Core `invoiceReminders.ts` and DB `voice.ts` remain responsible for delivery eligibility. Advice alone cannot authorise sending.
-- [ ] **Accept** a matrix for opt-out, voice stop, channel consent, quiet hours, contact cap, active promise, dispute, pending proof and mixed eligible bills. Check once at suggestion and again at dispatch, including a stop between the two. Suppressed amounts still count as receivables. Run `contactAdvice`, `invoiceReminders`, `demoStory`, `twilioVoice` and `whatsapp`.
+- [x] **Accept** a matrix for opt-out, voice stop, channel consent, quiet hours, contact cap, active promise, dispute, pending proof and mixed eligible bills. Check once at suggestion and again at dispatch, including a stop between the two. Suppressed amounts still count as receivables. Run `contactAdvice`, `invoiceReminders`, `demoStory`, `twilioVoice` and `whatsapp`.
 
 ## M110
 

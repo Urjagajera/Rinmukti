@@ -59,7 +59,7 @@ describe("M79: advice before the next contact", () => {
     const [kind, firm] = [text(await offer("LOYAL")), text(await offer("LATE"))];
     expect(kind).toContain("a reminder from");
     expect(firm).toContain("is overdue");
-    expect(text((await getTaskWhatsAppOffers(db, seller, TODAY, URL_)).get("LATE")!)).toBe(firm); // the same words as without advice
+    expect((await getTaskWhatsAppOffers(db, seller, TODAY, URL_, new Map())).get("LATE")).toEqual({ blocked: "unsure" });
     for (const m of [kind, firm]) expect(m).not.toMatch(/score|risk|first delay|late in the last|missed|credit limit/i);
   });
 
@@ -145,5 +145,56 @@ describe("M79: advice before the next contact", () => {
     expect(planned.length).toBeGreaterThan(0);
     expect(planned.every((d) => d.advice?.contacts === 1)).toBe(true);
     expect((await listDeliveries(db, seller, NOW)).items.map((d) => d.advice)).toEqual([null, null, null]);
+  });
+});
+
+describe("M109 contact checks", () => {
+  it("holds unverified proof, keeping eligible bills separate and the balance intact", async () => {
+    await task("LATE1");
+    await task("LATE2");
+    await db.query(`insert into payment_proofs (seller_id,buyer_id,invoice_ids,method,amount_paise,paid_on,mime,digest,content,sent_at)
+      select seller_id,buyer_id,array[id],'bank',10000,$1,'image/png','demo','demo',$2 from invoices where invoice_number='LATE1'`, [TODAY, NOW]);
+    const a = await advice("LATE");
+    expect(a.holds).toContainEqual({ kind: "proof", bill: "LATE1", on: TODAY });
+    expect(approachFor(a, ["LATE1"])).toBe("held");
+    const draft = text(await offer("LATE"));
+    expect(draft).toContain("LATE2");
+    expect(draft).not.toContain("LATE1");
+    await send(NOW);
+    const [message] = await messages("LATE");
+    expect(message!.body).toContain("LATE2");
+    expect(message!.body).not.toContain("LATE1");
+    expect((await db.query("select sum(amount-amount_paid)::int as due from invoices where buyer_id=$1", [await buyerId("LATE")])).rows[0]).toEqual({ due: 2000 });
+  });
+
+  it("rechecks quiet hours, channel-specific stops and consent before handoff", async () => {
+    await task("LOYAL1");
+    await db.query("update sellers set rules_approved_at=null where id=$1", [seller]);
+    expect(await offer("LOYAL")).toEqual({ blocked: "paused" });
+    expect((await advice("LOYAL")).callAllowed).toBe(false);
+    await db.query("update sellers set rules_approved_at=$2 where id=$1", [seller, NOW]);
+    expect(await offer("LOYAL", ist(TODAY+"T19:00:00"))).toEqual({ blocked: "hours" });
+    expect(await offer("LOYAL")).toHaveProperty("url");
+    await db.query("update buyers set voice_stopped=true where buyer_code='LOYAL'");
+    expect(await advice("LOYAL")).toMatchObject({ voiceStopped: true, whatsappOptIn: true, callAllowed: false });
+    expect(await offer("LOYAL")).toHaveProperty("url");
+    await setBuyerContactPreference(db, seller, "LOYAL", { whatsappOptIn: false }, "test");
+    expect(await offer("LOYAL")).toEqual({ blocked: "no_consent" });
+    await setBuyerContactPreference(db, seller, "LOYAL", { optedOut: true }, "test");
+    expect(await offer("LOYAL")).toEqual({ blocked: "opted_out" });
+    await send(NOW);
+    expect(await messages("LOYAL")).toEqual([]);
+  });
+
+  it("lets the owner return a call the buyer asked for after today's reminder, but not at night or after a stop", async () => {
+    await send(NOW);
+    const later = ist(TODAY+"T15:00:00");
+    expect(await advice("LATE", later)).toMatchObject({ limitReached: true, callAllowed: false });
+    await db.query(`insert into voice_calls (invoice_id,consent_phone,language,scheduled_at,created_at,delivery,state,outcome,attempted_at)
+      select i.id,b.phone,'en',$1,$1,'simulated','closed','callback',$1 from invoices i join buyers b on b.id=i.buyer_id where invoice_number='LATE1'`, [ist(TODAY+"T14:00:00")]);
+    expect(await advice("LATE", later)).toMatchObject({ approach: "reply", limitReached: true, callAllowed: true });
+    expect((await advice("LATE", ist(TODAY+"T20:00:00"))).callAllowed).toBe(false);
+    await db.query("update buyers set voice_stopped=true where buyer_code='LATE'");
+    expect((await advice("LATE", later)).callAllowed).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import {
   dispatchReminders,
   fromPglite,
   getOwnerTasks,
-  getTaskWhatsAppOffers,
+  contactAdvice, getTaskWhatsAppOffers,
   ingestInvoiceCsv,
   memoryOutbox,
   migrate,
@@ -128,7 +128,7 @@ describe("send on WhatsApp", () => {
        values ($1, 99, 'ESCALATE', $2, 'owner_action', now())`, [inv[0]!.id, ASOF]);
     await db.query("update invoices set status = 'disputed' where id = $1", [inv[1]!.id]);
 
-    const offer = async () => (await getTaskWhatsAppOffers(db, sellerId, ASOF, base.baseUrl)).get(b.buyer_code)!;
+    const offer = async () => (await getTaskWhatsAppOffers(db, sellerId, ASOF, base.baseUrl, await contactAdvice(db, sellerId, ist(ASOF+"T11:00:00"), [b.buyer_code]))).get(b.buyer_code)!;
     const o = await offer();
     if (!("url" in o)) throw new Error("expected a link");
     const url = new URL(o.url);

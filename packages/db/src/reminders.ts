@@ -426,6 +426,7 @@ export async function recordLinkOpened(db: Db, payToken: string, at = new Date()
 
 export interface OwnerTask {
   reminderId: number;
+  callEligible: boolean;
   invoiceNumber: string;
   buyerName: string;
   /** Null until the owner adds one. */
@@ -445,11 +446,11 @@ export interface OwnerTask {
 /** Escalations waiting for the seller, for open invoices only. Hidden while a promised date is still ahead. */
 export async function getOwnerTasks(db: Db, sellerId: number, callsOnly = false): Promise<OwnerTask[]> {
   const r = await db.query<{
-    id: number; invoice_number: string; name: string; phone: string | null; outstanding: string; due_date: string;
+    id: number; call_eligible: boolean; invoice_number: string; name: string; phone: string | null; outstanding: string; due_date: string;
     statutory_due_date: string | null; msmed_applies: boolean | null; decided_at: Date | string;
     planned_for: string; buyer_code: string; missed: string | null;
   }>(
-    `select r.id, i.invoice_number, b.name, b.phone, r.planned_for::text, b.buyer_code, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
+    `select r.id, (${eligibleForVoice}) as call_eligible, i.invoice_number, b.name, b.phone, r.planned_for::text, b.buyer_code, (i.amount - i.amount_paid)::text as outstanding, i.due_date::text,
             i.statutory_due_date::text, i.msmed_applies, r.decided_at,
             (select max(p.promised_on)::text from invoice_promises p where p.invoice_id = i.id and p.status = 'broken') as missed
        from invoice_reminders r join invoices i on i.id = r.invoice_id join buyers b on b.id = i.buyer_id
@@ -460,6 +461,7 @@ export async function getOwnerTasks(db: Db, sellerId: number, callsOnly = false)
   );
   return r.rows.map((x) => ({
     reminderId: Number(x.id),
+    callEligible: x.call_eligible,
     invoiceNumber: x.invoice_number,
     buyerName: x.name,
     buyerPhone: x.phone,
@@ -475,8 +477,14 @@ export async function getOwnerTasks(db: Db, sellerId: number, callsOnly = false)
 }
 
 /** Why the owner cannot message this buyer on WhatsApp, or the ready link. */
-export type WhatsAppOffer = { url: string } | { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" | "limit" | "unsure" };
+export type WhatsAppBlock = { blocked: "opted_out" | "no_phone" | "no_consent" | "nothing_overdue" | "limit" | "hours" | "paused" | "unsure" };
 
+export type WhatsAppOffer = { url: string } | WhatsAppBlock;
+export type WhatsAppPreview = { ready: true } | WhatsAppBlock;
+
+/** Only an explicit handoff may create a payment token. */
+export function getTaskWhatsAppOffers(db: Db, sellerId: number, asOf: string, baseUrl: string, advice: Map<string, ContactAdvice>, preview: true): Promise<Map<string, WhatsAppPreview>>;
+export function getTaskWhatsAppOffers(db: Db, sellerId: number, asOf: string, baseUrl: string, advice: Map<string, ContactAdvice>, preview?: false): Promise<Map<string, WhatsAppOffer>>;
 /**
  * wa.me links with the message already written, per buyer code, for buyers with an open owner task.
  * The owner sends it from their own WhatsApp, so nothing is recorded as sent here. Same limits as
@@ -488,8 +496,9 @@ export async function getTaskWhatsAppOffers(
   sellerId: number,
   asOf: string,
   baseUrl: string,
-  advice: Map<string, ContactAdvice> = new Map(),
-): Promise<Map<string, WhatsAppOffer>> {
+  advice: Map<string, ContactAdvice>,
+  preview = false,
+): Promise<Map<string, WhatsAppOffer | WhatsAppPreview>> {
   const rows = (await db.query<{
     buyer_id: number; buyer_code: string; name: string; contact_name: string | null; phone: string | null; preferred_language: string;
     whatsapp_opt_in: boolean; opted_out: boolean; pay_token: string | null; legal_name: string; invoice_number: string | null;
@@ -501,6 +510,10 @@ export async function getTaskWhatsAppOffers(
             i.msmed_applies, i.s43bh_applies
        from buyers b join sellers s on s.id = b.seller_id
        left join invoices i on i.buyer_id = b.id and i.status not in ('paid', 'written_off', 'disputed', 'promise_to_pay') and i.due_date < $2::date
+        and i.amount > i.amount_paid
+        and not exists (select 1 from payment_proofs f where f.buyer_id=b.id and f.state='waiting' and i.id=any(f.invoice_ids))
+        and not exists (select 1 from invoice_disputes d where d.invoice_id=i.id and d.resolved_at is null)
+        and not exists (select 1 from invoice_promises p where p.invoice_id=i.id and p.status='active')
       where b.seller_id = $1
         and exists (select 1 from invoice_reminders r join invoices t on t.id = r.invoice_id
                      where t.buyer_id = b.id and r.status = 'owner_action' and r.owner_done_at is null
@@ -512,18 +525,22 @@ export async function getTaskWhatsAppOffers(
   const byBuyer = new Map<string, typeof rows>();
   for (const r of rows) byBuyer.set(r.buyer_code, [...(byBuyer.get(r.buyer_code) ?? []), r]);
 
-  const offers = new Map<string, WhatsAppOffer>();
+  const offers = new Map<string, WhatsAppOffer | WhatsAppPreview>();
   for (const [code, list] of byBuyer) {
     const b = list[0]!;
     if (b.opted_out) { offers.set(code, { blocked: "opted_out" }); continue; }
-    if (!b.phone) { offers.set(code, { blocked: "no_phone" }); continue; }
+    if (!b.phone?.trim()) { offers.set(code, { blocked: "no_phone" }); continue; }
     if (!b.whatsapp_opt_in) { offers.set(code, { blocked: "no_consent" }); continue; }
     const invoices = list.filter((r) => r.invoice_number !== null);
     if (invoices.length === 0) { offers.set(code, { blocked: "nothing_overdue" }); continue; }
     const a = advice.get(code);
-    if (a?.approach === "unsure") { offers.set(code, { blocked: "unsure" }); continue; }
-    if (a?.limitReached) { offers.set(code, { blocked: "limit" }); continue; }
+    if (!a || a.approach === "unsure") { offers.set(code, { blocked: "unsure" }); continue; }
+    if (a.paused) { offers.set(code, { blocked: "paused" }); continue; }
+    if (a.limitReached) { offers.set(code, { blocked: "limit" }); continue; }
 
+    if (a.outsideHours) { offers.set(code, { blocked: "hours" }); continue; }
+
+    if (preview) { offers.set(code, { ready: true }); continue; }
     let token = b.pay_token;
     if (!token) {
       // Keeps a token another request may have set in the meantime.

@@ -124,3 +124,25 @@ it("removes blocked calls from both cash views without changing receivables or p
     from invoices where invoice_number = 'SF118'`, [now]);
   await blocked();
 });
+
+it("rechecks stops on a previously available task before opening the phone or WhatsApp", async () => {
+  await db.query("update buyers set whatsapp_opt_in=true where buyer_code='MEHTA'");
+  await db.query(`insert into invoice_reminders (invoice_id,offset_days,tone,planned_for,status,decided_at)
+    select id,99,'ESCALATE','2027-01-04','owner_action',$1 from invoices where invoice_number='SF118'`, [now]);
+  const tasks = async () => (await owner("tasks")).tasks.find((t: any) => t.invoiceNumber === "SF118");
+  const task = await tasks();
+  expect((await owner("buyers/MEHTA")).canCall).toBe(true);
+  expect((await owner("cash")).callable).toContain("MEHTA");
+  expect(task).toMatchObject({ canCall: true, whatsapp: { ready: true } });
+  const path = "tasks/" + task.reminderId + "/contact";
+  expect((await owner(path, { channel: "call" })).url).toMatch(/^tel:/);
+  await db.query("update buyers set voice_stopped=true where buyer_code='MEHTA'");
+  await owner(path, { channel: "call" }, 409);
+  expect((await owner("buyers/MEHTA")).canCall).toBe(false);
+  expect((await owner("cash")).callable ?? []).not.toContain("MEHTA");
+  expect((await owner(path, { channel: "whatsapp" })).url).toMatch(/^https:\/\/wa\.me\//);
+  await db.query("update buyers set opted_out_at=$1 where buyer_code='MEHTA'", [now]);
+  await owner(path, { channel: "whatsapp" }, 409);
+  expect(await tasks()).toMatchObject({ canCall: false, whatsapp: { blocked: "opted_out" }, outstanding: 200000 });
+  await owner("tasks/999999/contact", { channel: "call" }, 409);
+});

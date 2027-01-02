@@ -2,6 +2,7 @@ import { Icon, type SymbolName } from "@/components/Icon";
 import Link from "next/link";
 import { Suspense } from "react";
 import { contactRules, day, daysBetween, DueTag, lateText } from "@/components/owner";
+import { ContactButton } from "@/components/ContactButton";
 import { AskBalance, TodayCash, type Contact } from "@/components/today/TodayCash";
 import { TodaySkeleton } from "@/components/today/TodaySkeleton";
 import today from "@/components/today/today.module.css";
@@ -58,7 +59,11 @@ async function contactsFor(cash: CashView | null, tasks: OwnerTask[]): Promise<R
   if (codes.size === 0) return {};
   const { buyers } = await ownerGet<{ buyers: BuyerRow[] }>("/api/owner/buyers");
   return Object.fromEntries(buyers.filter((b) => codes.has(b.buyerCode))
-    .map((b) => [b.buyerCode, { phone: b.phone, whatsapp: tasks.find((task) => task.buyerCode === b.buyerCode)?.whatsapp }]));
+    .map((b) => {
+      const task = tasks.find(task => task.buyerCode === b.buyerCode);
+      return [b.buyerCode, { phone: b.phone, canCall: cash?.callable?.includes(b.buyerCode),
+        task: task && { reminderId: task.reminderId, whatsapp: task.whatsapp } }];
+    }));
 }
 
 async function Today({ searchParams }: { searchParams: Promise<{ setup?: string; tour?: string; briefing?: string }> }) {
@@ -116,9 +121,8 @@ async function Today({ searchParams }: { searchParams: Promise<{ setup?: string;
               </div>
               <span className="amt">{inr(task.outstanding)}</span>
               {task.buyerPhone ? (
-                <a className="call-btn" href={`tel:${task.buyerPhone}`} aria-label={t("Call {name}", { name: task.buyerName })}>
-                  <Icon name="phone" size={16}/>
-                </a>
+                task.canCall ? <ContactButton id={task.reminderId} channel="call" compact label={t("Call {name}", { name: task.buyerName })}/>
+                  : <Link href={`/tasks#task-${task.reminderId}`}>{t("Wait")}</Link>
               ) : (
                 <Link className="button ghost" href={`/buyers/${encodeURIComponent(task.buyerCode)}?edit=1`} aria-label={t("Add a phone number for {name}", { name: task.buyerName })}>
                   {t("Add phone")}

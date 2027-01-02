@@ -993,7 +993,7 @@ One reminder too many can cost a good customer. **Calls** and the planned remind
 The first line that fits is shown, with its dates, how often they were contacted in 7 days, and when your own rules allow the next one.
 
 - **It advises, your rules decide.** Opt-outs, disputes, promises, hours, working days and limits work as before, for the schedule and for **Send due reminders now**. The advice counts contacts with the same query as sending.
-- **The limit covers your own WhatsApp too.** When a buyer has had all the reminders your rules allow, on any channel, the ready-made WhatsApp message is not offered either. The same goes while the last message is unclear. You can still call.
+- **The limit covers your own WhatsApp too.** When a buyer has had all the reminders your rules allow, on any channel, the ready-made WhatsApp message is not offered either. The same goes while the last message is unclear. Calls follow the same limit since [M109](#m109-protect-the-buyer-relationship).
 - **A gentle delay gets gentle words.** For a loyal buyer's first delay the WhatsApp message on **Calls** uses the friendly text. You read it before you send it. No automatic message changes.
 - **Checked again when sending.** A buyer who pays, disputes or stops while a run is under way is skipped. This now includes a buyer who gives a date during the run.
 - **Private.** No buyer sees this advice, and none of it is written into a message.
@@ -1254,3 +1254,29 @@ Each preview stands alone. Check the dates on each screen because plans and orde
 **Payroll check.** With ₹70,000 available, ₹1,20,000 payroll and a ₹10,000 reserve, receiving ₹20,000 beforehand leaves ₹40,000 missing. Receiving ₹60,000 instead preserves the reserve. In the separate trade example, credit requires ₹80,000 and cash requires ₹40,000. The suggested advance is ₹80,000.
 
 Run `npm test -- cashForecast cashScenario planPreview orderCash credit tradeCredit members dashboardLabels cashApi demoStory installments` and the [finale browser check](18-product-audit.md#repeat-from-the-repository-root). Combined scenarios and new hypothetical expenses are outside this version.
+
+## M109 Protect the buyer relationship
+
+The advice under **Calls**, on **Today** and on each buyer's page now also covers calls, and Rinmukti checks again when you press the button.
+
+| Before contact it checks | Call | WhatsApp |
+|---|---|---|
+| They asked you to stop everything | Blocked | Blocked |
+| They asked you to stop calls | Blocked | Allowed |
+| They have not agreed to WhatsApp | Allowed | Blocked |
+| Outside your contact hours or working days | Wait | Wait |
+| Your limit per buyer is used up | Wait, unless they asked for a call | Wait |
+| A bill is disputed, promised, in a plan, or has a payment proof you have not checked | Not for that bill | That bill is left out |
+| The last message may or may not have arrived | Allowed | Check first |
+| Setup is not approved, or records are being restored | Paused | Paused |
+
+- **Checked twice.** The page shows what is allowed when it opens. Pressing the button asks the server again, so a stop or a payment in between counts. If anything changed, nothing opens and the page says to refresh.
+- **Buyers who ask for a call get one.** Calling back is an answer, not another reminder. Contact hours and stops still apply.
+- **The advice says more:** WhatsApp consent, stopped calls, which tone to use, and payment proofs waiting for you.
+- **Held bills are still owed.** They stay in the totals and the cash forecast.
+- **The number stays readable.** When a call is not offered you still see the number and can decide for yourself. Rinmukti does not record calls made on your own phone.
+- **Less on the page.** The WhatsApp text and payment link are made only when you press the button.
+
+**Not checked yet:** the limits in [M79](#m79-should-i-remind-them-again) are our first guesses. No business owner has reviewed them (M102).
+
+Run `npm test -- contactAdvice invoiceReminders reminders demoStory twilioVoice whatsapp members dashboardLabels`.

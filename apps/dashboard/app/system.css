@@ -422,6 +422,7 @@ button.ghost.danger { color:var(--critical-text); border-color:var(--critical-te
 .advice { margin:12px 0; padding-left:16px; border-left:2px solid var(--axis); max-width:70ch }
 .advice .status { white-space:normal }
 .advice p { margin:4px 0 0 }
+.advice + .contact { margin-top:12px }
 .deliveries details { margin-top:8px }
 .delivery-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px }
 .delivery-events { list-style:none; margin:8px 0; padding:0 0 0 12px; border-left:2px solid var(--grid); display:grid; gap:8px; font-size:14px }

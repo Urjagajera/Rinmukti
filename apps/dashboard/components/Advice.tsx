@@ -18,6 +18,7 @@ const REPLY: Record<ReplyKind, Key> = {
   plan: "On {date} they asked to pay in installments, and wait for your answer.",
 };
 const HOLD: Record<Hold["kind"], Key> = {
+  proof: "Leave out {bill}. Check the payment proof received on {date}.",
   dispute: "Leave out {bill}: disputed since {date}.", promise: "Leave out {bill}: promised by {date}.", plan: "Leave out {bill}: next installment on {date}.",
 };
 
@@ -43,13 +44,26 @@ export async function Advice({ a, code, bills, from = "" }: {
     usual: a.lateBills === 0 ? t("They paid {n} bills in the last year, none of them late.", { n: a.paidBills }) : t("They paid {late} of {n} bills late in the last year.", { late: a.lateBills, n: a.paidBills }),
   }[approach];
   const wait = a.nextAllowed && a.nextAllowed > from ? ist(a.nextAllowed, true, LOCALE[lang]) : null;
+  // A buyer who wrote or asked for a call is waiting for an answer, so the limit on reminders does not hide that.
+  const waiting = approach !== "stopped" && (a.paused || (wait && approach !== "reply"));
   return <div className="advice">
-    <Status level={level}>{t(lead)}</Status>
+    <Status level={waiting ? "warning" : level}>{t(waiting ? "Wait" : lead)}</Status>
     <p>{why}{approach === "unsure" && <> <Link href={`/activity/reminders?q=${encodeURIComponent(code)}`}>{t("Reminder history")}</Link></>}
       {approach === "missed" && <> <Link href={buyer}>{t("Open their record")}</Link></>}
       {approach === "reply" && a.reply?.kind === "plan" && <> <Link href="/installments">{t("Answer the request")}</Link></>}</p>
-    {a.holds.map((h) => <p key={h.bill}>{t(HOLD[h.kind], { bill: h.bill, date: on(h.on) })}</p>)}
+    {a.paused && <p>{t("Contact paused. Check setup or recovery status.")}</p>}
+    {a.holds.map((h) => <p key={h.bill + h.kind}>{t(HOLD[h.kind], { bill: h.bill, date: on(h.on) })}</p>)}
+    {approach !== "stopped" && <p className="hint">
+      {!a.hasPhone ? t("No phone number saved.") : <>
+        {t(a.whatsappOptIn ? "WhatsApp consent recorded" : "No WhatsApp consent")} · {" "}
+        {t(a.voiceStopped ? "Buyer stopped calls" : "Confirm permission before calling")}
+      </>}
+    </p>}
+    {approach !== "stopped" && approach !== "held" && <p className="hint">{t(
+      approach === "gentle" ? "Tone: gentle reminder" :
+      approach === "usual" ? "Tone: polite and direct" : "Tone: ask a question and listen first"
+    )}</p>}
     <p className="hint">{a.contacts === 0 ? t("No reminder or call in the last 7 days.") : t(a.contacts === 1 ? "1 reminder or call in the last 7 days, on {date}." : "{n} reminders or calls in the last 7 days, the last on {date}.", { n: a.contacts, date: on(a.last!.on) })}
-      {approach !== "stopped" && wait && ` ${t(a.limitReached ? "That is your limit. The next one can go out from {when}." : "Outside your contact hours. The next one can go out from {when}.", { when: wait })}`}</p>
+      {approach !== "stopped" && !a.paused && wait && ` ${t(a.limitReached ? "That is your limit. The next one can go out from {when}." : "Outside your contact hours. The next one can go out from {when}.", { when: wait })}`}</p>
   </div>;
 }

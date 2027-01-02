@@ -17,6 +17,9 @@ import { DetailsForm, type DetailsState } from "./DetailsForm";
 import { readForm } from "./readForm";
 import { HistoryAccess, type MadeCode } from "./HistoryAccess";
 import { revalidatePath } from "next/cache";
+import { ContactButton } from "@/components/ContactButton";
+import { Advice } from "@/components/Advice";
+import type { OwnerTask } from "@/lib/ownerTypes";
 import { ownerGet, ownerPost } from "@/lib/ownerApi";
 import { LANG_LABEL, STATUS_LABEL } from "@/lib/ownerTypes";
 import type { BuyerProfile } from "../../../../../../packages/db/src/buyerProfile";
@@ -81,7 +84,7 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const code = decodeURIComponent((await params).code);
   if (!/^[A-Za-z0-9_-]{1,30}$/.test(code)) notFound();
-  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; business?: Partial<Record<keyof BuyerBusiness, string | null>>; changes: BuyerChange[] }>(`/api/owner/buyers/${code}`);
+  const p = await ownerGet<Omit<BuyerProfile, "credit"> & { credit: BuyerProfile["credit"] | null; business?: Partial<Record<keyof BuyerBusiness, string | null>>; changes: BuyerChange[]; canCall: boolean; advice?: OwnerTask["advice"] }>(`/api/owner/buyers/${code}`);
   const b = p.buyer;
   const passport = p.business ? await ownerGet<BuyerPassport>(`/api/owner/buyers/${code}/passport`) : null, identity = passport?.identity;
   const access = (await mayI("collect")) ? (await ownerGet<{ access: BuyerAccessRow[] }>(`/api/owner/buyers/${code}/access`)).access : null;
@@ -99,12 +102,13 @@ export default async function BuyerPage({ params, searchParams }: { params: Prom
           </p>
         </div>
         <div className="quick">
-          {b.phone ? <a className="button ghost" href={`tel:${b.phone}`}><Icon name="phone"/>{b.phone}</a> : <Only may="contacts"><Link className="button ghost" href={`/buyers/${encodeURIComponent(b.code)}?edit=1`}>{t("Add phone")}</Link></Only>}
+          {b.phone ? p.canCall ? <ContactButton id={b.code} channel="call" label={b.phone}/> : <span>{b.phone}</span> : <Only may="contacts"><Link className="button ghost" href={`/buyers/${encodeURIComponent(b.code)}?edit=1`}>{t("Add phone")}</Link></Only>}
           <Link className="button ghost" href={`/statements?buyer=${encodeURIComponent(b.code)}`}><Icon name="file"/>{t("Statement")}</Link>
           <Only may="bills"><Link className="button" href={`/receivables/new?buyer=${encodeURIComponent(b.code)}`}><Icon name="bill"/>{t("Add bill")}</Link></Only>
         </div>
       </div>
 
+      {p.advice && (p.advice.contacts || p.advice.holds.length || p.advice.optedOut || p.advice.voiceStopped || p.advice.reply || p.advice.overdueDays) ? <Advice a={p.advice} code={b.code} bills={[]}/> : null}
       {sp.saved && <div role="status" className="banner good">{sp.saved === "new" ? t("Buyer added. Add their first bill when you have it.") : t("Saved. Every page shows the new details.")}</div>}
       {sp.answered && <div role="status" className="banner good">{t("Your answer is saved.")}</div>}
       {sp.error && <div role="alert" className="banner critical">{say(sp.error)}</div>}
