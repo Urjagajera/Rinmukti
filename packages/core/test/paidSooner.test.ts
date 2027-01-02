@@ -19,6 +19,13 @@ describe("M76: what being paid sooner is worth", () => {
     expect(at({ rate: 0 })).toMatchObject({ interest: 0 });
   });
 
+  it("M110's example: ₹3.65 crore and 10 days is ₹10 lakh once, ₹1.4 lakh interest a year at 14%, before the product's cost", () => {
+    const example = { sales: 3_65_00_000_00, sooner: 10 };
+    expect(at({ ...example, rate: 14 })).toEqual({ released: 10_00_000_00, interest: 1_40_000_00, cost: null, left: null });
+    expect(at({ ...example, rate: null })).toMatchObject({ released: 10_00_000_00, interest: null }); // no rate, no saving claimed
+    expect(at({ ...example, sooner: 0, rate: 14, cost: 999_00 })).toEqual({ released: 0, interest: 0, cost: 11_988_00, left: -11_988_00 }); // a year's fee is still owed
+  });
+
   it("nothing sold or no days gained releases nothing", () => {
     expect(at({ sales: 0, rate: 12 })).toMatchObject({ released: 0, interest: 0 });
     expect(at({ sooner: 0 })).toMatchObject({ released: 0 });

@@ -4,6 +4,7 @@ import { rich } from "@/lib/rich";
 import Link from "next/link";
 import { AmountBars, day } from "@/components/owner";
 import { inr, pct } from "@/lib/format";
+import { compareCycle, measuredLines } from "@/lib/impact";
 import { ownerGet } from "@/lib/ownerApi";
 import { SOURCE_LABEL, type CashCycle } from "@/lib/ownerTypes";
 import type { BeforePayment, CashStory } from "../../../../../packages/db/src/cashStory";
@@ -23,12 +24,7 @@ export default async function CashCyclePage() {
   const { lang, t, say } = await getLabels();
   const cc = await ownerGet<CashCycle & { story: CashStory }>("/api/owner/cash-cycle");
   const { before, since, story } = cc;
-  // Both sides need enough paid bills, or one slow buyer decides the answer. In the first weeks only quick payers
-  // have paid, which looks like an improvement and is not one.
-  const enoughBills = Math.min(before.invoicesPaid, since.invoicesPaid) >= cc.minComparable;
-  const enoughDays = cc.daysSinceStart >= cc.minDays;
-  const enough = enoughBills && enoughDays;
-  const sooner = enough ? Math.round((before.avgDaysToPay! - since.avgDaysToPay!) * 10) / 10 : null;
+  const { enoughBills, enoughDays, sooner } = compareCycle(cc);
   const headline = cc.remindersStartedOn === null ? "The comparison starts with your first real reminder."
     : sooner === null ? "Too early to say if you are being paid sooner."
       : sooner > 0 ? t("Bills are paid {n} days sooner than before.", { n: sooner.toFixed(1) })
@@ -82,7 +78,7 @@ export default async function CashCyclePage() {
           <AmountBars label={t("Days sales outstanding at each month end")} valueLabel={t("Days")} showShare={false} lang={lang}
             format={(n) => say(`${n.toFixed(0)} days`)} formatExact={(n) => say(`${n.toFixed(1)} days`)}
             rows={cc.dsoByMonth.map((m, i) => ({ name: i === cc.dsoByMonth.length - 1 ? t("Today") : monthName(m.asOf, lang), amount: m.dso }))} />
-          <p className="hint" style={{ marginTop: 12 }}>{t("Money owed at each month end ÷ sales in the {dsoPeriodDays} days before × {dsoPeriodDays}. Lower is better. Accountants call this DSO.", { dsoPeriodDays: cc.dsoPeriodDays })}</p>
+          <p className="hint" style={{ marginTop: 12 }}>{t("Money owed at each month end ÷ sales in the {dsoPeriodDays} days before × {dsoPeriodDays}. Lower is better. This is a quick form of DSO: it uses what was owed on that day, not the average over the period.", { dsoPeriodDays: cc.dsoPeriodDays })}</p>
         </div>
       </section>
 
@@ -103,7 +99,8 @@ export default async function CashCyclePage() {
       </details>}
 
       {/* An estimate, so it comes after everything that was measured. */}
-      <Sooner sales={Math.round((cc.periodSales * 365) / cc.dsoPeriodDays / 1000) * 1000} days={Math.round(cc.dsoByMonth.at(-1)?.dso ?? 0)} basis={cc.dsoPeriodDays} />
+      <Sooner sales={Math.round((cc.periodSales * 365) / cc.dsoPeriodDays / 1000) * 1000} days={Math.round(cc.dsoByMonth.at(-1)?.dso ?? 0)} basis={cc.dsoPeriodDays}
+        measured={measuredLines(cc, story.demo, t, (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[lang], { dateStyle: "medium", timeZone: "UTC" }))} />
     </>
   );
 }

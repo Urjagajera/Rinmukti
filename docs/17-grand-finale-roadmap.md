@@ -21,7 +21,7 @@ Claim a row with your handle and draft PR, branch or private task reference. Mov
 | [M107](#m107) | Explainable collection strategy | P1 | M106, M109 | 3–5 | Unassigned | Open |
 | [M108](#m108) | Multilingual conversational assistant | P1 | M107, M112 | 4–8 | Unassigned | Open |
 | [M109](#m109) | Buyer relationship protection | P1 | M101 contact audit | 2–4 | [Contact checks](features.md#m109-protect-the-buyer-relationship) | In review, limits still need M102 |
-| [M110](#m110) | Business impact and ROI | P0 | M101 cash-cycle baseline | 2–4 | Unassigned | Open |
+| [M110](#m110) | Business impact and ROI | P0 | M101 cash-cycle baseline | 2–4 | [Impact guide](features.md#m110-show-the-impact-honestly) | In review |
 | [M111](#m111) | Advanced ML evaluation | P2 | After finale | 8–16 | Unassigned | Deferred |
 | [M112](#m112) | Security, privacy and release checks | P0 | Now, repeat on candidate | 4–6 | Unassigned | Open |
 | [M113](#m113) | Market, pricing and unit economics | P0 | M102 findings, reconcile with M110 | 4–6 | Unassigned | Waiting for M102 |
@@ -129,9 +129,9 @@ npm run build -w @rinmukti/dashboard
 
 ### Business impact and ROI
 
-- [ ] Reuse M55’s cash-cycle observations and M76’s `cash-cycle/Sooner.tsx` → Core `paidSooner.ts`. Separate measured before/after figures from editable assumptions. Include periods, sample sizes, exclusions and the insufficient-history state. Do not label mean paid-invoice days as DSO. A DSO measure requires average receivables and net credit sales over the same period.
-- [ ] **Minimum cut** prepare a labelled example and one shareable, sanitised summary. Add overdue trends, kept promises or staff time only with documented inputs and comparable periods. Defer a new report export if it risks release.
-- [ ] **Accept** ₹3.65 crore annual credit sales and 10 days earlier collection yielding ₹10 lakh released once. At 14% annual borrowing cost, full replacement of borrowing implies ₹1.4 lakh estimated annual interest saved before subscription cost. Never add released cash to profit. Test missing rate, zero improvement, invalid days, annualised fees and insufficient observations with `paidSooner` and `soonest`.
+- [x] Reuse M55’s cash-cycle observations and M76’s `cash-cycle/Sooner.tsx` → Core `paidSooner.ts`. Separate measured before/after figures from editable assumptions. Include periods, sample sizes, exclusions and the insufficient-history state. Do not label mean paid-invoice days as DSO. A DSO measure requires average receivables and net credit sales over the same period.
+- [x] **Minimum cut** prepare a labelled example and one shareable, sanitised summary. Add overdue trends, kept promises or staff time only with documented inputs and comparable periods. Defer a new report export if it risks release.
+- [x] **Accept** ₹3.65 crore annual credit sales and 10 days earlier collection yielding ₹10 lakh released once. At 14% annual borrowing cost, full replacement of borrowing implies ₹1.4 lakh estimated annual interest saved before subscription cost. Never add released cash to profit. Test missing rate, zero improvement, invalid days, annualised fees and insufficient observations with `paidSooner` and `soonest`.
 
 ## M111
 

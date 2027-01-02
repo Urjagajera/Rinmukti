@@ -1,6 +1,6 @@
 .box { display:grid; gap:12px; margin-top:16px }
 .box h2,.box p { margin:0 }
-.fields { display:flex; flex-wrap:wrap; gap:16px 24px }
+.fields { display:flex; flex-wrap:wrap; align-items:end; gap:16px 24px }
 .fields label { display:grid; gap:4px; font-size:14px; line-height:20px; font-weight:600; flex:1 1 200px; max-width:320px }
 .fields input { min-height:44px; font-weight:400 }
 .fields input[aria-invalid] { border-color:var(--late) }
@@ -9,3 +9,4 @@
 .result { display:grid; gap:4px; max-width:70ch }
 .big b { font-family:var(--display); font-weight:400; font-size:32px; line-height:48px; font-variant-numeric:tabular-nums }
 .box summary { min-height:44px; display:list-item; align-content:center; cursor:pointer }
+.summary { margin:12px 0; padding:16px; max-width:70ch; border:1px solid var(--ring); font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }

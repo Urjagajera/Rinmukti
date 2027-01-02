@@ -1014,6 +1014,15 @@ At the end of **Insights, Cash cycle**, below everything that was measured, you 
 - **Cost** is shown for a year and taken off the interest, never off the released money. Without a rate the two are not compared.
 - **Hours** stay hours. They are not turned into rupees.
 
+### M110 Show the impact honestly
+
+- **See an example** fills in made-up numbers, always labelled as an example. ₹3.65 crore of credit sales in a year, paid 10 days sooner, puts **₹10 lakh** in the bank earlier, once. If all of it replaces a loan at 14%, that is about **₹1.4 lakh** less interest a year, before the cost of the product. Your own numbers are kept while you look.
+- **Share a summary** makes a short text to copy. It has two parts that are never mixed: **Measured** (both periods, how many paid bills were counted, what was left out) and **Estimate, not a result** (with every assumption). With too little history it says so and gives no averages. It leaves out the business name, buyers and bills, and says when the data is made up. The example is shared without your measured figures.
+- **Days to collect by month** uses what was owed on the last day of the month, not the average over the period, and the page says so. The before and since averages are days from bill to payment for paid bills. They are not DSO.
+- **Not included:** kept promises, trends in late bills and staff time as results, because the two periods cannot be compared fairly for them yet.
+
+The wording and the rule for enough history are `apps/dashboard/lib/impact.ts`. Run `npm test -- impact paidSooner cashStory`.
+
 **Known limits.** A quiet or busy season makes the stretched year wrong, so check it. This is a sum, not a promise: nothing here says Rinmukti will bring payments forward. A native speaker has not checked the Hindi and Gujarati.
 
 The calculation is `packages/core/src/paidSooner.ts`. Run `npm test -- paidSooner`.
